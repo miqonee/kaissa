@@ -1,9 +1,8 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router';
 import { nextTick } from 'vue';
 import { useI18n } from './stores/i18n';
 import { useAuthStore } from './stores/auth';
-
-export const YANDEX_METRIKA_ID = 113120948;
+import { needsAnalyticsDocumentNavigation, trackPage } from './utils/analytics';
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -128,6 +127,13 @@ export const router = createRouter({
 router.beforeEach(async (to, from) => {
   const i18n = useI18n();
   if (from.name && i18n.locale === 'en' && !to.query.lang) return { path: to.path, query: { ...to.query, lang: 'en' }, hash: to.hash, replace: true };
+  // Third-party code in the old document must not see a private URL in its SPA history.
+  if (needsAnalyticsDocumentNavigation(to.fullPath)) {
+    const href = router.resolve(to).href;
+    if (from === START_LOCATION) window.location.replace(href);
+    else window.location.assign(href);
+    return false;
+  }
   i18n.setLocale(to.query.lang === 'en' ? 'en' : 'ru', false);
   const auth = useAuthStore();
   const needsSession = ['lobby', 'history', 'admin', 'login'].includes(String(to.name));
@@ -149,25 +155,8 @@ router.beforeEach(async (to, from) => {
   }
 });
 
-router.afterEach((to, from) => {
-  // Скролл вверх при переходах между страницами
-  if (typeof window !== 'undefined') {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-
-    // Отправка хита в Яндекс.Метрику для SPA-переходов
-    nextTick(() => {
-      const ym = (window as any).ym;
-      if (typeof ym === 'function') {
-        const url = `${window.location.origin}${to.fullPath}`;
-        const options: Record<string, any> = {
-          title: document.title,
-        };
-        if (from?.fullPath) {
-          options.referer = `${window.location.origin}${from.fullPath}`;
-        }
-        ym(YANDEX_METRIKA_ID, 'hit', url, options);
-      }
-    });
-  }
+router.afterEach((to, from, failure) => {
+  if (failure || typeof window === 'undefined') return;
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  nextTick(() => trackPage(to.fullPath, from === START_LOCATION ? undefined : from.fullPath));
 });
-

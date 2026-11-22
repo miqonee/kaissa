@@ -104,6 +104,7 @@ export interface TranslationSchema {
     yourTurn: string;
     partnerTurn: string;
     opponentTurn: string;
+    mobileTeamTurn: { me: string; partner: string; opponent: string; paused: string; waiting: string; premove: string };
     premoveReady: string;
     premoveCancelHint: string;
     movesTitle: string;

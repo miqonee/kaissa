@@ -104,6 +104,10 @@ export const ru: TranslationSchema = {
     yourTurn: 'Ваш ход!',
     partnerTurn: 'Ход вашего напарника',
     opponentTurn: 'Ход соперников',
+    mobileTeamTurn: {
+      me: 'Ваш ход', partner: 'Ход напарника', opponent: 'Ход соперника',
+      paused: 'Пауза', waiting: 'Уточняем ход…', premove: 'Можно сделать премув',
+    },
     premoveReady: 'Премув сохранён',
     premoveCancelHint: 'Правый клик для отмены премува',
     movesTitle: 'История ходов',

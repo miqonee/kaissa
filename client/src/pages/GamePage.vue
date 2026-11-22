@@ -11,6 +11,7 @@ import type { ChatMessage, GameParticipantInfo, GameState, PieceType, DropPieceT
 import { hasPockets, isCrazyhouse, modeLabel, detectOpening, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
 import { getSocket, onSocketResync } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
+import { useConnectionStore } from '../stores/connection';
 import { api } from '../api/rest';
 import { openLichessAnalysis } from '../api/lichess';
 import { analyzePosition } from '../utils/analysis';
@@ -48,6 +49,7 @@ const i18n = useI18n();
 const settings = useSettingsStore();
 const { gameRoot, boardsRoot, compactLayout } = useGameLayout();
 const socket = getSocket();
+const connection = useConnectionStore();
 const canViewArchive = computed(() => !!auth.user && !auth.user.isGuest);
 const archiveLogin = computed(() => ({ path: '/login', query: { redirect: '/history', ...(auth.user?.isGuest ? { claim: '1' } : {}) } }));
 const gameId = Number(route.params.id);
@@ -120,6 +122,25 @@ const isParticipant = computed(() => state.value?.participants.some((p) => p.use
 const myParticipant = computed(() => state.value?.participants.find((p) => p.userId === myId.value) ?? null);
 
 const isPlaying = computed(() => isParticipant.value && state.value?.status === 'active');
+const showMobileTeamTurn = computed(() => {
+  const player = myParticipant.value;
+  return compactLayout.value && state.value?.mode === 'team' && isPlaying.value &&
+    !!player && player.userId > 0 && !player.isBot;
+});
+// The HTTP snapshot paints the board quickly. A full socket snapshot for this
+// match is needed before advertising a turn, including after every reconnect.
+const turnSnapshotFresh = ref(false);
+watch(() => connection.state, () => { turnSnapshotFresh.value = false; }, { flush: 'sync' });
+const mobileTeamTurn = computed<PlayerRole | 'waiting' | 'paused'>(() => {
+  const st = state.value;
+  if (!st || connection.state !== 'connected' || !turnSnapshotFresh.value || st.savingResult) return 'waiting';
+  if (st.botPacing?.paused) return 'paused';
+  const active = st.participants.find(p => p.userId === st.turnUserIds[0] && p.boardIndex === 0 && p.color === st.turns[0]);
+  return active ? roleOf(active) : 'waiting';
+});
+const mobileTeamPremove = computed(() => mobileTeamTurn.value === 'opponent' &&
+  !!state.value?.turnSlots && canPremoveOn(0));
+
 const pauseBusy = ref(false);
 async function toggleGamePause(): Promise<void> {
   if (!state.value?.botPacing || pauseBusy.value) return;
@@ -572,11 +593,17 @@ function requestWatch(retries: number = 3): void {
 
 onMounted(() => {
   document.addEventListener('keydown', cancelDrop);
-  socket.on('game:unavailable', payload => { if (payload.gameId === gameId) { clearTimeout(watchRetryTimer); error.value = i18n.locale === 'en' ? 'Game not found' : payload.error; } });
+  socket.on('game:unavailable', payload => {
+    if (payload.gameId !== gameId) return;
+    clearTimeout(watchRetryTimer);
+    turnSnapshotFresh.value = false;
+    error.value = i18n.locale === 'en' ? 'Game not found' : payload.error;
+  });
   socket.on('game:state', (st) => {
     if (st.gameId !== gameId) return;
     clearTimeout(watchRetryTimer);
     state.value = st;
+    turnSnapshotFresh.value = connection.state === 'connected' && socket.connected;
     error.value = '';
     if (st.moves && Array.isArray(st.moves)) {
       movesSanHistory.value = [...st.moves];
@@ -921,6 +948,13 @@ function resultHeadline(): string {
             <strong class="board-status" role="status">{{ boardStatus(0) }}</strong>
             <button v-if="selectedDrop" class="small ghost" :title="i18n.t.bughouse.dropHint" @click="selectedDrop = null">{{ i18n.t.bughouse.cancel }}</button>
             <router-link to="/rules/crazyhouse" target="_blank">{{ i18n.locale === 'en' ? 'Rules' : 'Правила' }}</router-link>
+          </div>
+          <div v-if="showMobileTeamTurn" class="mobile-team-turn" :data-turn="mobileTeamTurn" role="status" aria-atomic="true">
+            <i class="mobile-team-turn-dot" aria-hidden="true" />
+            <strong>{{ i18n.t.game.mobileTeamTurn[mobileTeamTurn] }}</strong>
+            <span v-if="mobileTeamPremove" class="mobile-team-premove">
+              <AppIcon name="bolt" :size="12" />{{ i18n.t.game.mobileTeamTurn.premove }}
+            </span>
           </div>
           <!-- Сама доска -->
           <div class="board-frame">
@@ -2686,6 +2720,70 @@ function resultHeadline(): string {
   .bughouse-board-col > .pocket { grid-column: 1; grid-row: 3; align-self: center; width: 100%; }
   .bughouse-board-col > .board-frame ~ .pocket { grid-column: 3; }
 }
+/* The compact 2×2 cue replaces turn text (not player highlighting).
+   In portrait, the row stays the same height between turns. */
+.mobile-team-turn {
+  --turn-mark: var(--ink-3);
+  --turn-line-height: 26px;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 7px;
+  min-width: 0;
+  height: var(--turn-line-height);
+  padding-inline: 8px;
+  border-radius: var(--r-xs);
+  background: var(--surface-inset);
+  color: var(--ink-2);
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.mobile-team-turn[data-turn="me"] {
+  --turn-mark: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ink);
+}
+.mobile-team-turn[data-turn="partner"] { --turn-mark: var(--accent); }
+.mobile-team-turn strong { overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.mobile-team-turn-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--turn-mark); }
+.mobile-team-premove {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding-inline-start: 7px;
+  border-inline-start: 1px solid var(--line-2);
+  font-size: 11px;
+}
+.mobile-team-premove .app-icon { color: var(--accent); }
+.team-board-wrapper:has(> .mobile-team-turn) .turn-chip { display: none; }
+@media (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
+  /* Use the empty left track alongside the standard 2×2 board. Adding a
+     row above the board would reduce its fitted size in a short viewport. */
+  .game-page.team .team-board-wrapper > .mobile-team-turn {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    height: auto;
+    padding: 6px 3px;
+    white-space: normal;
+    font-size: 11px;
+  }
+  .mobile-team-turn strong { overflow: visible; overflow-wrap: normal; }
+  .mobile-team-premove {
+    display: block;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line-2);
+    padding: 4px 0 0;
+    font-size: 10px;
+  }
+  .mobile-team-premove .app-icon { display: inline-block; vertical-align: -2px; margin-inline-end: 2px; }
+}
+
 /* Two boards form one compact arena; chat opens over it, like in FFA. */
 .game-page.bughouse .game-layout {
   width: min(100%, var(--boards-width, 100%));

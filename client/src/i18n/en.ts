@@ -104,6 +104,10 @@ export const en: TranslationSchema = {
     yourTurn: 'Your turn!',
     partnerTurn: "Partner's turn",
     opponentTurn: "Opponent's turn",
+    mobileTeamTurn: {
+      me: 'Your turn', partner: 'Partner’s turn', opponent: 'Opponent’s turn',
+      paused: 'Paused', waiting: 'Syncing turn…', premove: 'Premove available',
+    },
     premoveReady: 'Premove set',
     premoveCancelHint: 'Right click on board to cancel premove',
     movesTitle: 'Move History',

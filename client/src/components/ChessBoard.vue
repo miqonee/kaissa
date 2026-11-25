@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chessground } from '@lichess-org/chessground';
+import '../styles/chessboard.css';
 import type { Api as CgApi, Color as CgColor, Key } from 'chessground-types';
 import { Chess } from 'chess.js';
 import type { PieceType, DropPieceType } from 'shared';

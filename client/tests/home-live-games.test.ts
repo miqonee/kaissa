@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, h, nextTick, type App } from 'vue';
+import { createApp, h, nextTick, ref, type App } from 'vue';
 import { createPinia } from 'pinia';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import type { GameMode, LiveGameInfo } from 'shared';
 import HomeLiveGames from '../src/components/HomeLiveGames.vue';
 
-vi.mock('../src/components/ChessBoard.vue', () => ({ default: { props: ['fen'], template: '<div class="board-wrap" />' } }));
 vi.mock('../src/components/MultiBoard.vue', () => ({ default: { props: ['mode', 'fen', 'mini'], template: '<div class="multi-board-wrap" :data-mode="mode" :data-mini="mini" />' } }));
 let app: App, root: HTMLElement;
 const game = (mode: GameMode, gameId = 1): LiveGameInfo => ({
@@ -14,9 +13,9 @@ const game = (mode: GameMode, gameId = 1): LiveGameInfo => ({
     userId: n + 1, username: `Длинное_имя_участника_${n + 1}`, rating: 1200 + n, team: (n % 2 + 1) as 1 | 2,
   })), fens: mode === 'bughouse' ? ['position-a', 'position-b'] : ['position'], moveNumber: 1, startedAt: 1,
 });
-function mount(games: LiveGameInfo[]) {
+function mount(games: LiveGameInfo[], feed = ref(games)) {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] });
-  app = createApp({ render: () => h(HomeLiveGames, { games, liveLoaded: true }) });
+  app = createApp({ render: () => h(HomeLiveGames, { games: feed.value, liveLoaded: true }) });
   app.use(createPinia()).use(router).mount(root);
   return router;
 }
@@ -34,8 +33,27 @@ describe('live game previews', () => {
   });
   it('keeps both bughouse boards and renders every irregular-mode participant', () => {
     mount([game('bughouse'), game('three-player', 2), game('four-player', 3)]);
-    expect(root.querySelectorAll('.live-boards.two .board-wrap')).toHaveLength(2);
+    expect(root.querySelectorAll('.live-boards.two .home-board-preview')).toHaveLength(2);
     expect(root.querySelectorAll('.multi-player')).toHaveLength(7);
+  });
+  it('paints live Crazyhouse FEN placement without a move engine, updates it, and leaves invalid positions empty', async () => {
+    const initial = { ...game('crazyhouse'), fens: ['4k3/8/8/3Q~4/8/8/8/4K3[PNn] w - - 0 1'] };
+    const feed = ref([initial]);
+    mount([initial], feed);
+    const positions = () => [...root.querySelectorAll('.home-board-preview image')].map(el =>
+      [el.getAttribute('href'), el.getAttribute('x'), el.getAttribute('y')]);
+    expect(positions()).toEqual([
+      ['/pieces/cburnett/bK.svg', '4', '0'],
+      ['/pieces/cburnett/wQ.svg', '3', '3'],
+      ['/pieces/cburnett/wK.svg', '4', '7'],
+    ]);
+    feed.value = [{ ...initial, fens: ['4k3/8/8/8/3Q4/8/8/4K3 b - - 1 1'] }];
+    await nextTick();
+    expect(positions()[1]).toEqual(['/pieces/cburnett/wQ.svg', '3', '4']);
+    feed.value = [{ ...initial, fens: ['unknown position'] }];
+    await nextTick();
+    expect(root.querySelector('.home-board-preview')).not.toBeNull();
+    expect(positions()).toEqual([]);
   });
   it('opens the selected game with keyboard without creating a game', async () => {
     const router = mount([game('double', 42)]);

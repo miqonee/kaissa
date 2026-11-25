@@ -192,7 +192,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
           </div>
 
           <div v-if="lobbyError" class="empty" role="alert"><p>{{ lobbyError }}</p></div>
-          <div v-else-if="loadingLobbies" class="empty dim" style="padding: 32px 16px;">
+          <div v-else-if="loadingLobbies" class="empty dim" role="status">
             {{ i18n.t.home.loadingTables }}
           </div>
 
@@ -484,8 +484,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
     justify-content: space-between;
   }
 }
-.lobbies-col .empty,
-.live-col .empty {
+.lobbies-col .empty {
   padding: 28px 16px;
   display: flex;
   flex-direction: column;
@@ -521,14 +520,19 @@ function lobbyRosterTitle(l: LobbySummary): string {
 
 <style scoped>
 @media (max-width: 740px) {
-  .home { gap: 14px; }
+  .home {
+    gap: 14px;
+    /* Codes and count badges are fixed-size controls. Use native mono here
+       so the phone does not download two extra font subsets for them. */
+    --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  }
   .home-banner { padding: 2px 0; }
   .banner-intro p.dim { font-size: 12px; line-height: 1.45; }
   .home-grid { gap: 12px; }
   .home-guide h2 { min-height: 52px; font-size: 15px; }
   .guide-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .guide-grid p { font-size: 12px; line-height: 1.55; }
-  .lobbies-col .empty, .home-grid :deep(.live-col .empty) { padding: 18px 14px; gap: 6px; min-height: 0; }
+  .lobbies-col .empty { width: 100%; min-block-size: 72px; padding: 18px 14px; gap: 6px; }
   .home-grid :deep(.empty p) { margin: 0; font-size: 12px; line-height: 1.5; }
   .home-guide nav { gap: 12px; font-size: 12px; }
 }

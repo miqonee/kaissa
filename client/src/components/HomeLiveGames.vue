@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { getBotPersonality, isMultiplayer, modeLabel as sharedModeLabel, type GameMode, type LiveGameInfo, type MultiMode } from 'shared';
 import { useConnectionStore } from '../stores/connection';
 import { useI18n } from '../stores/i18n';
-import ChessBoard from './ChessBoard.vue';
+import HomeBoardPreview from './HomeBoardPreview.vue';
 import MultiBoard from './MultiBoard.vue';
 import BotHoverCard from './BotHoverCard.vue';
 import AppIcon from './AppIcon.vue';
@@ -87,14 +87,7 @@ function botDisplayName(p: LiveGameInfo['players'][number]): string {
                   :mini="true"
                 />
                 <template v-else>
-                  <ChessBoard
-                    v-for="(fen, i) in g.fens"
-                    :key="i"
-                    :fen="fen"
-                    :mini="true"
-                    :coordinates="false"
-                    :movable-color="null"
-                  />
+                  <HomeBoardPreview v-for="(fen, i) in g.fens" :key="i" :fen="fen" />
                 </template>
               </div>
               <div class="live-meta">
@@ -139,7 +132,7 @@ function botDisplayName(p: LiveGameInfo['players'][number]): string {
             </article>
           </div>
 
-          <div v-else class="empty" role="status">
+          <div v-else class="empty live-status" role="status">
             <p>{{ connection.state !== 'connected' ? (i18n.locale === 'en' ? 'Reconnecting to live games…' : 'Восстанавливаем трансляцию…') : !liveLoaded ? (i18n.locale === 'en' ? 'Loading live games…' : 'Загружаем текущие партии…') : (i18n.locale === 'en' ? 'No games are being played right now.' : 'Сейчас партий нет.') }}</p>
             <p class="hint">{{ i18n.locale === 'en' ? 'Start a quick game above or return to watch games later.' : 'Начните быструю игру выше или вернитесь к просмотру позже.' }}</p>
           </div>
@@ -212,7 +205,6 @@ function botDisplayName(p: LiveGameInfo['players'][number]): string {
 
 /* Boards own their aspect ratio: 16×8 must not stretch into a square grid row.
    Miniatures are navigation targets, not draggable boards; allow page scrolling. */
-.live-boards :deep(.board-wrap),
 .live-boards :deep(.multi-board-wrap) { min-width: 0; pointer-events: none; }
 
 .multi-game .live-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
@@ -340,4 +332,7 @@ function botDisplayName(p: LiveGameInfo['players'][number]): string {
   font-weight: 400;
 }
 .empty { padding: 28px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+@media (max-width: 740px) {
+  .live-status { padding: 18px 14px; gap: 6px; min-block-size: 96px; justify-content: center; }
+}
 </style>

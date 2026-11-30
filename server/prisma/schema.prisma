@@ -99,6 +99,7 @@ model GameParticipant {
   ratingBefore  Int
   ratingAfter   Int?
   wasGuest      Boolean @default(false)
+  geoStartCounted Boolean @default(false)
   seat          Int?
   score         Int?
   place         Int?
@@ -135,4 +136,14 @@ model DataPatch {
   key String @id
   appliedAt DateTime @default(now())
   details Json
+}
+
+// Country-level product analytics: no IP, account ID, or session ID in this table.
+model GeographyDay {
+  day     DateTime @db.Date
+  country String   @db.VarChar(2)
+  visits  Int      @default(0)
+  starts  Int      @default(0)
+
+  @@id([day, country])
 }

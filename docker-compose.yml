@@ -31,6 +31,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set a private JWT_SECRET of at least 32 characters}
       ABANDON_SECONDS: ${ABANDON_SECONDS:-20}
       ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
+      GEO_EDGE_SECRET: ${GEO_EDGE_SECRET:-}
       CORS_ORIGIN: "*"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]

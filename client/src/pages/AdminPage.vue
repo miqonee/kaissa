@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { fmtDuration, GAME_MODES, modeLabel, type GameMode, type AdminUserRow, type AdminUserDetail, type AdminUserSearchResult, type AdminAccountCounts, type AdminGameRow, type AdminActivityPeriod, type PlatformMetrics } from 'shared';
 import { api } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
@@ -12,6 +12,8 @@ import AdminSelect from '../components/AdminSelect.vue';
 import { usePageSeo } from '../composables/useSeo';
 
 const i18n = useI18n();
+const AdminGeography = defineAsyncComponent(() => import('../components/AdminGeography.vue'));
+const geoRefresh = ref(0);
 
 usePageSeo({
   title: computed(() => (i18n.locale === 'en' ? `Admin Dashboard | ${i18n.t.nav.brand}` : 'Панель администратора | Каисса')),
@@ -96,7 +98,7 @@ const worstPair = computed(() => {
   return p && p.totalGames >= 5 ? p : null;
 });
 
-type Tab = 'overview' | 'games' | 'users' | 'bots';
+type Tab = 'overview' | 'games' | 'users' | 'bots' | 'geography';
 const tab = ref<Tab>('overview');
 const en = computed(() => i18n.locale === 'en');
 const txt = (ru: string, english: string) => en.value ? english : ru;
@@ -138,6 +140,7 @@ const tabs = computed(() => [
   { id: 'overview' as Tab, label: txt('Обзор', 'Overview') },
   { id: 'games' as Tab, label: txt('Партии', 'Matches') },
   { id: 'users' as Tab, label: txt('Игроки и гости', 'Players & guests') },
+  { id: 'geography' as Tab, label: txt('География', 'Geography') },
   { id: 'bots' as Tab, label: txt('Боты', 'Bots') },
 ]);
 const updatedAt = ref<Date | null>(null);
@@ -231,7 +234,8 @@ async function loadData() {
   finally { if (version === metricsVersion) loading.value = false; }
 }
 function refresh() {
-  if (tab.value === 'users') void loadUsers(userPage.value);
+  if (tab.value === 'geography') geoRefresh.value++;
+  else if (tab.value === 'users') void loadUsers(userPage.value);
   else if (tab.value === 'games') void loadGames(gamePage.value);
   else void loadData();
 }
@@ -459,6 +463,8 @@ function inspectActive() {
         <div v-if="showDanger" class="danger-zone"><h4>{{ txt('Изменения влияют на реальные данные', 'These actions affect real data') }}</h4><p>{{ txt('Удаление аккаунта удаляет его партии из истории всех участников. Сброс изменяет рейтинг и результаты. Права администратора открывают управление платформой. Каждое действие требует отдельного подтверждения.', 'Deleting an account removes its matches from every participant’s history. Reset changes ratings and results. Administrator access grants platform management permissions. Each action requires separate confirmation.') }}</p><p v-if="actionError" role="alert" class="error-text">{{ actionError }}</p><div class="admin-actions"><button :disabled="busyId !== null" @click="resetRating(selectedUser)">{{ txt('Сбросить рейтинг на 1200', 'Reset rating to 1200') }}</button><button :disabled="busyId !== null || selectedUser.id === auth.user?.id || selectedUser.isGuest || selectedUser.isBot" @click="toggleAdmin(selectedUser)">{{ selectedUser.isAdmin ? txt('Снять права админа', 'Remove admin access') : txt('Предоставить права админа', 'Grant admin access') }}</button><button class="danger" :disabled="busyId !== null || selectedUser.id === auth.user?.id" @click="deleteUser(selectedUser)">{{ txt('Удалить аккаунт и партии', 'Delete account and matches') }}</button></div></div>
       </article>
     </section>
+
+    <AdminGeography v-else-if="tab === 'geography'" :refresh="geoRefresh" />
 
     <section v-else class="admin-section" aria-labelledby="bots-title">
       <p v-if="error" role="alert" class="error-text">{{ error }}</p><p v-if="loading" role="status" class="hint">{{ txt('Обновляем статистику…', 'Updating statistics…') }}</p>

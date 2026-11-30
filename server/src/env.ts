@@ -8,6 +8,7 @@ if (process.env.NODE_ENV === 'production' && !validSecret) throw new Error('JWT_
 const jwtSecret = validSecret ? rawSecret : randomBytes(48).toString('hex');
 
 export const env = {
+  geoEdgeSecret: process.env.GEO_EDGE_SECRET || '',
   demoEnabled: process.env.DEMO_ENABLED === 'true' || (process.env.DEMO_ENABLED !== 'false' && process.env.NODE_ENV !== 'test'),
   port: parseInt(process.env.PORT || '4000', 10),
   databaseUrl: process.env.DATABASE_URL || 'postgresql://kaissa:kaissa@localhost:5432/kaissa?schema=public',

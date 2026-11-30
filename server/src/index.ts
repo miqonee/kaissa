@@ -19,6 +19,7 @@ import { seedBots } from './ai/botsSeed.js';
 import { demoShowcase, cleanupPureBotGames } from './ai/demoShowcase.js';
 import { profilePages } from './seo/profilePage.js';
 import { seoRouter } from './seo/seoRouter.js';
+import { cleanGeography, geographyVisit, geographyEnabled } from './geo/geography.js';
 
 function createRateLimiter(windowMs: number, maxRequests: number, errorMsg: string) {
   const requests = new Map<string, { count: number; resetAt: number }>();
@@ -89,6 +90,15 @@ async function main(): Promise<void> {
   app.use('/api/users', usersRouter);
   app.use('/api/games', gamesRouter);
   app.use('/api/admin', requireAuth, adminRouter);
+
+  if (geographyEnabled) {
+    const visitLimiter = createRateLimiter(60_000, 120, 'Too many requests');
+    app.post('/api/geography/visit', visitLimiter, asyncRoute(geographyVisit));
+  } else {
+    app.post('/api/geography/visit', (_req, res) => { res.sendStatus(204); });
+  }
+  void cleanGeography();
+  setInterval(() => { void cleanGeography(); }, 24 * 60 * 60 * 1000).unref();
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 

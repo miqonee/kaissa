@@ -16,6 +16,7 @@ import { parseActivityPeriod, readActivity } from './activityStats.js';
 import { readAccountCounts } from './accountCounts.js';
 import { adminReadViews } from './readViews.js';
 import { asyncRoute } from '../http/asyncRoute.js';
+import { readGeography } from '../geo/geography.js';
 
 // ============================================================
 // Админка: список игроков, удаление аккаунтов, сброс рейтинга.
@@ -26,6 +27,13 @@ export const adminRouter = Router();
 
 adminRouter.use(requireAdmin);
 adminRouter.use(adminReadViews);
+
+adminRouter.get('/geography', asyncRoute(async (req, res) => {
+  const days = req.query.days ?? '30';
+  if (days !== '7' && days !== '30') { res.status(400).json({ error: 'Invalid geography period' }); return; }
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(await readGeography(days === '7' ? 7 : 30));
+}));
 
 /** Общие метрики платформы и балансировки ботов */
 adminRouter.get('/metrics', asyncRoute(async (req, res) => {

@@ -25,6 +25,8 @@
 
 **Quick Bughouse defaults to no clock, with a bot-only board paced by the human board. Solo players can pause both boards; reconnecting requires an explicit resume. Quick alternating-turn 2v2 keeps 3+0. Timed Bughouse and games with humans on both boards run independently. Play again preserves the participants, bot strength and time control.**
 
+В админке доступна [география визитов и первых ходов](docs/geography.md). Сбор выключен до настройки доверенного прокси.
+
 ## Правила клуба
 
 В багхаусе партнёры играют противоположными цветами на разных досках. Король не попадает в карман. Пешку можно выставлять только на горизонтали 2–7; двойной ход с исходной пешечной горизонтали разрешён. Шах и мат дропом разрешены. Превращённая пешка при взятии передаётся напарнику **пешкой**, даже если на доске была ферзём.

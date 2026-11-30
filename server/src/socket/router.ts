@@ -20,6 +20,7 @@ import { authEvents } from '../auth/auth.js';
 import { socketAuth } from './authSocket.js';
 import { env } from '../env.js';
 import { prisma } from '../prisma.js';
+import { countryForRequest } from '../geo/geography.js';
 
 // ============================================================
 // Socket-роутер: связывает события клиентов с менеджерами.
@@ -71,6 +72,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
   });
   io.on('connection', (socket) => {
     const auth = socket.data.auth;
+    const geographyCountry = countryForRequest(socket.handshake.headers);
     socket.use((_packet, next) => {
       if (!auth) return next();
       socketAuth(socket).then(current => {
@@ -233,7 +235,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
         promotion: data.promotion,
         dropPiece: data.dropPiece,
         premove: Boolean(data.premove),
-      });
+      }, undefined, geographyCountry);
       if (!r.ok) {
         cb?.({ ok: false, error: r.error });
         return;
@@ -254,7 +256,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
         from: String(data.from),
         to: String(data.to),
         promotion: data.promotion,
-      });
+      }, undefined, geographyCountry);
       if (!r.ok) {
         cb?.({ ok: false, error: r.error });
         return;

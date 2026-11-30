@@ -42,7 +42,10 @@ const { lobbies, liveGames, liveLoaded, loadingLobbies, lobbyError, loadLobbies,
 const autoLobbies = computed(() => lobbies.value.filter((l) => l.isAuto).sort((a, b) => a.mode.localeCompare(b.mode)));
 const userLobbies = computed(() => lobbies.value.filter(l => !l.isAuto));
 
-onMounted(async () => { await loadLobbies(); handleCtaAction(route.query.action); });
+onMounted(async () => {
+  void import('../utils/geographyVisit').then(({ recordLobbyVisit }) => recordLobbyVisit()).catch(() => {});
+  await loadLobbies(); handleCtaAction(route.query.action);
+});
 onBeforeUnmount(() => clearTimeout(toastTimer));
 
 // ---------- Toast ----------

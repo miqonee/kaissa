@@ -28,6 +28,7 @@ import {
 } from 'shared';
 import { loadPlayerRatings, ratingKind, saveGameResult } from '../ratings/service.js';
 import { prisma } from '../prisma.js';
+import { captureGeographyStart } from '../geo/geography.js';
 import { presence } from '../socket/presence.js';
 import { BughouseGame, isDrop, type Board, type SideColor } from './bughouse.js';
 import { CrazyhouseGame } from 'shared/crazyhouse';
@@ -437,8 +438,9 @@ export class GamesManager {
     uid: number,
     data: { from: string; to: string; promotion?: PieceType },
     expectedPosition?: string,
+    country?: string,
   ): Promise<{ ok: true } | { ok: false; error: string }> {
-    return this.serialize(gameId, () => this.applyMultiMoveNow(gameId, uid, data, expectedPosition));
+    return this.serialize(gameId, () => this.applyMultiMoveNow(gameId, uid, data, expectedPosition, country));
   }
 
   private async applyMultiMoveNow(
@@ -446,6 +448,7 @@ export class GamesManager {
     uid: number,
     data: { from: string; to: string; promotion?: PieceType },
     expectedPosition?: string,
+    country?: string,
   ): Promise<{ ok: true } | { ok: false; error: string }> {
     const g = this.games.get(gameId);
     if (!g || g.status !== 'active' || g.pendingFinish) return { ok: false, error: 'Партия завершена или сохраняется' };
@@ -527,6 +530,7 @@ export class GamesManager {
       return { ok: false, error: 'Не удалось сохранить ход. Попробуйте ещё раз' };
     }
 
+    captureGeographyStart(g, uid, p.isBot, country, now);
     g.boardsStarted[0] = true;
     this.syncMultiParticipants(g);
 
@@ -581,14 +585,16 @@ export class GamesManager {
     gameId: number, uid: number,
     data: { boardIndex: 0 | 1; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType; premove?: boolean },
     expectedPosition?: string,
+    country?: string,
   ): Promise<{ ok: true } | { ok: false; error: string }> {
-    return this.serialize(gameId, () => this.applyMoveNow(gameId, uid, data, expectedPosition));
+    return this.serialize(gameId, () => this.applyMoveNow(gameId, uid, data, expectedPosition, country));
   }
 
   private async applyMoveNow(
     gameId: number, uid: number,
     data: { boardIndex: 0 | 1; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType; premove?: boolean },
     expectedPosition?: string,
+    country?: string,
   ): Promise<{ ok: true } | { ok: false; error: string }> {
     const g = this.games.get(gameId);
     if (!g || g.status !== 'active' || g.pendingFinish) return { ok: false, error: 'Партия завершена или сохраняется' };
@@ -656,6 +662,7 @@ export class GamesManager {
         // флаг уже упал — завершаем (ход при этом засчитан)
         g.ply += 1;
         await this.persistMove(g, uid, data, fen, null);
+        captureGeographyStart(g, uid, p.isBot, country, now);
         await this.finishByFlag(g, data.boardIndex as Board, r.flagged);
         return { ok: true };
       }
@@ -674,6 +681,7 @@ export class GamesManager {
       return { ok: false, error: 'Не удалось сохранить ход. Попробуйте ещё раз' };
     }
 
+    captureGeographyStart(g, uid, p.isBot, country, now);
     g.boardsStarted[data.boardIndex] = true;
 
     if (g.pacing) {

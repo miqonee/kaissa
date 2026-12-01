@@ -22,6 +22,8 @@ function colorName(color?: MultiColor | null): string {
   return (en.value ? { yellow: 'Yellow', red: 'Red', green: 'Green', blue: 'Blue' } : { yellow: 'Жёлтые', red: 'Красные', green: 'Зелёные', blue: 'Синие' })[color] ?? '';
 }
 const isMulti = computed(() => isFreeForAll(props.game.mode));
+const hasGuestRating = computed(() => props.game.status === 'finished'
+  && props.game.participants.some(p => p.guestRatingBefore != null && p.guestRatingAfter != null));
 const sortedMultiParticipants = computed(() =>
   [...props.game.participants].sort((a, b) => (a.place ?? 99) - (b.place ?? 99)),
 );
@@ -52,7 +54,7 @@ const date = computed(() =>
             : timeControlLabel(game.timeControl)
         }}</span
         ><span class="badge" :class="{ on: game.ratingKind === 'rated' }">{{
-          ratingLabel(game, i18n.locale)
+          hasGuestRating ? (en ? "Preliminary guest Elo" : "Гостевой Elo · предварительный") : ratingLabel(game, i18n.locale)
         }}</span>
       </div>
       <small class="dim">#{{ game.id }} · {{ date }}</small>
@@ -71,7 +73,13 @@ const date = computed(() =>
             <span v-if="p.isBot || p.isGuest" class="badge">{{ p.isBot ? (en ? "Bot" : "Бот") : (en ? "Guest" : "Гость") }}</span>
             <span v-if="p.score != null" class="badge mono">{{ p.score }} {{ en ? "pts" : "очк." }}</span>
           </div>
-          <div class="player-rating mono" v-if="!p.isBot && !p.isGuest">
+          <div class="player-rating mono" v-if="hasGuestRating && p.guestRatingBefore != null && p.guestRatingAfter != null">
+            {{ p.guestRatingBefore }} → {{ p.guestRatingAfter }}
+            <strong :class="{ positive: p.guestRatingAfter > p.guestRatingBefore, negative: p.guestRatingAfter < p.guestRatingBefore }">
+              ({{ p.guestRatingAfter > p.guestRatingBefore ? "+" : "" }}{{ p.guestRatingAfter - p.guestRatingBefore }})
+            </strong>
+          </div>
+          <div class="player-rating mono" v-else-if="!p.isBot && !p.isGuest">
             <template
               v-if="
                 game.status === 'finished' &&

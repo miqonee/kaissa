@@ -2,13 +2,14 @@ import { asyncRoute } from '../http/asyncRoute.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { CreateLobbyPayload } from 'shared';
-import { GAME_MODES, isMultiplayer } from 'shared';
+import { GAME_MODES, supportsShuffledStart } from 'shared';
 import { currentUser, requireAuth } from '../auth/auth.js';
 import { lobbies } from '../state.js';
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(40),
   mode: z.enum(GAME_MODES),
+  startLayout: z.enum(['standard', 'shuffled']).default('standard'),
   timeControl: z.union([
     z.object({ kind: z.literal('none'), baseMin: z.literal(0), incSec: z.literal(0) }),
     z.object({ kind: z.literal('clock'), baseMin: z.number().int().min(1).max(120), incSec: z.number().int().min(0).max(60) }),
@@ -34,6 +35,7 @@ lobbyRouter.post('/', requireAuth, asyncRoute(async (req, res) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: 'Некорректные данные' });
   const payload = parsed.data as CreateLobbyPayload;
+  if (payload.startLayout === 'shuffled' && !supportsShuffledStart(payload.mode)) return void res.status(400).json({ error: 'Этот режим не поддерживает случайную расстановку' });
   const { lobby, code } = lobbies.create(
     { uid: user.id, username: user.username, rating: user.modeRatings.find(r => r.mode === payload.mode)?.rating ?? 1200, isGuest: user.isGuest },
     payload,

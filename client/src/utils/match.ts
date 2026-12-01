@@ -49,6 +49,7 @@ export function ratingLabel(
   locale = "ru",
 ): string {
   const en = locale === "en";
+  if (game.ratingKind === "shuffled") return en ? "Shuffled setup · unrated" : "Случайная расстановка · без рейтинга";
   return game.ratingKind === "rated"
     ? en
       ? "Rated"

@@ -300,6 +300,7 @@ export function toPublic(user: {
     trainingWins: number;
     trainingLosses: number;
     trainingDraws: number;
+    guestRating?: number | null;
   }[];
 }): PublicUser {
   return {
@@ -316,9 +317,9 @@ export function toPublic(user: {
     createdAt: user.createdAt.toISOString(),
     modeRatings: GAME_MODES.map((mode) => {
       const row = user.modeRatings?.find((r) => r.mode === mode);
-      return row
-        ? { ...row, mode: row.mode as GameMode }
-        : emptyModeRating(mode);
+      if (!row) return emptyModeRating(mode);
+      const { guestRating: _privateGuestRating, ...publicRow } = row;
+      return { ...publicRow, mode };
     }),
   };
 }

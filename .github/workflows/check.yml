@@ -35,6 +35,8 @@ jobs:
       - run: npm run check:replay -w client && npm run check:seo -w client && npm run check:prerender -w client
       - name: Geography proxy smoke
         run: bash scripts/smoke-nginx-geography.sh
+      - name: Shuffled chess public pages
+        run: bash scripts/smoke-nginx-shuffled-seo.sh
       - run: npm run migrate:deploy -w server
       - name: Integration tests
         run: |
@@ -50,8 +52,30 @@ jobs:
           node scripts/smoke-game-regressions.mjs
           node scripts/smoke-double.mjs
           node --import tsx scripts/smoke-maintenance.mjs
+      - name: Shuffled starts and guest rating integration
+        run: |
+          export KAISSA_TEST_BASE_URL=http://127.0.0.1:4418 PORT=4418
+          export KAISSA_LOCAL_SHUFFLED_FIXTURE="$(mktemp)"
+          trap 'kill "$server_pid" 2>/dev/null || true; rm -f "$KAISSA_LOCAL_SHUFFLED_FIXTURE"' EXIT
+          start_server() {
+            NODE_ENV=test node server/dist/index.js >> /tmp/kaissa-shuffled-test.log 2>&1 &
+            server_pid=$!
+            for attempt in $(seq 1 60); do
+              if curl --fail --silent "$KAISSA_TEST_BASE_URL/api/health" > /dev/null; then return 0; fi
+              sleep 0.2
+            done
+            return 1
+          }
+          start_server
+          node scripts/smoke-shuffled-guest-rating.mjs
+          kill "$server_pid"
+          wait "$server_pid" || true
+          start_server
+          node scripts/smoke-shuffled-guest-rating.mjs --archive-socket
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: server-log
-          path: /tmp/kaissa-server.log
+          path: |
+            /tmp/kaissa-server.log
+            /tmp/kaissa-shuffled-test.log

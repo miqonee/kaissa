@@ -13,6 +13,8 @@ import type {
   SeatStatus,
   Team,
   TimeControl,
+  StartLayout,
+  RatingKind,
 } from 'shared';
 import {
   DEFAULT_POCKET,
@@ -23,6 +25,8 @@ import {
   eloDelta,
   eloToLevel,
   MultiChess,
+  shuffledStartFen,
+  supportsShuffledStart,
   SEAT_COLORS,
   type DropPieceType,
 } from 'shared';
@@ -33,6 +37,7 @@ import { presence } from '../socket/presence.js';
 import { BughouseGame, isDrop, type Board, type SideColor } from './bughouse.js';
 import { CrazyhouseGame } from 'shared/crazyhouse';
 import { chooseCrazyhouseMove } from '../ai/crazyhouse.js';
+import { randomShuffledRank } from './shuffled.js';
 import { TeamGame } from './teamGame.js';
 import { clockOnMove, clockSnapshot, initClock, type ClockState } from './clock.js';
 import {
@@ -71,6 +76,7 @@ export interface ParticipantSetup {
 }
 
 export interface CreateGameOpts {
+  startLayout?: StartLayout;
   mode: GameMode;
   timeControl: TimeControl;
   team1: ParticipantSetup[];
@@ -89,6 +95,8 @@ interface ActiveParticipant {
   moveSlot: 0 | 1;
   ratingBefore: number;
   ratingAfter: number | null;
+  guestRatingBefore?: number;
+  guestRatingAfter?: number;
   isGuest?: boolean;
   isBot?: boolean;
   botLevel?: number | null;
@@ -101,7 +109,9 @@ interface ActiveParticipant {
 }
 
 interface ActiveGame {
-  ratingKind: import('shared').RatingKind;
+  ratingKind: RatingKind;
+  startLayout: StartLayout;
+  shuffledRank: string | null;
   endBoardIndex?: number;
   pendingFinish?: { result: GameResult; reason: EndReason; board?: number };
   instance: number;
@@ -321,6 +331,9 @@ export class GamesManager {
 
   async createGame(opts: CreateGameOpts): Promise<number> {
     const allInputs = opts.seats ?? [...opts.team1, ...opts.team2];
+    if (opts.startLayout === 'shuffled' && (!supportsShuffledStart(opts.mode) || allInputs.some(p => p.isBot) || opts.isDemo)) {
+      throw new Error('Случайная расстановка недоступна в этой партии');
+    }
     const humans = allInputs.filter(p => !p.isBot).map(p => p.uid);
     if (humans.some(uid => this.startingUsers.has(uid) || this.activeGameOf(uid) !== null)) throw new Error('Участник уже играет другую партию');
     humans.forEach(uid => this.startingUsers.add(uid));
@@ -349,7 +362,9 @@ export class GamesManager {
       const baseMs = opts.timeControl.baseMin * 60_000;
       const incMs = opts.timeControl.incSec * 1000;
 
-      const kind = ratingKind(participants, opts.mode);
+      const startLayout = opts.startLayout ?? 'standard';
+      const shuffledRank = startLayout === 'shuffled' ? randomShuffledRank() : null;
+      const kind: RatingKind = shuffledRank ? 'shuffled' : ratingKind(participants, opts.mode);
       let gameId: number;
 
       if (opts.isDemo && opts.fixedId) {
@@ -358,6 +373,7 @@ export class GamesManager {
         const dbGame = await prisma.game.create({
           data: {
             mode: opts.mode,
+            ...(shuffledRank ? { startLayout, shuffledRank } : {}),
             ratingKind: kind,
             rulesVersion: hasPockets(opts.mode) ? 2 : null,
             status: 'active',
@@ -384,12 +400,12 @@ export class GamesManager {
       }
 
       const engine = isMultiplayer(opts.mode)
-        ? MultiChess.create(opts.mode)
+        ? MultiChess.create(opts.mode, shuffledRank ?? undefined)
         : opts.mode === 'bughouse'
           ? new BughouseGame()
           : isCrazyhouse(opts.mode)
             ? new CrazyhouseGame(opts.mode === 'crazyhouse-team')
-            : new TeamGame();
+            : new TeamGame(shuffledRank ? shuffledStartFen(shuffledRank) : undefined);
       const clockCount = opts.mode === 'bughouse' ? 2 : 1;
       const clocks = Array.from({ length: clockCount }, () => initClock(baseMs, incMs));
       const multiClock = isMultiplayer(opts.mode)
@@ -398,6 +414,8 @@ export class GamesManager {
 
       const game: ActiveGame = {
         ratingKind: kind,
+        startLayout,
+        shuffledRank,
         instance: ++this.instanceSeq,
         botEpoch: 0,
         id: gameId,
@@ -889,7 +907,10 @@ export class GamesManager {
         const ratings = await saveGameResult(g, result, reason, pending.board);
         for (const p of g.participants) {
           const rating = ratings.find(r => r.uid === p.uid);
-          if (rating) { p.ratingBefore = rating.before; p.ratingAfter = rating.after; }
+          if (rating) {
+            p.ratingBefore = rating.before; p.ratingAfter = rating.after;
+            p.guestRatingBefore = rating.guestBefore; p.guestRatingAfter = rating.guestAfter;
+          }
         }
       } catch (error) {
         console.error('[game] Result persistence failed; will retry:', error);
@@ -1075,6 +1096,7 @@ export class GamesManager {
       gameId: g.id,
       isDemo: Boolean(g.isDemo),
       mode: g.mode,
+      ...(g.startLayout === 'shuffled' ? { startLayout: g.startLayout } : {}),
       players: g.participants.map((p) => ({
         userId: p.uid,
         username: p.username,
@@ -1113,6 +1135,7 @@ export class GamesManager {
       return {
         gameId: g.id,
         ratingKind: g.ratingKind,
+        ...(g.startLayout === 'shuffled' ? { startLayout: g.startLayout, shuffledRank: g.shuffledRank } : {}),
         endBoardIndex: g.endBoardIndex,
         savingResult: Boolean(g.pendingFinish),
         rulesVersion: g.rulesVersion,
@@ -1194,6 +1217,7 @@ export class GamesManager {
     return {
       gameId: g.id,
       ratingKind: g.ratingKind,
+      ...(g.startLayout === 'shuffled' ? { startLayout: g.startLayout, shuffledRank: g.shuffledRank } : {}),
       endBoardIndex: g.endBoardIndex,
       savingResult: Boolean(g.pendingFinish),
       rulesVersion: g.rulesVersion,
@@ -1262,6 +1286,7 @@ function toParticipantInfo(p: ActiveParticipant): import('shared').GameParticipa
     moveSlot: p.moveSlot,
     ratingBefore: p.ratingBefore,
     ratingAfter: p.ratingAfter,
+    ...(p.guestRatingBefore !== undefined ? { guestRatingBefore: p.guestRatingBefore, guestRatingAfter: p.guestRatingAfter } : {}),
     isGuest: p.isGuest,
     isBot: p.isBot,
     botLevel: p.botLevel,

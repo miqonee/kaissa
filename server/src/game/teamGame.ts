@@ -23,8 +23,8 @@ export class TeamGame {
   private turnSlotByColor: Record<SideColor, 0 | 1>;
   halfmoves: number;
   lastMoveSquares: [string | null, string | null];
-  constructor() {
-    this.chess = new Chess();
+  constructor(initialFen?: string) {
+    this.chess = new Chess(initialFen);
     this.turnSlotByColor = { w: 0, b: 0 };
     this.halfmoves = 0;
     this.lastMoveSquares = [null, null];

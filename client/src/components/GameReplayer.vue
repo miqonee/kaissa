@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getTopology, SEAT_COLORS, isMultiplayer, normalizedResult, modeLabel as sharedModeLabel, type GameMode, type MultiMode } from 'shared';
+import { getTopology, SEAT_COLORS, isMultiplayer, normalizedResult, shuffledStartLabel, modeLabel as sharedModeLabel, type GameMode, type MultiMode } from 'shared';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { GameSummary, MoveRecord } from 'shared';
 import { timeControlLabel } from 'shared';
@@ -328,6 +328,7 @@ watch(movesList, (list, _, cleanup) => {
       </div>
       <div class="rh-meta">
         <span v-if="!compact">{{ modeLabel(game.mode) }} · {{ timeControlLabel(game.timeControl) }}</span>
+        <span v-if="game.startLayout === 'shuffled'" class="badge">{{ shuffledStartLabel(i18n.locale) }}</span>
         <span class="rh-result"><AppIcon :name="game.status === 'active' ? 'clock' : 'flag'" :size="13" />{{ resultText }}</span>
       </div>
     </header>
@@ -388,7 +389,7 @@ watch(movesList, (list, _, cleanup) => {
           </div>
         </div>
         <p v-if="!total" class="rp-empty">{{ en ? 'No moves were played.' : 'В этой партии не было ходов.' }}</p>
-        <ReplayOpening v-if="game.mode === 'team'" :fen="fenOf(0)" :san="playedMovesSan" />
+        <ReplayOpening v-if="game.mode === 'team' && game.startLayout !== 'shuffled'" :fen="fenOf(0)" :san="playedMovesSan" />
       </aside>
     </div>
 

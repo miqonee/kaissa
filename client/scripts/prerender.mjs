@@ -29,6 +29,7 @@ const links = (locale) => {
   return `<nav aria-label="${en ? "Explore Kaissa" : "Разделы Каиссы"}"><a href="/${en ? "?lang=en" : ""}">${en ? "Play" : "Играть"}</a> · ${[
     ["/play/three-player", pages["/play/three-player"][locale].heading],
     ["/play/four-player", pages["/play/four-player"][locale].heading],
+    ["/play/shuffled-chess", en ? "Shuffled chess" : "Шахматы со случайной расстановкой"],
     ["/rules/duo", "2×2"],
     ["/rules/double", en ? "Double Chess" : "Двойные шахматы"],
     ["/rules/bughouse", en ? "Bughouse" : "Багхаус"],

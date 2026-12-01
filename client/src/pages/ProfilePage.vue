@@ -141,6 +141,10 @@ const sparkPath = computed(() => {
             </p>
           </div>
         </div>
+        <div v-if="profile.guestRating != null" class="guest-rating-profile">
+          <strong>{{ en ? 'Preliminary guest Elo' : 'Предварительный гостевой Elo' }}: {{ profile.guestRating }}</strong>
+          <p class="dim">{{ en ? 'Saved separately from the public ladder.' : 'Сохраняется отдельно от публичного рейтинга.' }}</p>
+        </div>
         <p><strong>{{ en ? 'Total games, all modes' : 'Всего партий во всех режимах' }}: {{ profile.user.wins + profile.user.draws + profile.user.losses }}</strong></p>
         <div class="stat-groups">
           <div><h2>{{ en ? 'Total games in this mode' : 'Всего партий в этом режиме' }}</h2><strong>{{ totalModeGames }}</strong></div>
@@ -259,6 +263,8 @@ const sparkPath = computed(() => {
   display: grid;
   gap: 16px;
 }
+.guest-rating-profile { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+.guest-rating-profile p { margin:4px 0; }
 .profile-head {
   display: flex;
   align-items: center;

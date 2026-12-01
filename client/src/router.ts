@@ -73,6 +73,7 @@ export const router = createRouter({
       },
     },
     { path: '/rules/double', name: 'rules-double', component: () => import('./pages/DoubleRulesPage.vue'), meta: { title: 'Двойные шахматы — правила 16×8 | Каисса' } },
+    { path: '/play/shuffled-chess', name: 'shuffled-chess', component: () => import('./pages/ShuffledChessPage.vue') },
     {
       path: '/play/:mode(three-player|four-player)',
       name: 'multiplayer-play',

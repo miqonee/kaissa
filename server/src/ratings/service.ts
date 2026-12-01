@@ -88,18 +88,43 @@ export async function loadPlayerRatings<
   });
 }
 
+type GuestRatingGame = {
+  id: number;
+  mode: GameMode;
+  ratingKind: RatingKind;
+  startLayout?: string | null;
+  participants: RatingPlayer[];
+};
+
+interface RatingSettlement {
+  uid: number;
+  before: number;
+  after: number;
+  guestBefore?: number;
+  guestAfter?: number;
+}
+
+export function isGuestRatingMatch(game: GuestRatingGame, result: GameResult, reason: EndReason): boolean {
+  return game.id > 0
+    && game.mode === "four-player"
+    && game.ratingKind === "guest"
+    && (game.startLayout == null || game.startLayout === "standard")
+    && result === "ffa"
+    && reason !== "abandoned"
+    && game.participants.length === 4
+    && new Set(game.participants.map((p) => p.uid)).size === 4
+    && game.participants.some((p) => p.place === 1)
+    && game.participants.every((p) => p.isGuest && !p.isBot
+      && Number.isInteger(p.place) && p.place! >= 1 && p.place! <= 4);
+}
+
 /** One transaction owns the result, all counters and all rating history rows. */
 export async function saveGameResult(
-  game: {
-    id: number;
-    mode: GameMode;
-    ratingKind: RatingKind;
-    participants: RatingPlayer[];
-  },
+  game: GuestRatingGame,
   result: GameResult,
   reason: EndReason,
   endBoardIndex?: number,
-): Promise<{ uid: number; before: number; after: number }[]> {
+): Promise<RatingSettlement[]> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await prisma.$transaction(
@@ -124,13 +149,43 @@ export async function saveGameResult(
               uid: p.userId,
               before: p.ratingBefore,
               after: p.ratingAfter ?? p.ratingBefore,
+              ...(p.guestRatingBefore != null && p.guestRatingAfter != null
+                ? { guestBefore: p.guestRatingBefore, guestAfter: p.guestRatingAfter }
+                : {}),
             }));
           }
-          const ratings = [];
+          // A game cut short before everyone actually plays is not a placement match.
+          let guestRatings: Map<number, { guestBefore: number; guestAfter: number }> | undefined;
+          if (isGuestRatingMatch(game, result, reason)) {
+            const ids = game.participants.map((p) => p.uid);
+            const movers = await tx.gameMove.groupBy({
+              by: ["userId"],
+              where: { gameId: game.id, userId: { in: ids } },
+            });
+            if (movers.length === 4) {
+              const rows = await tx.modeRating.findMany({
+                where: { mode: game.mode, userId: { in: ids } },
+                select: { userId: true, guestRating: true },
+              });
+              const previous = new Map(rows.map((r) => [r.userId, r.guestRating]));
+              // Use the latest committed scores, not the nominal lobby Elo.
+              const standings = game.participants.map((p) => ({
+                uid: p.uid, place: p.place, ratingBefore: previous.get(p.uid) ?? START_RATING,
+              }));
+              guestRatings = new Map(standings.map((p) => [
+                p.uid, {
+                  guestBefore: p.ratingBefore,
+                  guestAfter: Math.max(100, p.ratingBefore + multiplayerEloDelta(p, standings)),
+                },
+              ]));
+            }
+          }
+          const ratings: RatingSettlement[] = [];
           const humanParticipants = game.participants.filter((o) => !o.isBot);
           for (const p of game.participants) {
             let before = p.ratingBefore,
               after = before;
+            const guestChange = guestRatings?.get(p.uid);
             if (!p.isBot) {
               const key = { userId: p.uid, mode: game.mode };
               await tx.modeRating.upsert({
@@ -168,6 +223,7 @@ export async function saveGameResult(
                       draws: { increment: draw },
                     }
                   : {
+                      ...(guestChange ? { guestRating: guestChange.guestAfter } : {}),
                       trainingWins: { increment: win },
                       trainingLosses: { increment: loss },
                       trainingDraws: { increment: draw },
@@ -197,13 +253,16 @@ export async function saveGameResult(
               data: {
                 ratingBefore: before,
                 ratingAfter: after,
+                ...(guestChange ? {
+                  guestRatingBefore: guestChange.guestBefore, guestRatingAfter: guestChange.guestAfter,
+                } : {}),
                 ...(p.seat !== undefined ? { seat: p.seat } : {}),
                 ...(p.score !== undefined ? { score: p.score } : {}),
                 ...(p.place !== undefined ? { place: p.place } : {}),
                 ...(p.outcome !== undefined ? { outcome: p.outcome } : {}),
               },
             });
-            ratings.push({ uid: p.uid, before, after });
+            ratings.push({ uid: p.uid, before, after, ...guestChange });
           }
           return ratings;
         },

@@ -3,7 +3,7 @@ import { trackGoal } from '../utils/analytics';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ChatMessage, LobbySummary, TimeControl } from 'shared';
-import { GAME_MODES, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
+import { GAME_MODES, supportsShuffledStart, shuffledStartLabel, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
 import { getSocket, onSocketResync } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
@@ -356,11 +356,15 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
           </div>
           <div class="mode-select-wrap" :class="{ disabled: !isHost || modeBusy }">
             <select id="lobby-mode" :value="lobby.mode" :disabled="!isHost || modeBusy" @change="changeMode(($event.target as HTMLSelectElement).value as GameMode)">
-              <option v-for="mode in GAME_MODES" :key="mode" :value="mode">{{ modeLabel(mode) }}</option>
+              <option v-for="mode in (lobby.startLayout === 'shuffled' ? GAME_MODES.filter(supportsShuffledStart) : GAME_MODES)" :key="mode" :value="mode">{{ modeLabel(mode) }}</option>
             </select>
             <AppIcon class="mode-chevron" name="chevron-down" :size="16" aria-hidden="true" />
           </div>
         </section>
+
+        <div v-if="lobby.startLayout === 'shuffled'" class="hint">
+          <strong>{{ shuffledStartLabel(i18n.locale) }}</strong> · {{ i18n.locale === 'en' ? 'Human players only · no castling or rating changes' : 'Только с людьми · без рокировки и изменений рейтинга' }}
+        </div>
 
         <section class="tc-selector time-control-panel panel" :class="{ 'is-readonly': !canSetTimeControl }" aria-labelledby="lobby-time-control">
           <span id="lobby-time-control" class="setting-label">{{ i18n.locale === 'en' ? 'Time control' : 'Контроль времени' }}</span>
@@ -493,7 +497,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
                   <span v-if="hasPockets(lobby.mode)" class="dim tiny">{{ i18n.locale === 'en' ? 'You can fill empty seats with bots' : 'Свободные места можно заполнить ботами' }}</span>
                 </div>
                 <button
-                  v-if="isHost && !quick"
+                  v-if="isHost && !quick && lobby.startLayout !== 'shuffled'"
                   type="button"
                   class="small ghost add-bot-slot-btn"
                   :title="i18n.locale === 'en' ? 'Add bot with random style' : 'Добавить бота со случайным стилем'"
@@ -613,7 +617,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
             <span class="hint">{{ modeLabel(lobby.mode) }}</span>
           </div>
           <div class="preview-frame">
-            <ModeBoardPreview :mode="lobby.mode" />
+            <ModeBoardPreview :mode="lobby.mode" :start-layout="lobby.startLayout" />
           </div>
           <div class="preview-description">
             <strong>{{ modeGuide(lobby.mode, i18n.locale).players }}</strong>

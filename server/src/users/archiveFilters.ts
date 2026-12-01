@@ -22,6 +22,7 @@ export function archiveFilters(query: Record<string, unknown>): Prisma.GameWhere
   if (from || to) filters.push({
     startedAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: new Date(+to + 86_400_000) } : {}) },
   });
+  if (query.layout === 'standard' || query.layout === 'shuffled') filters.push({ startLayout: query.layout });
   if (query.clock === 'untimed') filters.push({ noClock: true });
   else if (query.clock === 'timed') filters.push({ noClock: false });
   else if (typeof query.clock === 'string' && /^\d{1,3}\+\d{1,3}$/.test(query.clock)) {

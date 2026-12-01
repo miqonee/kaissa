@@ -61,6 +61,7 @@ model ModeRating {
   carriedLosses Int @default(0)
   carriedDraws Int @default(0)
   carriedRating Int?
+  guestRating Int?
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, mode])
@@ -68,6 +69,8 @@ model ModeRating {
 }
 
 model Game {
+  startLayout    String    @default("standard")
+  shuffledRank   String?
   id             Int       @id @default(autoincrement())
   rulesVersion   Int?
   ratingKind     String?   // null: historical common rating; rated | bots | guest
@@ -98,6 +101,8 @@ model GameParticipant {
   moveSlot      Int     @default(0) // порядок хода в team-режиме
   ratingBefore  Int
   ratingAfter   Int?
+  guestRatingBefore Int?
+  guestRatingAfter Int?
   wasGuest      Boolean @default(false)
   geoStartCounted Boolean @default(false)
   seat          Int?

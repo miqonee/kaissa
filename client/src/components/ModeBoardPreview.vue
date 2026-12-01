@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { isMultiplayer, modeGuide, type GameMode } from 'shared';
+import { isMultiplayer, modeGuide, MultiChess, supportsShuffledStart, type GameMode, type StartLayout } from 'shared';
 import { useI18n } from '../stores/i18n';
 import MultiBoard from './MultiBoard.vue';
 
-const props = defineProps<{ mode: GameMode }>();
+const props = defineProps<{ mode: GameMode; startLayout?: StartLayout }>();
 const i18n = useI18n();
 const guide = computed(() => modeGuide(props.mode, i18n.locale));
-const back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
-const cells = Array.from({ length: 64 }, (_, n) => {
-  const x = n % 8, y = Math.floor(n / 8);
-  const role = y === 0 || y === 7 ? back[x] : y === 1 || y === 6 ? 'P' : null;
-  return { x, y, light: (x + y) % 2 === 0, piece: role ? `${y < 2 ? 'b' : 'w'}${role}` : null };
+const exampleRank = 'bnrqknrb';
+const shuffled = computed(() => props.startLayout === 'shuffled' && supportsShuffledStart(props.mode));
+const previewFen = computed(() => shuffled.value && isMultiplayer(props.mode)
+  ? MultiChess.create(props.mode, exampleRank).serialize() : null);
+const cells = computed(() => {
+  const back = shuffled.value ? exampleRank.toUpperCase() : 'RNBQKBNR';
+  return Array.from({ length: 64 }, (_, n) => {
+    const x = n % 8, y = Math.floor(n / 8);
+    const role = y === 0 || y === 7 ? back[x] : y === 1 || y === 6 ? 'P' : null;
+    return { x, y, light: (x + y) % 2 === 0, piece: role ? `${y < 2 ? 'b' : 'w'}${role}` : null };
+  });
 });
 </script>
 
 <template>
   <div class="mode-preview" :class="mode" role="img" :aria-label="`${guide.name}: ${guide.board}. ${guide.players}`">
-    <MultiBoard :locale="i18n.locale" v-if="isMultiplayer(mode)" :mode="mode" mini aria-hidden="true" />
+    <MultiBoard :locale="i18n.locale" v-if="isMultiplayer(mode)" :mode="mode" :fen="previewFen" mini aria-hidden="true" />
     <div v-else class="standard-boards" aria-hidden="true">
       <svg v-for="board in (mode === 'bughouse' ? 2 : 1)" :key="board" viewBox="0 0 400 400">
         <g v-for="(cell, index) in cells" :key="index">
@@ -26,7 +32,8 @@ const cells = Array.from({ length: 64 }, (_, n) => {
         </g>
       </svg>
     </div>
-    <div v-if="mode === 'double'" class="preview-legend">
+    <p v-if="shuffled" class="preview-note">{{ i18n.locale === 'en' ? 'Example only · the setup is drawn when the match starts' : 'Пример: конкретная расстановка выпадет при старте партии' }}</p>
+    <div v-else-if="mode === 'double'" class="preview-legend">
       <span><i class="yellow"></i><i class="red"></i>{{ i18n.locale === 'en' ? 'Team 1' : 'Команда 1' }}</span>
       <span><i class="green"></i><i class="blue"></i>{{ i18n.locale === 'en' ? 'Team 2' : 'Команда 2' }}</span>
     </div>

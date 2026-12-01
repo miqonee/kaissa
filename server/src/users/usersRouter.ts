@@ -32,11 +32,18 @@ usersRouter.get('/:username', asyncRoute(async (req, res) => {
   const user = await prisma.user.findUnique({ where: { username: String(req.params.username) }, include: { modeRatings: true } });
   if (!user) return void res.status(404).json({ error: 'Игрок не найден' });
   const viewer = await currentUser(req);
+  res.setHeader('Cache-Control', 'private, no-store');
   const [history, games] = await Promise.all([
     prisma.ratingHistory.findMany({ where: { userId: user.id, mode }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 }),
     viewer && !viewer.isGuest ? prisma.game.findMany({ where: { mode, participants: { some: { userId: user.id } } }, orderBy: { id: 'desc' }, take: 10, include: { participants: { include: { user: true } } } }) : Promise.resolve([]),
   ]);
-  const payload: ProfilePayload = { user: toPublic(user), mode, ratingHistory: history.reverse().map(h => ({ at: h.createdAt.toISOString(), rating: h.value })), recentGames: games.map(dbGameToSummary) };
+  const payload: ProfilePayload = {
+    user: toPublic(user),
+    mode,
+    ...(viewer?.id === user.id ? { guestRating: user.modeRatings.find(r => r.mode === mode)?.guestRating ?? null } : {}),
+    ratingHistory: history.reverse().map(h => ({ at: h.createdAt.toISOString(), rating: h.value })),
+    recentGames: games.map(dbGameToSummary),
+  };
   res.json(payload);
 }));
 
@@ -55,7 +62,7 @@ async function listGames(req: import('express').Request, res: import('express').
   const q = String(req.query.player ?? '').trim().slice(0, 30);
   if (q && !exactPlayer) and.push({ participants: { some: { user: { username: { contains: q, mode: 'insensitive' } } } } });
   if (req.query.kind === 'rated') and.push({ ratingKind: 'rated' });
-  if (req.query.kind === 'training') and.push({ ratingKind: { in: ['bots', 'guest'] } });
+  if (req.query.kind === 'training') and.push({ ratingKind: { in: ['bots', 'guest', 'shuffled'] } });
   if (req.query.opponents === 'humans') for (const team of [1, 2]) and.push({ participants: { some: { team, user: { isBot: false } } } });
   if (req.query.opponents === 'bots') and.push({ OR: [1, 2].map(team => ({ participants: { none: { team, user: { isBot: false } } } })) });
   if (req.query.result === 'draw') and.push({ status: 'finished', OR: [{ result: '1/2-1/2' }, { result: '*', reason: { in: ['stalemate', 'material', 'repetition', 'fifty'] } }] });
@@ -100,6 +107,7 @@ async function getPgnData(id: number): Promise<{ game: PgnGame; moves: PgnMove[]
       game: {
         id: game.id,
         mode: game.mode as GameMode,
+        shuffledRank: game.startLayout === 'shuffled' ? game.shuffledRank : null,
         rulesVersion: game.rulesVersion,
         result: normalizedResult({status:game.status as GameSummary['status'],result:game.result as GameSummary['result'],reason:game.reason as GameSummary['reason']}),
         reason: game.reason,
@@ -281,6 +289,7 @@ gamesRouter.post('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
     {
       gameId: id,
       mode: game.mode as GameMode,
+      startLayout: game.startLayout === 'shuffled' ? 'shuffled' : 'standard',
       timeControl: game.noClock
         ? { kind: 'none', baseMin: 0, incSec: 0 }
         : { kind: 'clock', baseMin: game.baseMin, incSec: game.incSec },
@@ -306,6 +315,8 @@ gamesRouter.post('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
 // ---------------- Вспомогательные ----------------
 
 type DbGame = {
+  startLayout?: string | null;
+  shuffledRank?: string | null;
   ratingKind?: string | null;
   endBoardIndex?: number | null;
   id: number;
@@ -328,6 +339,8 @@ type DbGame = {
     moveSlot: number;
     ratingBefore: number;
     ratingAfter: number | null;
+    guestRatingBefore?: number | null;
+    guestRatingAfter?: number | null;
     seat?: number | null;
     score?: number | null;
     place?: number | null;
@@ -343,6 +356,7 @@ function dbGameToSummary(game: DbGame): GameSummary {
   return {
     id: game.id,
     rulesVersion: game.rulesVersion,
+    ...(game.startLayout === 'shuffled' ? { startLayout: 'shuffled' as const, shuffledRank: game.shuffledRank } : {}),
     ratingKind: game.ratingKind as GameSummary['ratingKind'],
     endBoardIndex: game.endBoardIndex,
     mode,
@@ -366,6 +380,8 @@ function dbGameToSummary(game: DbGame): GameSummary {
         moveSlot: p.moveSlot as 0 | 1,
         ratingBefore: p.ratingBefore,
         ratingAfter: p.ratingAfter,
+        ...(p.guestRatingBefore != null && p.guestRatingAfter != null
+          ? { guestRatingBefore: p.guestRatingBefore, guestRatingAfter: p.guestRatingAfter } : {}),
         ...(seat !== undefined ? { seat } : {}),
         ...(colors && seat !== undefined ? { multiColor: colors[seat] ?? 'red' } : {}),
         ...(p.score !== undefined ? { score: p.score } : {}),

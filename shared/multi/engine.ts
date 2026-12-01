@@ -1,3 +1,4 @@
+import { isShuffledRank } from '../shuffled.js';
 import { CROSS_TOPOLOGY } from './cross.js';
 import { HEX_TOPOLOGY } from './hex.js';
 import { DOUBLE_TOPOLOGY } from './double.js';
@@ -88,7 +89,7 @@ export class MultiChess {
   private lastAttackerOfKing: (number | null)[];
   private moveLog: MultiMoveLogItem[] = [];
 
-  constructor(readonly variant: MultiVariant, skipInit = false) {
+  constructor(readonly variant: MultiVariant, skipInit = false, shuffledRank?: string) {
     this.topology = getTopology(variant);
     const n = this.topology.seats;
     this.status = Array.from({ length: n }, () => 'active');
@@ -98,6 +99,17 @@ export class MultiChess {
 
     if (!skipInit) {
       const setup = this.topology.initialSetup();
+      if (shuffledRank !== undefined) {
+        if (variant === 'double' || !isShuffledRank(shuffledRank)) throw new Error('Invalid shuffled setup');
+        this.castlingRights = Array.from({ length: n }, () => [false, false]);
+        for (let seat = 0; seat < n; seat++) {
+          const backRow = Object.values(setup).filter(p => p.seat === seat && p.role !== 'p');
+          // Topology inserts each file in order. On the cross, seats 1 and 2
+          // are oriented in the opposite direction from this file order.
+          if (variant === 'four-player' && (seat === 1 || seat === 2)) backRow.reverse();
+          for (const [i, piece] of backRow.entries()) piece.role = shuffledRank[i] as Role;
+        }
+      }
       for (const [sq, p] of Object.entries(setup)) {
         this.board[sq] = { seat: p.seat, role: p.role };
       }
@@ -105,8 +117,8 @@ export class MultiChess {
     }
   }
 
-  static create(variant: MultiVariant): MultiChess {
-    return new MultiChess(variant);
+  static create(variant: MultiVariant, shuffledRank?: string): MultiChess {
+    return new MultiChess(variant, false, shuffledRank);
   }
 
   static fromSnapshot(s: MultiSnapshot): MultiChess {
@@ -415,7 +427,7 @@ export class MultiChess {
 
     // Check castling rook move
     if (moving.role === 'k') {
-      const def = this.topology.castling(seat).find((d) => d.king === from && d.kingTo === to);
+      const def = this.topology.castling(seat).find((d) => this.castlingRights[seat][d.side === 'k' ? 0 : 1] && d.king === from && d.kingTo === to);
       if (def && next[def.rook]) {
         next[def.rookTo] = next[def.rook];
         delete next[def.rook];
@@ -454,8 +466,8 @@ export class MultiChess {
 
     // Update castling rights
     if (moving.role === 'k') {
+      const def = this.topology.castling(seat).find((d) => this.castlingRights[seat][d.side === 'k' ? 0 : 1] && d.king === from && d.kingTo === to);
       this.castlingRights[seat] = [false, false];
-      const def = this.topology.castling(seat).find((d) => d.king === from && d.kingTo === to);
       if (def && this.board[def.rook]) {
         this.board[def.rookTo] = this.board[def.rook];
         delete this.board[def.rook];

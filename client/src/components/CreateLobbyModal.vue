@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { isFreeForAll, modeLabel, type GameMode, type TeamMode, type TimeControl } from 'shared';
+import { ref, computed, watch } from 'vue';
+import { isFreeForAll, modeLabel, supportsShuffledStart, shuffledStartLabel, type GameMode, type TeamMode, type TimeControl, type StartLayout } from 'shared';
 import { useI18n } from '../stores/i18n';
 import { useDialog } from '../composables/useDialog';
 import AppIcon from './AppIcon.vue';
@@ -10,11 +10,12 @@ const i18n = useI18n();
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'create', payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode: TeamMode }): void;
+  (e: 'create', payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode: TeamMode; startLayout?: StartLayout }): void;
 }>();
 
 const props = defineProps<{
   initialMode?: GameMode;
+  initialLayout?: StartLayout;
   busy?: boolean;
   error?: string;
 }>();
@@ -23,6 +24,8 @@ const dialog = ref<HTMLElement | null>(null);
 useDialog(dialog, () => { if (!props.busy) emit('close'); });
 
 const selectedMode = ref<GameMode>(props.initialMode ?? 'bughouse');
+const shuffled = ref(props.initialLayout === 'shuffled' && supportsShuffledStart(selectedMode.value));
+watch(selectedMode, mode => { if (!supportsShuffledStart(mode)) shuffled.value = false; });
 const lobbyName = ref('');
 const isPrivate = ref(false);
 const selectedTeamMode = ref<TeamMode>('auto');
@@ -61,6 +64,7 @@ function submit() {
     timeControl: tc,
     private: isPrivate.value,
     teamMode: selectedTeamMode.value,
+    ...(shuffled.value ? { startLayout: 'shuffled' as const } : {}),
   });
 }
 </script>
@@ -91,6 +95,18 @@ function submit() {
         <div class="form-row">
           <label class="field-label">{{ i18n.t.createModal.modeLabel }}</label>
           <ModePicker v-model="selectedMode" :disabled="busy" />
+        </div>
+
+        <div v-if="supportsShuffledStart(selectedMode)" class="form-row">
+          <label class="checkbox-label" for="shuffled-start">
+            <input id="shuffled-start" v-model="shuffled" type="checkbox" :disabled="busy" aria-describedby="shuffled-start-hint" />
+            <span>
+              <strong>{{ shuffledStartLabel(i18n.locale) }}</strong>
+              <small id="shuffled-start-hint" class="dim">{{ i18n.locale === 'en'
+                ? 'Same shuffled back rank for each side, pawns stay put. No castling, bots or rating changes.'
+                : 'У всех сторон одинаковый порядок фигур, пешки на месте. Без рокировки, ботов и изменений рейтинга.' }}</small>
+            </span>
+          </label>
         </div>
 
         <!-- Контроль времени -->

@@ -8,9 +8,10 @@ import type {
   LobbySummary,
   ServerToClientEvents,
   TeamMode,
+  StartLayout,
   TimeControl,
 } from 'shared';
-import { GAME_MODES, isMultiplayer, isFreeForAll, lobbyCapacity, defaultTimeControl, modeLabel, eloToLevel } from 'shared';
+import { GAME_MODES, isMultiplayer, isFreeForAll, lobbyCapacity, defaultTimeControl, modeLabel, eloToLevel, supportsShuffledStart } from 'shared';
 import { loadPlayerRatings } from '../ratings/service.js';
 import { isNewcomer, newcomerOpponentRating } from './newcomer.js';
 import { presence } from '../socket/presence.js';
@@ -38,6 +39,7 @@ export class Lobby {
   code: string;
   name: string;
   mode: GameMode;
+  startLayout: StartLayout;
   timeControl: TimeControl;
   private: boolean;
   teamMode: TeamMode = 'auto';
@@ -65,6 +67,7 @@ export class Lobby {
     this.code = data.code;
     this.name = data.name;
     this.mode = data.mode;
+    this.startLayout = data.startLayout ?? 'standard';
     this.timeControl = false && isMultiplayer(data.mode) && data.timeControl.kind === 'none'
       ? defaultTimeControl(data.mode)
       : data.timeControl;
@@ -101,6 +104,7 @@ export class Lobby {
       id: this.id,
       name: this.name,
       mode: this.mode,
+      ...(this.startLayout === 'shuffled' ? { startLayout: this.startLayout } : {}),
       timeControl: this.timeControl,
       players,
       code: this.code,
@@ -733,6 +737,7 @@ export class LobbiesManager {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby || lobby.started || !lobby.members.get(uid)?.host) return { ok: false, error: 'Режим меняет хост до начала партии' };
     if (lobby.mode === mode) return { ok: true };
+    if (lobby.startLayout === 'shuffled' && !supportsShuffledStart(mode)) return { ok: false, error: 'Этот режим не поддерживает случайную расстановку' };
     const botUsers = lobby.isQuick ? await prisma.user.findMany({ where: { isBot: true } }) : [];
     // Recheck after the query: a countdown or another request may have changed the table.
     if (lobby.started || this.lobbies.get(lobbyId) !== lobby || !lobby.members.get(uid)?.host) return { ok: false, error: 'Стол уже изменился' };
@@ -785,7 +790,7 @@ export class LobbiesManager {
 
   async addBot(lobbyId: string, uid: number): Promise<{ ok: boolean; error?: string }> {
     const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.started || lobby.isAuto) return { ok: false, error: 'Нельзя добавить бота' };
+    if (!lobby || lobby.started || lobby.isAuto || lobby.startLayout === 'shuffled') return { ok: false, error: 'Нельзя добавить бота' };
     const caller = lobby.members.get(uid);
     if (!caller?.host) return { ok: false, error: 'Только создатель стола может добавлять ботов' };
     if (lobby.members.size >= lobbyCapacity(lobby.mode)) return { ok: false, error: 'Стол уже заполнен' };
@@ -1058,6 +1063,7 @@ export class LobbiesManager {
       : undefined;
     try { gameId = await this.games!.createGame({
       mode: lobby.mode,
+      startLayout: lobby.startLayout,
       timeControl: lobby.timeControl,
       team1: shuffledSeats ? [] : team1.map(toSetup),
       team2: shuffledSeats ? [] : team2.map(toSetup),
@@ -1092,7 +1098,7 @@ export class LobbiesManager {
   async rematch(
     callerUid: number,
     players: { uid: number; username: string; rating: number; isGuest?: boolean; isBot?: boolean; botLevel?: number | null; team?: number; seat?: number }[],
-    opts: { gameId: number; mode: GameMode; timeControl: TimeControl; teamMode?: TeamMode },
+    opts: { gameId: number; mode: GameMode; startLayout?: StartLayout; timeControl: TimeControl; teamMode?: TeamMode },
   ): Promise<{ lobbyId: string; code: string } | null> {
     const me = players.find((p) => p.uid === callerUid);
     if (!me) return null;
@@ -1122,6 +1128,7 @@ export class LobbiesManager {
         code,
         name: `Реванш #${opts.gameId}`,
         mode: opts.mode,
+        startLayout: opts.startLayout,
         timeControl: opts.timeControl,
         private: false,
         teamMode: opts.teamMode || 'auto',

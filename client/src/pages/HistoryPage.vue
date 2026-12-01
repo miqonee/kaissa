@@ -32,6 +32,7 @@ function readFilters() {
     mode: oneOf('mode', GAME_MODES),
     opponents: oneOf('opponents', ['all-human', 'with-bots', 'humans', 'bots']),
     kind: oneOf('kind', ['rated', 'training']),
+    layout: oneOf('layout', ['standard', 'shuffled']),
     result: oneOf('result', tab === 'mine' ? ['win', 'loss', 'draw', 'abandoned'] : ['draw', 'abandoned']),
     status: oneOf('status', ['active', 'finished', 'abandoned']),
     clock: /^(timed|untimed|\d{1,3}\+\d{1,3})$/.test(rawClock) ? rawClock : '',
@@ -41,7 +42,7 @@ function readFilters() {
 }
 const applied = computed(readFilters);
 const draft = ref(readFilters());
-const moreFilters = ref(Boolean(draft.value.kind || draft.value.opponents || draft.value.result || draft.value.clock || draft.value.from || draft.value.to));
+const moreFilters = ref(Boolean(draft.value.kind || draft.value.layout || draft.value.opponents || draft.value.result || draft.value.clock || draft.value.from || draft.value.to));
 const clockPresets = TIME_PRESETS.flatMap(({ tc }) => tc.kind === 'clock' ? [`${tc.baseMin}+${tc.incSec}`] : []);
 const clockChoices = computed(() => [...new Set(['1+0', '3+0', ...clockPresets, ...([draft.value.clock].filter(c => c.includes('+')))])]);
 const formError = ref('');
@@ -131,6 +132,7 @@ onBeforeUnmount(() => { ++version; });
           <summary>{{ txt('Дополнительные фильтры', 'More filters') }}</summary>
           <div class="filters">
             <label>{{ txt('Участники', 'Composition') }}<select v-model="draft.opponents"><option value="">{{ txt('Любой состав', 'Any composition') }}</option><option value="all-human">{{ txt('Только люди', 'Humans only') }}</option><option value="with-bots">{{ txt('Есть бот', 'Includes a bot') }}</option><option v-if="draft.opponents === 'humans'" value="humans">{{ txt('Люди в обеих командах', 'Humans on both teams') }}</option><option v-if="draft.opponents === 'bots'" value="bots">{{ txt('Против команды ботов', 'Against a bot team') }}</option></select></label>
+            <label>{{ txt('Расстановка', 'Starting setup') }}<select v-model="draft.layout"><option value="">{{ txt('Любая', 'Any') }}</option><option value="standard">{{ txt('Обычная', 'Standard') }}</option><option value="shuffled">{{ txt('Случайная', 'Shuffled') }}</option></select></label>
             <label>{{ txt('Тип партии', 'Rating type') }}<select v-model="draft.kind"><option value="">{{ txt('Все', 'All') }}</option><option value="rated">{{ txt('Рейтинговые', 'Rated') }}</option><option value="training">{{ txt('Тренировочные', 'Training') }}</option></select></label>
             <label>{{ txt('Результат', 'Outcome') }}<select v-model="draft.result"><option value="">{{ txt('Любой', 'Any') }}</option><template v-if="draft.tab === 'mine'"><option value="win">{{ txt('Победа', 'Win') }}</option><option value="loss">{{ txt('Поражение', 'Loss') }}</option></template><option value="draw">{{ txt('Ничья', 'Draw') }}</option><option v-if="draft.result === 'abandoned'" value="abandoned">{{ txt('Прервана', 'Abandoned') }}</option></select></label>
             <label>{{ txt('Контроль времени', 'Time control') }}<select v-model="draft.clock"><option value="">{{ txt('Любой', 'Any') }}</option><option value="timed">{{ txt('С часами', 'Timed') }}</option><option value="untimed">{{ txt('Без часов', 'Untimed') }}</option><option v-for="clock in clockChoices" :key="clock" :value="clock">{{ clock }}</option></select></label>

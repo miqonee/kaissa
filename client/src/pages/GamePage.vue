@@ -1238,9 +1238,9 @@ function resultHeadline(): string {
                 <h3>{{ state.mode === 'bughouse' ? (i18n.locale === 'en' ? 'Both boards' : 'Обзор двух досок') : (i18n.locale === 'en' ? 'Opening & Analysis' : 'Дебют и анализ') }}</h3>
               </div>
               <div class="opening-badges">
-                <span v-if="state.mode === 'team'" class="eco-badge mono">{{ recognizedOpening.eco }}</span>
+                <span v-if="state.mode === 'team' && state.startLayout !== 'shuffled'" class="eco-badge mono">{{ recognizedOpening.eco }}</span>
                 <span
-                  v-if="state.mode === 'team'"
+                  v-if="state.mode === 'team' && state.startLayout !== 'shuffled'"
                   class="stage-badge"
                   :class="currentAnalysis.isEndgame ? 'middlegame' : recognizedOpening.stage"
                 >
@@ -1251,7 +1251,7 @@ function resultHeadline(): string {
                   }}
                 </span>
                 <span
-                  v-if="state.mode === 'team'"
+                  v-if="state.mode === 'team' && state.startLayout !== 'shuffled'"
                   class="eval-pill mono"
                   :class="{
                     'eval-w': currentAnalysis.scoreCp > 35,
@@ -1266,7 +1266,8 @@ function resultHeadline(): string {
             </div>
 
             <div class="panel-body opening-body">
-              <template v-if="state.mode === 'team'">
+              <p v-if="state.startLayout === 'shuffled'" class="dim">{{ i18n.locale === 'en' ? 'This match started from a shuffled position. Standard opening names do not apply.' : 'Партия началась со случайной позиции. Названия стандартных дебютов здесь не применимы.' }}</p>
+              <template v-else-if="state.mode === 'team'">
                 <!-- Оценка позиции и шкала перевеса -->
                 <div class="eval-section">
                   <div class="eval-bar-track" :title="`Шансы сторон: белые ${currentAnalysis.evalPercent}% / чёрные ${100 - currentAnalysis.evalPercent}%`">

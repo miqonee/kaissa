@@ -1,6 +1,6 @@
 import { Chess, type Square } from 'chess.js';
 import { CrazyhouseGame } from 'shared/crazyhouse';
-import { hasPockets, isCrazyhouse, modeLabel } from 'shared';
+import { hasPockets, isCrazyhouse, modeLabel, shuffledStartFen } from 'shared';
 import { BughouseGame } from 'shared/bughouse';
 import type { DropPieceType } from 'shared';
 import type { GameMode } from 'shared';
@@ -26,6 +26,7 @@ export interface PgnMove {
 export interface PgnGame {
   id: number;
   rulesVersion?: number | null;
+  shuffledRank?: string | null;
   mode: GameMode;
   result: string;
   reason: string | null;
@@ -92,7 +93,8 @@ const REASON_RU: Record<string, string> = {
 
 /** Собрать PGN одной доски */
 function boardPgn(g: PgnGame, boardIndex: number, moves: PgnMove[]): string {
-  const chess = new Chess();
+  const initialFen = g.mode === 'team' && g.shuffledRank ? shuffledStartFen(g.shuffledRank) : undefined;
+  const chess = new Chess(initialFen);
   const sanList: string[] = [];
   const variantSans = new Map<number, string>();
   if (hasPockets(g.mode) && (g.rulesVersion ?? 0) >= 2) {
@@ -149,6 +151,7 @@ function boardPgn(g: PgnGame, boardIndex: number, moves: PgnMove[]): string {
     tag('Result', result),
     tag('TimeControl', g.noClock ? '-' : `${g.baseMin * 60}+${g.incSec}`),
   ];
+  if (initialFen) tags.push(tag('SetUp', '1'), tag('FEN', initialFen));
   if (isCrazyhouse(g.mode)) tags.push(tag('Variant', 'Crazyhouse'));
   if (g.mode === 'crazyhouse-team') tags.push(tag('TeamFormat', 'Alternating partners, shared reserve'));
   if (g.mode === 'bughouse') tags.push(tag('Variant', 'Bughouse'));

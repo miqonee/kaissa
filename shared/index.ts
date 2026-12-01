@@ -2,6 +2,9 @@
 // «Каисса» — общие типы фронтенда и бэкенда
 // ============================================================
 
+import type { StartLayout } from './shuffled.js';
+export { isShuffledRank, shuffledStartFen, shuffledStartLabel, supportsShuffledStart, type StartLayout } from './shuffled.js';
+
 import type { MultiSnapshot, SeatStatus } from './multi/engine.js';
 
 export type Team = 1 | 2 | 3 | 4;
@@ -173,6 +176,7 @@ export interface LobbyPlayer {
 export type TeamMode = 'auto' | 'random' | 'manual';
 
 export interface LobbySummary {
+  startLayout?: StartLayout;
   rematchOf?: number | null;
   id: string;
   name: string;
@@ -214,6 +218,8 @@ export interface GameParticipantInfo {
   moveSlot: 0 | 1;         // порядок хода внутри команды (team-режим)
   ratingBefore: number;
   ratingAfter: number | null;
+  guestRatingBefore?: number | null;
+  guestRatingAfter?: number | null;
   isBot?: boolean;
   botLevel?: number | null;
   /** Для режимов 3/4 игроков (FFA) */
@@ -233,6 +239,8 @@ export interface MultiStatePayload {
 }
 
 export interface GameSummary {
+  startLayout?: StartLayout;
+  shuffledRank?: string | null;
   ratingKind?: RatingKind | null;
   endBoardIndex?: number | null;
   id: number;
@@ -265,6 +273,7 @@ export interface MoveRecord {
 export const MAX_LOBBY_SLOTS = 4;
 
 export interface CreateLobbyPayload {
+  startLayout?: StartLayout;
   name: string;
   mode: GameMode;
   timeControl: TimeControl;
@@ -376,6 +385,8 @@ export interface ChatMessage {
 // ---------- Игровое состояние (полная синхронизация) ----------
 
 export interface GameState {
+  startLayout?: StartLayout;
+  shuffledRank?: string | null;
   savingResult?: boolean;
   ratingKind?: RatingKind | null;
   endBoardIndex?: number | null;
@@ -417,6 +428,7 @@ export interface GameState {
 // ---------- Live-трансляция (главная) ----------
 
 export interface LiveGameInfo {
+  startLayout?: StartLayout;
   isDemo?: boolean;
   gameId: number;
   mode: GameMode;
@@ -437,6 +449,8 @@ export interface ProfilePayload {
   mode?: GameMode;
   user: PublicUser;
   ratingHistory: RatingPoint[];
+  /** Separate from the public mode Elo; returned only to the profile owner. */
+  guestRating?: number | null;
   recentGames: GameSummary[];
 }
 
@@ -465,7 +479,7 @@ export type AuthResponse = { user: PublicUser } | { error: string };
 
 export const START_RATING = 1200;
 export const PROVISIONAL_GAMES = 10;
-export type RatingKind = 'rated' | 'bots' | 'guest';
+export type RatingKind = 'rated' | 'bots' | 'guest' | 'shuffled';
 export interface ModeRating {
   carriedRating?: number | null;
   carriedWins?: number;

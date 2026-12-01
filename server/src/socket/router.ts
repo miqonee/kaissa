@@ -8,6 +8,8 @@ import {
   isMultiplayer,
   hasPockets,
   MultiChess,
+  isShuffledRank,
+  shuffledStartFen,
   SEAT_COLORS,
   type GameMode,
   type MultiMode,
@@ -299,8 +301,11 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       if (!dbGame) { socket.emit('game:unavailable', { gameId: id, error: 'Партия не найдена' }); return; }
       if (dbGame) {
         const mode = dbGame.mode as GameMode;
+        const shuffledRank = dbGame.startLayout === 'shuffled' && isShuffledRank(dbGame.shuffledRank)
+          ? dbGame.shuffledRank : undefined;
+        const layout = shuffledRank ? { startLayout: 'shuffled' as const, shuffledRank } : {};
         if (isMultiplayer(mode)) {
-          const initialMc = MultiChess.create(mode);
+          const initialMc = MultiChess.create(mode, shuffledRank);
           const lastFen = dbGame.moves.at(-1)?.fenAfter ?? initialMc.serialize();
           const parsed = MultiChess.deserializeBoard(lastFen);
           const snap = initialMc.snapshot();
@@ -314,6 +319,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
           const colors = SEAT_COLORS[mode as MultiMode];
           socket.emit('game:state', {
             gameId: dbGame.id,
+            ...layout,
             rulesVersion: dbGame.rulesVersion,
             ratingKind: dbGame.ratingKind as import('shared').RatingKind | null,
             endBoardIndex: dbGame.endBoardIndex,
@@ -338,6 +344,8 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
                 moveSlot: 0,
                 ratingBefore: p.ratingBefore,
                 ratingAfter: p.ratingAfter,
+                ...(p.guestRatingBefore != null && p.guestRatingAfter != null
+                  ? { guestRatingBefore: p.guestRatingBefore, guestRatingAfter: p.guestRatingAfter } : {}),
                 seat,
                 multiColor: colors[seat] ?? 'red',
                 score: p.score ?? snap.scores[seat] ?? 0,
@@ -361,12 +369,13 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
           });
           return;
         }
-        const lastFen0 = dbGame.moves.filter((m: { boardIndex: number; fenAfter: string }) => m.boardIndex === 0).at(-1)?.fenAfter || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+        const initialFen = mode === 'team' && shuffledRank ? shuffledStartFen(shuffledRank) : undefined;
+        const lastFen0 = dbGame.moves.filter((m: { boardIndex: number; fenAfter: string }) => m.boardIndex === 0).at(-1)?.fenAfter || initialFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
         const lastFen1 = dbGame.moves.filter((m: { boardIndex: number; fenAfter: string }) => m.boardIndex === 1).at(-1)?.fenAfter || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
         let moves: string[] | undefined;
         if (dbGame.mode === 'team') {
           try {
-            const c = new Chess();
+            const c = new Chess(initialFen);
             const b0Moves = dbGame.moves.filter((m: any) => m.boardIndex === 0).sort((a: any, b: any) => a.ply - b.ply);
             for (const m of b0Moves) {
               c.move({ from: m.from, to: m.to, ...(m.promotion ? { promotion: m.promotion as any } : {}) });
@@ -389,6 +398,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
         }
         socket.emit('game:state', {
           gameId: dbGame.id,
+          ...layout,
           rulesVersion: dbGame.rulesVersion,
           ratingKind: dbGame.ratingKind as import('shared').RatingKind | null,
           endBoardIndex: dbGame.endBoardIndex,

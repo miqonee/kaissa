@@ -65,9 +65,21 @@ for (const [route, variants] of Object.entries(content))
     for (const action of variants[locale].actions ?? []) {
       assert(appContent.includes(`<a href="${escape(action.href)}">${escape(action.label)}</a>`), `${file}: playable link`);
       const target = new URL(action.href, url);
-      assert.equal(target.searchParams.get("mode"), route.split("/").pop());
+      if (route === "/play/shuffled-chess") {
+        assert.equal(target.pathname, "/");
+        assert.equal(target.searchParams.get("action"), "create");
+        assert.equal(target.searchParams.get("layout"), "shuffled");
+        assert(["team", "three-player", "four-player"].includes(target.searchParams.get("mode")), `${file}: supported mode`);
+      } else {
+        assert.equal(target.searchParams.get("mode"), route.split("/").pop());
+      }
       assert.equal(target.searchParams.get("lang"), locale === "en" ? "en" : null);
     }
+    if (route === "/play/shuffled-chess") {
+      assert.deepEqual(variants[locale].actions.map(a => new URL(a.href, url).searchParams.get("mode")),
+        ["team", "three-player", "four-player"], `${file}: three distinct playable formats`);
+    }
+    if (route === "/") assert(appContent.includes('href="/play/shuffled-chess'), `${file}: crawlable link to shuffled chess`);
     // Favicons must be present and located before any <script> in <head>
     const faviconIcoIdx = html.indexOf('href="/favicon.ico"');
     const faviconSvgIdx = html.indexOf('href="/favicon.svg"');

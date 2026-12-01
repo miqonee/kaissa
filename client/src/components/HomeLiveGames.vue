@@ -93,6 +93,7 @@ function botDisplayName(p: LiveGameInfo['players'][number]): string {
               <div class="live-meta">
                 <div class="live-row">
                   <span class="badge mode-badge">{{ modeLabel(g.mode) }}</span>
+                  <span v-if="g.startLayout === 'shuffled'" class="badge">{{ i18n.locale === 'en' ? 'Shuffled setup' : 'Случайная расстановка' }}</span>
                   <div v-if="isMultiplayer(g.mode)" class="players-line multi-players">
                       <span v-for="p in g.players" :key="p.userId" class="multi-player" :title="`${p.username} (${p.rating})`">
                         <BotHoverCard v-if="p.isBot" :username="p.username" :rating="p.rating">

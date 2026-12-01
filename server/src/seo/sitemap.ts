@@ -170,7 +170,7 @@ export async function generateSitemapXml(options: GenerateSitemapOptions = {}): 
       priority: 0.8,
       alternates: makeAlternates(`${baseUrl}/leaderboard`),
     },
-    ...['/play/three-player', '/play/four-player'].map(path => ({
+    ...['/play/three-player', '/play/four-player', '/play/shuffled-chess'].map(path => ({
       loc: baseUrl + path,
       alternates: makeAlternates(baseUrl + path),
     })),

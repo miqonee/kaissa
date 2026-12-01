@@ -28,6 +28,9 @@ usePageSeo({ path: () => `/play/${props.mode}` });
       <h2>{{ section.heading }}</h2>
       <p v-for="paragraph in section.paragraphs" :key="paragraph">{{ paragraph }}</p>
     </section>
+    <p><router-link :to="i18n.localizedPage('/play/shuffled-chess')">
+      {{ i18n.locale === 'en' ? 'Try chess with a shuffled starting position' : 'Попробуйте шахматы со случайной расстановкой' }}
+    </router-link></p>
     <router-link :to="i18n.localizedPage('/rules/multiplayer')">
       {{ i18n.locale === 'en' ? 'Full rules of 3- and 4-player chess' : 'Полные правила шахмат на троих и четверых' }}
     </router-link>

@@ -795,7 +795,10 @@ onBeforeUnmount(() => {
             :viewer-id="auth.user?.id"
             compact
           />
-          <GuestNotice v-if="isParticipant" />
+          <GuestNotice
+            v-if="isParticipant"
+            :save-guest-rating="state.participants.some(p => p.userId === auth.user?.id && p.guestRatingAfter != null)"
+          />
           <div class="modal-actions">
             <button v-if="isParticipant" class="primary" :disabled="rematchBusy" @click="rematch">
               <AppIcon name="rematch" :size="15" />

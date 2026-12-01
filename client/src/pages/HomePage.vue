@@ -3,10 +3,10 @@ import seoPages from '../content/seo-pages.json';
 import HomeLiveGames from '../components/HomeLiveGames.vue';
 import QuickPlayPanel from '../components/QuickPlayPanel.vue';
 import { trackGoal } from '../utils/analytics';
-import { lobbyCapacity, GAME_MODES, modeLabel as sharedModeLabel } from 'shared';
+import { lobbyCapacity, GAME_MODES, supportsShuffledStart, shuffledStartLabel, modeLabel as sharedModeLabel } from 'shared';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import type { LobbySummary, GameMode, TimeControl, TeamMode } from 'shared';
+import type { LobbySummary, GameMode, TimeControl, TeamMode, StartLayout } from 'shared';
 import { getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
 import { useHomeFeed } from '../composables/useHomeFeed';
 import { api } from '../api/rest';
@@ -26,6 +26,7 @@ const auth = useAuthStore();
 const quickMode = ref<GameMode>('team');
 
 const showCreateModal = ref(false);
+const createLayout = ref<StartLayout>('standard');
 const createBusy = ref(false);
 const createError = ref('');
 
@@ -68,12 +69,13 @@ function notifyBrowser(text: string): void {
 
 // ---------- Создание и вход ----------
 
-async function openCreateModal(): Promise<void> {
+async function openCreateModal(layout: StartLayout = 'standard'): Promise<void> {
+  createLayout.value = layout;
   try { await auth.ensureGuest(); refreshSocket(); showCreateModal.value = true; }
   catch(e) { showToast(e instanceof Error ? e.message : 'Не удалось войти'); }
 }
 
-async function handleCreate(payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode?: TeamMode }) {
+async function handleCreate(payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode?: TeamMode; startLayout?: StartLayout }) {
   createError.value = '';
   createBusy.value = true;
   try {
@@ -122,13 +124,13 @@ function handleCtaAction(action: unknown): void {
   } else if (action === 'create') {
     const mode = route.query.mode as GameMode;
     if (GAME_MODES.includes(mode)) quickMode.value = mode;
-    openCreateModal();
+    openCreateModal(route.query.layout === 'shuffled' && supportsShuffledStart(mode) ? 'shuffled' : 'standard');
   }
 }
 
 watch(
-  () => route.query.action,
-  (act) => {
+  () => [route.query.action, route.query.mode, route.query.layout],
+  ([act]) => {
     if (act) handleCtaAction(act);
   },
 );
@@ -212,6 +214,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
                   <span class="lobby-name">{{ l.name }}</span>
                   <span class="badge mono">{{ timeControlLabel(l.timeControl) }}</span>
                   <span class="badge">{{ modeLabel(l.mode) }}</span>
+                  <span v-if="l.startLayout === 'shuffled'" class="badge">{{ shuffledStartLabel(i18n.locale) }}</span>
                 </div>
                 <div class="lobby-players-summary dim" :title="lobbyRosterTitle(l)">
                   {{ lobbyRosterLabel(l) }}
@@ -237,7 +240,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
             <p>{{ i18n.locale === 'en' ? 'No public tables yet. Create one to invite your friends.' : 'Публичных столов пока нет. Создайте свой и пригласите друзей.' }}</p>
           </div>
           <div class="table-create-actions">
-            <button type="button" class="primary" :disabled="joinBusy" @click="openCreateModal"><AppIcon name="plus" :size="17" />{{ i18n.t.home.createTable }}</button>
+            <button type="button" class="primary" :disabled="joinBusy" @click="openCreateModal()"><AppIcon name="plus" :size="17" />{{ i18n.t.home.createTable }}</button>
           </div>
         </div>
       </section>
@@ -266,6 +269,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
     <CreateLobbyModal
       v-if="showCreateModal"
       :initial-mode="quickMode"
+      :initial-layout="createLayout"
       :busy="createBusy"
       :error="createError"
       @close="showCreateModal = false"

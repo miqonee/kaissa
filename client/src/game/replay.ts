@@ -1,6 +1,6 @@
 import { Chess, type Square } from 'chess.js';
 import { CrazyhouseGame } from 'shared/crazyhouse';
-import { hasPockets, isCrazyhouse, isMultiplayer, MultiChess, type MultiMode } from 'shared';
+import { hasPockets, isCrazyhouse, isMultiplayer, MultiChess, isShuffledRank, shuffledStartFen, type MultiMode } from 'shared';
 import { BughouseGame } from 'shared/bughouse';
 import type { DropPieceType } from 'shared';
 import { DEFAULT_POCKET, type GameSummary, type MoveRecord, type PieceType, type Pocket } from 'shared';
@@ -111,8 +111,10 @@ export function buildReplay(game: GameSummary, rawMoves: MoveRecord[]): ReplayDa
   const boardsCount: 1 | 2 = game.mode === 'bughouse' ? 2 : 1;
   const moves = [...rawMoves].sort((a, b) => a.ply - b.ply);
 
+  const startFen = game.mode === 'team' && game.startLayout === 'shuffled' && isShuffledRank(game.shuffledRank)
+    ? shuffledStartFen(game.shuffledRank) : START_FEN;
   const chesses: Chess[] = [];
-  for (let b = 0; b < boardsCount; b++) chesses.push(new Chess(START_FEN));
+  for (let b = 0; b < boardsCount; b++) chesses.push(new Chess(startFen));
 
   // Карманы: [board][colorIdx] — colorIdx 0 = 'w', 1 = 'b'
   let pockets: [Pocket, Pocket][] | null = null;
@@ -222,7 +224,9 @@ export function buildReplay(game: GameSummary, rawMoves: MoveRecord[]): ReplayDa
 
 /** v2 uses exactly the same transfer, promotion and drop rules as live play. */
 function buildMultiReplay(game: GameSummary, records: MoveRecord[]): ReplayData {
-  const engine = new MultiChess(game.mode as MultiMode);
+  const rank = game.mode !== 'double' && game.startLayout === 'shuffled' && isShuffledRank(game.shuffledRank)
+    ? game.shuffledRank : undefined;
+  const engine = MultiChess.create(game.mode as MultiMode, rank);
   const initialFen = engine.serialize();
   const views: ReplayMoveView[] = [];
   const frames: ReplayFrame[] = [

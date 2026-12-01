@@ -562,5 +562,85 @@
         }
       ]
     }
+  },
+  "/play/shuffled-chess": {
+    "ru": {
+      "title": "Шахматы со случайной расстановкой онлайн на троих, четверых и 2×2 | DuoChess",
+      "description": "Играйте с друзьями в шахматы со случайной расстановкой фигур: 2×2, на троих и четверых. Пешки на месте. Бесплатно, без регистрации и без рокировки.",
+      "heading": "Шахматы со случайной расстановкой онлайн",
+      "intro": "Начните партию с непривычной позиции. Фигуры на заднем ряду перемешиваются, а пешки остаются на своих местах.",
+      "actions": [
+        {
+          "href": "/?action=create&mode=team&layout=shuffled",
+          "label": "2×2 на одной доске",
+          "detail": "Напарники по очереди ходят фигурами одного цвета."
+        },
+        {
+          "href": "/?action=create&mode=three-player&layout=shuffled",
+          "label": "Шахматы на троих",
+          "detail": "Три цвета играют каждый за себя на шестиугольной доске."
+        },
+        {
+          "href": "/?action=create&mode=four-player&layout=shuffled",
+          "label": "Шахматы на четверых",
+          "detail": "Четыре цвета играют каждый за себя на доске-кресте."
+        }
+      ],
+      "sections": [
+        {
+          "heading": "Как меняется начальная позиция",
+          "paragraphs": [
+            "Для всех сторон используется одна схема расстановки с учётом ориентации доски. После расстановки действуют правила выбранного режима, но рокировки нет.",
+            "Идея похожа на шахматы Фишера (Chess960), но это не официальный Chess960: вариант работает и на многопользовательских досках, а правил рокировки Chess960 в нём нет."
+          ]
+        },
+        {
+          "heading": "Как сыграть с друзьями",
+          "paragraphs": [
+            "Выберите доску, создайте стол и отправьте друзьям ссылку-приглашение. Они смогут зайти гостями, без регистрации.",
+            "Случайная расстановка доступна только в партиях между людьми и не влияет на рейтинг. Чтобы сыграть с ботами, выберите обычную расстановку."
+          ]
+        }
+      ]
+    },
+    "en": {
+      "title": "Shuffled Chess Online for 3 or 4 Players | DuoChess",
+      "description": "Play shuffled chess online with friends: 2v2 on one board, three-player hex chess or four-player chess. Pawns stay put. Free, no signup, no castling.",
+      "heading": "Shuffled chess online",
+      "intro": "Start from an unfamiliar position in a game for three or four players. The back rank changes, but the pawns stay on their usual squares.",
+      "actions": [
+        {
+          "href": "/?action=create&mode=team&layout=shuffled&lang=en",
+          "label": "2×2 on one board",
+          "detail": "Teammates alternate moves with the same colour."
+        },
+        {
+          "href": "/?action=create&mode=three-player&layout=shuffled&lang=en",
+          "label": "Three-player chess",
+          "detail": "Three colours face each other on a hexagonal board."
+        },
+        {
+          "href": "/?action=create&mode=four-player&layout=shuffled&lang=en",
+          "label": "Four-player chess",
+          "detail": "Four colours compete on a cross-shaped board."
+        }
+      ],
+      "sections": [
+        {
+          "heading": "How the shuffled start works",
+          "paragraphs": [
+            "The same arrangement is used for each side, adjusted for the orientation of the board. After setup the selected mode plays as usual, except that castling is disabled.",
+            "The idea is inspired by Fischer Random chess (Chess960). This is not official Chess960: it also works on multiplayer boards and does not use the Chess960 castling rules."
+          ]
+        },
+        {
+          "heading": "How to invite friends",
+          "paragraphs": [
+            "Choose a board above, create a table, then share its invite link. Your friends can join as guests without an account.",
+            "Shuffled games are for human players only and do not affect ratings. For bots and the usual starting position, choose a standard table instead."
+          ]
+        }
+      ]
+    }
   }
 }

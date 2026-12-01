@@ -2,7 +2,7 @@
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { useI18n } from "../stores/i18n";
-defineProps<{ compact?: boolean }>();
+defineProps<{ compact?: boolean; saveGuestRating?: boolean }>();
 const auth = useAuthStore();
 const route = useRoute();
 const i18n = useI18n();
@@ -16,11 +16,17 @@ const i18n = useI18n();
   >
     <div>
       <strong>{{
-        i18n.locale === "en" ? "Keep your games" : "Сохраните свои партии"
+        saveGuestRating
+          ? (i18n.locale === "en" ? "Your guest rating is preliminary" : "Гостевой рейтинг предварительный")
+          : (i18n.locale === "en" ? "Keep your games" : "Сохраните свои партии")
       }}</strong>
       <p v-if="!compact">
         {{
-          i18n.locale === "en"
+          saveGuestRating
+            ? (i18n.locale === "en"
+              ? "Keep this rating and game history on any device. Your public Elo is separate."
+              : "Сохраните этот рейтинг и историю партий, чтобы открыть их с любого устройства. Публичный Elo считается отдельно.")
+            : i18n.locale === "en"
             ? "You are a guest. Access is tied to this browser and may expire. Choose a name and password to return from any device. Your history stays with you."
             : "Вы играете как гость. Доступ связан с этим браузером и может истечь. Придумайте ник и пароль, чтобы возвращаться с любого устройства. История партий сохранится."
         }}
@@ -30,7 +36,9 @@ const i18n = useI18n();
       class="button primary small"
       :to="{ name: 'login', query: { claim: '1', redirect: route.fullPath } }"
       >{{
-        i18n.locale === "en" ? "Save account" : "Сохранить аккаунт"
+        saveGuestRating
+          ? (i18n.locale === "en" ? "Save rating and games" : "Сохранить рейтинг и партии")
+          : (i18n.locale === "en" ? "Save account" : "Сохранить аккаунт")
       }}</router-link
     >
   </aside>

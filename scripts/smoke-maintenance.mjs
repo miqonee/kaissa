@@ -139,6 +139,40 @@ try {
   assert.equal(await db.dataPatch.count(), auditCount);
   console.log('OK: restored Elo continues normally, inherited totals persist, duplicate results do not count twice, repair audit untouched');
 
+  const admin = await user('stats_admin', { isAdmin: true });
+  const quartet = await Promise.all([0, 1, 2, 3].map(i => user(`stats_player_${i}`, { isGuest: i < 2 })));
+  const observer = await user('stats_no_moves');
+  const stats = async () => {
+    const response = await get('/api/admin/metrics?scope=overview&period=7', admin);
+    assert.equal(response.status, 200);
+    return (await response.json()).activity;
+  };
+  const before = await stats();
+  for (let match = 0; match < 2; match++) {
+    const round = await db.game.create({ data: {
+      mode: 'double', status: 'finished', participants: { create: quartet.map((u, index) => ({
+        userId: u.id, team: index % 2 + 1, color: index % 2 === 0 ? 'w' : 'b',
+        boardIndex: Math.floor(index / 2), ratingBefore: 1200,
+      })) },
+    } });
+    games.push(round);
+    await db.gameMove.createMany({ data: [...quartet, ...quartet].map((u, index) => ({
+      gameId: round.id, boardIndex: Math.floor((index % 4) / 2), userId: u.id,
+      ply: Math.floor(index / 4) * 2 + (index % 2) + 1, from: 'e2', to: 'e4', fenAfter: 'fixture',
+    })) });
+  }
+  await db.gameParticipant.create({ data: { gameId: mixedGame.id, userId: observer.id,
+    team: 1, color: 'w', boardIndex: 0, ratingBefore: 1200 } });
+  await db.gameMove.create({ data: { gameId: mixedGame.id, boardIndex: 0, userId: bot.id,
+    ply: 1, from: 'e7', to: 'e5', fenAfter: 'fixture' } });
+  const after = await stats();
+  assert.equal(after.started - before.started, 2);
+  assert.equal(after.distinctHumanMovers - before.distinctHumanMovers, 4);
+  assert.equal(after.humanMatchParticipations - before.humanMatchParticipations, 8);
+  assert.equal(after.recordedMoves - before.recordedMoves, 17);
+  console.log('OK: admin overview counts two matches, four unique players, eight participations and seventeen plies');
+
+
 
 } finally {
   await db.game.deleteMany({ where: { id: { in: games.map(g => g.id) } } });

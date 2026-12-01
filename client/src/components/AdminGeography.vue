@@ -81,14 +81,14 @@ function setMetric(value: Metric) { metric.value = value; selected.value = ''; }
       <div class="geo-details">
         <div class="geo-controls" role="group" :aria-label="txt('Вид метрики', 'Metric')">
           <button class="small ghost" :aria-pressed="metric === 'visits'" @click="setMetric('visits')">{{ txt('Визиты', 'Visits') }}</button>
-          <button class="small ghost" :aria-pressed="metric === 'starts'" @click="setMetric('starts')">{{ txt('Первые ходы', 'First moves') }}</button>
+          <button class="small ghost" :aria-pressed="metric === 'starts'" @click="setMetric('starts')">{{ txt('Участия в партиях', 'Match participations') }}</button>
         </div>
         <p>{{ period.from }} – {{ period.through }} UTC</p>
       </div>
       <p v-if="metric === 'visits'">{{ txt('Открытия главной лобби. Повторный визит в том же браузере учитывается через 30 минут.', 'Lobby homepage visits. A return visit from the same browser counts after 30 minutes.') }}</p>
-      <p v-else>{{ txt('Первый сохранённый ход каждого человека в каждой партии. Гости включены, боты и демо нет.', 'First saved move by each human in each match. Guests included; bots and demos excluded.') }}</p>
+      <p v-else>{{ txt('Одно участие за первый сохранённый ход в партии. Реванш считается снова. Это не уникальные игроки: их число есть в «Обзоре». Гости учитываются, боты и демо — нет.', 'One participation per player who made a saved move in a match. Rematches count again. See Overview for unique players. Guests count; bots and demos do not.') }}</p>
       <div class="geo-totals" aria-live="polite">
-        <span>{{ txt('Всего', 'Total') }} <b>{{ fmt(total) }}</b></span>
+        <span>{{ metric === 'starts' ? txt('Всего участий', 'Total participations') : txt('Всего визитов', 'Total visits') }} <b>{{ fmt(total) }}</b></span>
         <span>{{ txt('Стран определено', 'Known countries') }} <b>{{ fmt(known.length) }}</b></span>
         <span>{{ txt('Без страны', 'Unknown country') }} <b>{{ fmt(unknown) }}</b></span>
       </div>
@@ -116,7 +116,7 @@ function setMetric(value: Metric) { metric.value = value; selected.value = ''; }
         </div>
         <div v-if="rows.length" class="geo-table">
           <table>
-            <thead><tr><th scope="col">{{ txt('Страна', 'Country') }}</th><th scope="col">{{ txt('Количество', 'Count') }}</th></tr></thead>
+            <thead><tr><th scope="col">{{ txt('Страна', 'Country') }}</th><th scope="col">{{ metric === 'starts' ? txt('Участия', 'Participations') : txt('Визиты', 'Visits') }}</th></tr></thead>
             <tbody>
               <tr v-for="row in rows" :key="row.country">
                 <th scope="row"><button v-if="row.country !== 'ZZ'" class="country-button" :aria-pressed="selected === row.country" @click="select(row.country)">{{ name(row.country) }}</button><span v-else>{{ name(row.country) }}</span></th>

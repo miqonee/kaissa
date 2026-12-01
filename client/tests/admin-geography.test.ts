@@ -22,6 +22,8 @@ describe('admin geography', () => {
       app.mount(host);
       await vi.waitFor(() => expect(host.querySelector('table tbody')?.textContent).toContain(usa + '3'));
       expect(get).toHaveBeenLastCalledWith('/api/admin/geography?days=30');
+      expect(host.querySelector('.geo-totals')?.textContent).toContain('Всего участий 6');
+      expect(host.textContent).toContain('Реванш считается снова');
       const land = host.querySelector('.geo-land')?.getAttribute('d') ?? '';
       expect(land).toMatch(/^(M\d+ \d+(?:[hv]-?\d+)+Z)+$/);
       expect(host.querySelectorAll('.geo-map pattern circle')).toHaveLength(2);
@@ -41,6 +43,7 @@ describe('admin geography', () => {
       button('Визиты').click();
       await nextTick();
       expect(host.querySelector('table tbody')?.textContent).toContain(usa + '10');
+      expect(host.querySelector('.geo-totals')?.textContent).toContain('Всего визитов 19');
       button('7 дней').click();
       await vi.waitFor(() => expect(get).toHaveBeenLastCalledWith('/api/admin/geography?days=7'));
       await vi.waitFor(() => expect(host.querySelector('table tbody')?.textContent).toContain('Россия8'));

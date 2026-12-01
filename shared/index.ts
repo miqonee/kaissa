@@ -1018,6 +1018,7 @@ export interface AdminActivity {
   abandonedWithoutMoves: number;
   recordedMoves: number;
   distinctHumanMovers: number;
+  humanMatchParticipations: number;
 }
 
 export interface PlatformMetrics {

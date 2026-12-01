@@ -17,6 +17,7 @@ type ActivityCounts = {
   abandonedWithoutMoves: bigint;
   recordedMoves: bigint;
   distinctHumanMovers: bigint;
+  humanMatchParticipations: bigint;
 };
 
 export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
@@ -41,7 +42,8 @@ export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
     ),
     moves AS (
       SELECT COUNT(*) AS "recordedMoves",
-        COUNT(DISTINCT m."userId") FILTER (WHERE NOT u."isBot") AS "distinctHumanMovers"
+        COUNT(DISTINCT m."userId") FILTER (WHERE NOT u."isBot") AS "distinctHumanMovers",
+        COUNT(DISTINCT (m."gameId", m."userId")) FILTER (WHERE NOT u."isBot") AS "humanMatchParticipations"
       FROM cohort c
       JOIN "GameMove" m ON m."gameId" = c.id
       JOIN "User" u ON u.id = m."userId"
@@ -57,5 +59,6 @@ export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
     abandonedWithoutMoves: Number(counts.abandonedWithoutMoves),
     recordedMoves: Number(counts.recordedMoves),
     distinctHumanMovers: Number(counts.distinctHumanMovers),
+    humanMatchParticipations: Number(counts.humanMatchParticipations),
   };
 }

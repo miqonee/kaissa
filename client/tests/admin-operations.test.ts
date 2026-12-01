@@ -14,7 +14,7 @@ const get = vi.mocked(api.get);
 const metrics = (period: string) => ({
   totalGames: 128, totalMoves: 7102, totalUsers: 80, onlineUsers: 2, avgGameDurationSec: 100,
   activity: { period, started: period === '7' ? 5 : 52, finished: 3, abandoned: 1, active: 1,
-    distinctHumanMovers: period === '7' ? 4 : 17, abandonedWithoutMoves: 0, abandonedWithMoves: 1, recordedMoves: 81 },
+    distinctHumanMovers: period === '7' ? 4 : 17, humanMatchParticipations: period === '7' ? 8 : 34, abandonedWithoutMoves: 0, abandonedWithMoves: 1, recordedMoves: 81 },
 });
 async function mount() {
   const router = createRouter({ history: createMemoryHistory(), routes: [
@@ -45,7 +45,8 @@ describe('Admin operations overview', () => {
     await mount();
     expect(get).toHaveBeenCalledWith('/api/admin/metrics?scope=overview&period=30');
     button('7 дней').click();
-    await vi.waitFor(() => expect(root.querySelector('.activity-main')?.textContent).toContain('Люди, сделавшие ход4'));
+    await vi.waitFor(() => expect(root.querySelector('.activity-main')?.textContent).toContain('Уникальные игроки4'));
+    expect(root.querySelector('.activity-main')?.textContent).toContain('Участия в партиях8');
     expect(get).toHaveBeenCalledWith('/api/admin/metrics?scope=overview&period=7');
     expect(root.querySelector('.platform-totals')?.textContent).toContain('128');
     expect(root.querySelector('.interrupted-split')?.textContent).toContain('1 с записанными ходами');

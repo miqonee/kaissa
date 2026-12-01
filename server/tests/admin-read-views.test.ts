@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   db.$queryRaw.mockResolvedValue([{
     started: 0n, finished: 0n, active: 0n, abandoned: 0n,
-    abandonedWithMoves: 0n, abandonedWithoutMoves: 0n, recordedMoves: 0n, distinctHumanMovers: 0n,
+    abandonedWithMoves: 0n, abandonedWithoutMoves: 0n, recordedMoves: 0n, distinctHumanMovers: 0n, humanMatchParticipations: 0n,
   }]);
   db.user.count.mockResolvedValue(0); db.user.findMany.mockResolvedValue([]); db.user.groupBy.mockResolvedValue([]);
   presence.onlineUids.mockReturnValue([2]);
@@ -72,14 +72,14 @@ describe('Read-only admin views', () => {
     db.gameMove.count.mockResolvedValue(3001);
     db.$queryRaw.mockResolvedValue([{
       started: 500n, finished: 400n, active: 10n, abandoned: 90n,
-      abandonedWithMoves: 12n, abandonedWithoutMoves: 78n, recordedMoves: 3000n, distinctHumanMovers: 25n,
+      abandonedWithMoves: 12n, abandonedWithoutMoves: 78n, recordedMoves: 3000n, distinctHumanMovers: 25n, humanMatchParticipations: 84n,
     }]);
     const response = await get('/metrics?scope=overview');
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ totalUsers: 30, onlineUsers: 1, totalGames: 501, totalMoves: 3001, botMetrics: [],
       accounts: { registered: 23, guests: 7, bots: 5, online: 1 },
       activity: { period: 'all', from: null, started: 500, finished: 400, active: 10, abandoned: 90,
-        abandonedWithMoves: 12, abandonedWithoutMoves: 78, recordedMoves: 3000, distinctHumanMovers: 25 },
+        abandonedWithMoves: 12, abandonedWithoutMoves: 78, recordedMoves: 3000, distinctHumanMovers: 25, humanMatchParticipations: 84 },
     });
     expect(db.$queryRaw.mock.calls[0][0].values).toHaveLength(1);
     expect(db.game.findMany.mock.calls[0][0].take).toBe(200);

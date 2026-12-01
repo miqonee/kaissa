@@ -373,9 +373,11 @@ function inspectActive() {
         <article v-if="activity" class="panel activity-panel">
           <div class="activity-main">
             <div><span class="hint">{{ txt('Партии за период', 'Matches in period') }}</span><strong class="metric-val mono">{{ activity.started }}</strong></div>
-            <div><span class="hint">{{ txt('Люди, сделавшие ход', 'People who made a move') }}</span><strong class="metric-val mono">{{ activity.distinctHumanMovers }}</strong></div>
+            <div><span class="hint">{{ txt('Уникальные игроки', 'Unique players') }}</span><strong class="metric-val mono">{{ activity.distinctHumanMovers }}</strong></div>
+            <div><span class="hint">{{ txt('Участия в партиях', 'Match participations') }}</span><strong class="metric-val mono">{{ activity.humanMatchParticipations }}</strong></div>
             <div><span class="hint">{{ txt('Записано полуходов', 'Recorded plies') }}</span><strong class="metric-val mono">{{ activity.recordedMoves }}</strong></div>
           </div>
+          <p class="hint activity-explainer">{{ txt('Считаем только людей, сделавших ход, включая гостей. Реванш добавляет участие, но не нового игрока.', 'Only people who made a move count, including guests. A rematch adds a participation, not a new player.') }}</p>
           <div v-if="activityShares.length" class="activity-bar" aria-hidden="true">
             <div v-for="s in activityShares" :key="s.key" :class="s.key" :style="{ flexGrow: s.value }"></div>
           </div>
@@ -895,7 +897,8 @@ function inspectActive() {
 .period-picker { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-inset); }
 .period-picker button.active { background: var(--surface); color: var(--accent); border-color: var(--line-2); }
 .activity-panel { display: grid; gap: 14px; padding: 20px; }
-.activity-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.activity-main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.activity-explainer { margin: 0; }
 .activity-main > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .activity-main .metric-val { font-size: clamp(22px, 5vw, 38px); }
 .activity-bar { display: flex; overflow: hidden; height: 8px; border-radius: 99px; }
@@ -981,7 +984,7 @@ function inspectActive() {
   .admin-header > button { flex: none; }
   .admin-nav { display: grid; grid-template-columns: 1fr 1fr; }
   .activity-panel { padding: 12px; }
-  .activity-main { gap: 8px; }
+  .activity-main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .activity-main .hint { font-size: 11px; }
   .overview-details { grid-template-columns: 1fr; }
   .admin-filters { padding: 12px; gap: 10px; }

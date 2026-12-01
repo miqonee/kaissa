@@ -69,6 +69,7 @@ function setMetric(value: Metric) { metric.value = value; selected.value = ''; }
         <button v-for="n in ([7, 30] as const)" :key="n" class="small ghost" :aria-pressed="days === n" @click="days = n">{{ n }} {{ txt('дней', 'days') }}</button>
       </div>
     </header>
+    <p><a href="https://db-ip.com/" target="_blank" rel="noopener noreferrer">{{ txt('Данные локальной базы: DB-IP', 'Local database data by DB-IP') }}</a></p>
 
     <p v-if="busy" class="geo-empty" role="status">{{ txt('Загружаем географию…', 'Loading geography…') }}</p>
     <div v-else-if="failed" class="geo-empty" role="alert">

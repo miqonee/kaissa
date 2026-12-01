@@ -8,6 +8,8 @@ if (process.env.NODE_ENV === 'production' && !validSecret) throw new Error('JWT_
 const jwtSecret = validSecret ? rawSecret : randomBytes(48).toString('hex');
 
 export const env = {
+  geoLocalDatabase: process.env.GEO_LOCAL_DATABASE || '',
+  geoLocalEdgeSecret: process.env.GEO_LOCAL_EDGE_SECRET || '',
   geoEdgeSecret: process.env.GEO_EDGE_SECRET || '',
   demoEnabled: process.env.DEMO_ENABLED === 'true' || (process.env.DEMO_ENABLED !== 'false' && process.env.NODE_ENV !== 'test'),
   port: parseInt(process.env.PORT || '4000', 10),

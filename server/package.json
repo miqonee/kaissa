@@ -23,6 +23,7 @@
     "express": "^4.21.2",
     "fairy-stockfish-nnue.wasm": "^1.1.12",
     "jsonwebtoken": "^9.0.2",
+    "maxmind": "5.1.0",
     "prisma": "^6.2.0",
     "shared": "file:../shared",
     "socket.io": "^4.8.1",

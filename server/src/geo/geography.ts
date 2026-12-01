@@ -4,13 +4,21 @@ import { env } from '../env.js';
 import { prisma } from '../prisma.js';
 import { geographyDay, makeCountryResolver } from './country.js';
 
+import { loadLocalCountryLookup, makeLocalCountryResolver } from './localCountry.js';
+
+const localRequested = Boolean(env.geoLocalDatabase);
+const localLookup = localRequested && env.geoLocalEdgeSecret.length >= 32
+  ? await loadLocalCountryLookup(env.geoLocalDatabase)
+  : undefined;
+const localResolver = localLookup ? makeLocalCountryResolver(env.geoLocalEdgeSecret, localLookup) : undefined;
 const resolveCountry = makeCountryResolver(env.geoEdgeSecret);
-export const geographyEnabled = env.geoEdgeSecret.length >= 32;
+export const geographyEnabled = localRequested ? Boolean(localResolver) : env.geoEdgeSecret.length >= 32;
 const VISIT_COOKIE = 'kaissa_geo_visit';
 const VISIT_TTL = 30 * 60 * 1000;
 const KEEP_DAYS = 90;
 
 export function countryForRequest(headers: IncomingHttpHeaders): string | undefined {
+  if (localRequested) return localResolver?.(headers);
   return resolveCountry(headers['x-duochess-geo-token'], headers['cf-ipcountry']);
 }
 

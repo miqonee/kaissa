@@ -15,6 +15,8 @@ RUN cd client && npm run build
 
 FROM nginx:1.27-alpine
 COPY --from=0 /app/client/dist /usr/share/nginx/html
+ENV GEO_LOCAL_EDGE_SECRET=""
+COPY client/duochess-local-geo.conf.template /etc/nginx/templates/duochess-local-geo.conf.template
 COPY client/nginx.conf /etc/nginx/conf.d/default.conf
 
 # Поддержка запуска в OpenShift под unprivileged пользователем (SCC restricted)

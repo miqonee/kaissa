@@ -31,8 +31,12 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set a private JWT_SECRET of at least 32 characters}
       ABANDON_SECONDS: ${ABANDON_SECONDS:-20}
       ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
+      GEO_LOCAL_DATABASE: ${GEO_LOCAL_DATABASE:-}
+      GEO_LOCAL_EDGE_SECRET: ${GEO_LOCAL_EDGE_SECRET:-}
       GEO_EDGE_SECRET: ${GEO_EDGE_SECRET:-}
       CORS_ORIGIN: "*"
+    volumes:
+      - geo_country:/geo:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
@@ -53,6 +57,8 @@ services:
       context: .
       dockerfile: client/Dockerfile
     restart: unless-stopped
+    environment:
+      GEO_LOCAL_EDGE_SECRET: ${GEO_LOCAL_EDGE_SECRET:-}
     expose:
       - 80
     healthcheck:
@@ -70,6 +76,7 @@ services:
           - client
 
 volumes:
+  geo_country:
   pgdata:
 
 networks:

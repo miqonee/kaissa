@@ -1,0 +1,9 @@
+# Only opt in behind a trusted Traefik chain that appends the public peer
+# address. Never use the leftmost entry, which may be supplied by a client.
+map $http_x_forwarded_for $duochess_local_geo_address {
+  default "";
+  "~(?:^|,)[[:space:]]*(?<duochess_peer>[0-9A-Fa-f:.]+)[[:space:]]*$" $duochess_peer;
+}
+map $host $duochess_local_geo_token {
+  default "${GEO_LOCAL_EDGE_SECRET}";
+}

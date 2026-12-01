@@ -33,6 +33,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm run check:replay -w client && npm run check:seo -w client && npm run check:prerender -w client
+      - name: Geography proxy smoke
+        run: bash scripts/smoke-nginx-geography.sh
       - run: npm run migrate:deploy -w server
       - name: Integration tests
         run: |

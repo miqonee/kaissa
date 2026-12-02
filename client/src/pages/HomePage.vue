@@ -3,7 +3,7 @@ import seoPages from '../content/seo-pages.json';
 import HomeLiveGames from '../components/HomeLiveGames.vue';
 import QuickPlayPanel from '../components/QuickPlayPanel.vue';
 import { trackGoal } from '../utils/analytics';
-import { lobbyCapacity, GAME_MODES, supportsShuffledStart, shuffledStartLabel, modeLabel as sharedModeLabel } from 'shared';
+import { lobbyCapacity, GAME_MODES, supportsShuffledStart, shuffledStartLabel, defaultTimeControl, modeLabel as sharedModeLabel } from 'shared';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import type { LobbySummary, GameMode, TimeControl, TeamMode, StartLayout } from 'shared';
@@ -33,6 +33,8 @@ const createError = ref('');
 const joinCode = ref('');
 const joinError = ref('');
 const joinBusy = ref(false);
+const quickShuffleError = ref('');
+watch(quickMode, () => { quickShuffleError.value = ''; });
 
 const { lobbies, liveGames, liveLoaded, loadingLobbies, lobbyError, loadLobbies, refreshSocket } = useHomeFeed((lobbyId, name) => {
   const label = name ?? (i18n.locale === 'en' ? 'table' : 'лобби');
@@ -108,6 +110,23 @@ async function enterLobby(l: LobbySummary): Promise<void> {
 
 function playQuick(lobby: LobbySummary) { trackGoal('quick_play_clicked', { mode: lobby.mode }); void enterLobby(lobby); }
 
+async function playQuickShuffled(mode: GameMode): Promise<void> {
+  if (joinBusy.value || !supportsShuffledStart(mode)) return;
+  joinBusy.value = true;
+  quickShuffleError.value = '';
+  try {
+    await auth.ensureGuest();
+    refreshSocket();
+    const res = await api.post<{ lobby: LobbySummary }>('/api/lobbies', {
+      name: modeLabel(mode), mode, timeControl: defaultTimeControl(mode), startLayout: 'shuffled',
+    });
+    await router.push(`/lobby/${res.lobby.id}`);
+  } catch (e) {
+    quickShuffleError.value = e instanceof Error ? e.message
+      : i18n.locale === 'en' ? 'Could not create a table.' : 'Не удалось создать стол.';
+  } finally { joinBusy.value = false; }
+}
+
 function handleCtaAction(action: unknown): void {
   if (action === 'quick') {
     quickMode.value = GAME_MODES.includes(route.query.mode as GameMode) ? route.query.mode as GameMode : 'team';
@@ -167,7 +186,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
     </section>
 
     <div class="panel play-panel">
-      <QuickPlayPanel v-model="quickMode" :lobby="autoLobbies.find(l => l.mode === quickMode)" :busy="joinBusy" :loading="loadingLobbies" :error="lobbyError" @play="playQuick" @retry="loadLobbies" />
+      <QuickPlayPanel v-model="quickMode" :lobby="autoLobbies.find(l => l.mode === quickMode)" :busy="joinBusy" :loading="loadingLobbies" :error="lobbyError" :shuffled-error="quickShuffleError" @play="playQuick" @play-shuffled="playQuickShuffled" @retry="loadLobbies" />
 
     </div>
 

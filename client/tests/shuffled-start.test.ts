@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import { createPinia } from 'pinia';
 import { Chess } from 'chess.js';
-import { MultiChess, shuffledStartFen, type GameSummary, type MoveRecord, type GameMode } from 'shared';
+import { MultiChess, shuffledStartFen, type GameSummary, type MoveRecord, type GameMode, type StartLayout } from 'shared';
 import CreateLobbyModal from '../src/components/CreateLobbyModal.vue';
 import { buildReplay, START_FEN } from '../src/game/replay';
 
@@ -44,14 +44,14 @@ describe('shuffled create modal', () => {
   let app: App | undefined;
   let host: HTMLDivElement | undefined;
   afterEach(() => { app?.unmount(); host?.remove(); });
-  const open = async (initialMode: GameMode) => {
+  const open = async (initialMode: GameMode, initialLayout: StartLayout = 'shuffled') => {
     const calls: Record<string, unknown>[] = [];
     host = document.createElement('div'); document.body.append(host);
-    app = createApp({ render: () => h(CreateLobbyModal, { initialMode, initialLayout: 'shuffled', onCreate: p => calls.push(p) }) });
+    app = createApp({ render: () => h(CreateLobbyModal, { initialMode, initialLayout, onCreate: p => calls.push(p) }) });
     app.use(createPinia()).mount(host);
     await nextTick();
     return {
-      checkbox: () => host?.querySelector<HTMLInputElement>('#shuffled-start'),
+      toggle: () => host?.querySelector<HTMLButtonElement>('#shuffled-start[role=switch]'),
       submit: () => host?.querySelector<HTMLButtonElement>('.modal-foot .primary')?.click(),
       calls,
     };
@@ -59,14 +59,25 @@ describe('shuffled create modal', () => {
 
   it.each(['team', 'three-player', 'four-player'] as const)('preselects shuffled for a supported %s CTA', async mode => {
     const modal = await open(mode);
-    expect(modal.checkbox()?.checked).toBe(true);
+    expect(modal.toggle()?.getAttribute('aria-checked')).toBe('true');
     modal.submit();
     expect(modal.calls[0]).toMatchObject({ mode, startLayout: 'shuffled' });
   });
 
+  it('defaults off for ordinary creation and can be turned on', async () => {
+    const modal = await open('team', 'standard');
+    expect(modal.toggle()?.getAttribute('aria-checked')).toBe('false');
+    modal.submit();
+    expect(modal.calls[0]).not.toHaveProperty('startLayout');
+    modal.toggle()?.click();
+    await nextTick();
+    modal.submit();
+    expect(modal.calls[1]).toMatchObject({ mode: 'team', startLayout: 'shuffled' });
+  });
+
   it('does not emit shuffled for unsupported modes even if passed an initial shuffle option', async () => {
     const modal = await open('bughouse');
-    expect(modal.checkbox()).toBeNull();
+    expect(modal.toggle()).toBeNull();
     modal.submit();
     expect(modal.calls[0]).toMatchObject({ mode: 'bughouse' });
     expect(modal.calls[0]).not.toHaveProperty('startLayout');

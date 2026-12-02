@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { isFreeForAll, modeLabel, supportsShuffledStart, shuffledStartLabel, type GameMode, type TeamMode, type TimeControl, type StartLayout } from 'shared';
+import { isFreeForAll, modeLabel, supportsShuffledStart, type GameMode, type TeamMode, type TimeControl, type StartLayout } from 'shared';
 import { useI18n } from '../stores/i18n';
 import { useDialog } from '../composables/useDialog';
 import AppIcon from './AppIcon.vue';
 import ModePicker from './ModePicker.vue';
+import ShuffledStartSwitch from './ShuffledStartSwitch.vue';
 
 const i18n = useI18n();
 
@@ -98,15 +99,10 @@ function submit() {
         </div>
 
         <div v-if="supportsShuffledStart(selectedMode)" class="form-row">
-          <label class="checkbox-label" for="shuffled-start">
-            <input id="shuffled-start" v-model="shuffled" type="checkbox" :disabled="busy" aria-describedby="shuffled-start-hint" />
-            <span>
-              <strong>{{ shuffledStartLabel(i18n.locale) }}</strong>
-              <small id="shuffled-start-hint" class="dim">{{ i18n.locale === 'en'
-                ? 'Same shuffled back rank for each side, pawns stay put. No castling, bots or rating changes.'
-                : 'У всех сторон одинаковый порядок фигур, пешки на месте. Без рокировки, ботов и изменений рейтинга.' }}</small>
-            </span>
-          </label>
+          <ShuffledStartSwitch id="shuffled-start" v-model="shuffled" :disabled="busy" />
+          <small class="dim shuffle-rules">{{ i18n.locale === 'en'
+            ? 'Same shuffled back rank for each side, pawns stay put. No castling, bots or rating changes.'
+            : 'У всех сторон одинаковый порядок фигур, пешки на месте. Без рокировки, ботов и изменений рейтинга.' }}</small>
         </div>
 
         <!-- Контроль времени -->
@@ -219,6 +215,8 @@ function submit() {
 .form-row:last-child {
   margin-bottom: 0;
 }
+
+.shuffle-rules { display: block; margin-top: 5px; font-size: 11.5px; }
 
 .tc-grid {
   display: grid;

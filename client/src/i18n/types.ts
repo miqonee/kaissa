@@ -114,6 +114,7 @@ export interface TranslationSchema {
     resignBtn: string;
     drawBtn: string;
     rematchBtn: string;
+    rematchTable: string;
     backToLobby: string;
     lichessAnalysis: string;
     downloadPgn: string;

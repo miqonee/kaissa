@@ -300,6 +300,7 @@ export type ClientToServerEvents = {
   'lobby:pause-toggle': () => void;
   'lobby:set-team-mode': (mode: TeamMode) => void;
   'lobby:set-mode': (mode: GameMode, cb: (ack: Ack<null>) => void) => void;
+  'lobby:set-start-layout': (layout: StartLayout, cb: (ack: Ack<null>) => void) => void;
   'lobby:set-time-control': (payload: TimeControl | { lobbyId: string; tc: TimeControl }) => void;
   'lobby:add-bot': (cb: (res: Ack<null>) => void) => void;
 

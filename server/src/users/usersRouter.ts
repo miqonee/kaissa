@@ -306,7 +306,6 @@ gamesRouter.post('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
     presence.emitToUser(p.userId, 'user:notif', {
       type: 're_match',
       lobbyId: r.lobbyId,
-      lobbyName: `Реванш #${id}`,
     });
   }
   res.json({ lobbyId: r.lobbyId, code: r.code });

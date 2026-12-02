@@ -746,13 +746,14 @@ export class LobbiesManager {
     if (lobby.isQuick && botUsers.filter(b => !humans.some(h => h.uid === b.id)).length < lobbyCapacity(mode) - humans.length) return { ok: false, error: 'Не хватает ботов для нового режима' };
     const refreshed = await loadPlayerRatings([...lobby.members.values()], mode);
     if (lobby.started || this.lobbies.get(lobbyId) !== lobby || !lobby.members.get(uid)?.host) return { ok: false, error: 'Стол уже изменился' };
+    if (lobby.startLayout === 'shuffled' && !supportsShuffledStart(mode)) return { ok: false, error: 'Этот режим не поддерживает случайную расстановку' };
     for (const member of refreshed) if (lobby.members.has(member.uid)) lobby.members.set(member.uid, member);
     const wasAuto = lobby.isAuto;
     const previousPause = [...lobby.pausedBy];
     lobby.clearCountdown();
     if (wasAuto) { lobby.isAuto = false; lobby.quickStart = true; }
     lobby.mode = mode;
-    if (lobby.isQuick) lobby.name = modeLabel(mode);
+    if (lobby.isQuick || !lobby.name) lobby.name = modeLabel(mode);
     lobby.timeControl = defaultTimeControl(mode);
     lobby.rematchTeams = null;
     lobby.rematchOf = null;
@@ -773,6 +774,41 @@ export class LobbiesManager {
     this.broadcastList();
     if (wasAuto) void this.ensureAutoLobby();
     return { ok: true };
+  }
+
+  setStartLayout(lobbyId: string, uid: number, layout: StartLayout): boolean {
+    const lobby = this.lobbies.get(lobbyId);
+    const host = lobby?.members.get(uid);
+    if (!lobby || lobby.started || !host?.host || host.isBot) return false;
+    if (layout !== 'standard' && layout !== 'shuffled') return false;
+    if (lobby.startLayout === layout) return true;
+    if (layout === 'shuffled' && !supportsShuffledStart(lobby.mode)) return false;
+
+    const wasAuto = lobby.isAuto;
+    const wasQuick = lobby.isQuick;
+    if (!wasQuick && layout === 'shuffled' && [...lobby.members.values()].some(m => m.isBot)) return false;
+
+    // The same room, code, clock and human seats survive; a shuffled game
+    // cannot auto-start with placeholder bots. Replenish the normal quick table.
+    lobby.clearCountdown();
+    this.clearCountdownChat(lobby.id);
+    if (wasQuick) {
+      lobby.isAuto = false;
+      lobby.quickStart = false;
+      lobby.name = modeLabel(lobby.mode);
+      lobby.createdAt = Date.now();
+      lobby.staleWarned = false;
+      for (const member of lobby.members.values()) {
+        if (member.isBot) lobby.members.delete(member.uid);
+      }
+    }
+    lobby.startLayout = layout;
+    for (const member of lobby.members.values()) member.ready = Boolean(member.host || member.isBot);
+    this.broadcastCountdown(lobby);
+    this.broadcastState(lobby);
+    this.broadcastList();
+    if (wasAuto) void this.ensureAutoLobby().catch(error => console.warn('[lobby] Could not replenish quick table:', error));
+    return true;
   }
 
   setTimeControl(lobbyId: string, uid: number, tc: TimeControl): void {
@@ -807,7 +843,7 @@ export class LobbiesManager {
 
     // Доступные боты, которых еще нет за столом
     const allBots = await prisma.user.findMany({ where: { isBot: true } });
-    if (lobby.started || this.lobbies.get(lobbyId) !== lobby || lobby.members.size >= lobbyCapacity(lobby.mode) || !lobby.members.get(uid)?.host) return { ok: false, error: 'Стол уже изменился' };
+    if (lobby.started || this.lobbies.get(lobbyId)?.startLayout === 'shuffled' || this.lobbies.get(lobbyId) !== lobby || lobby.members.size >= lobbyCapacity(lobby.mode) || !lobby.members.get(uid)?.host) return { ok: false, error: 'Стол уже изменился' };
     const available = allBots.filter((b) => !lobby.members.has(b.id));
     if (!available.length) return { ok: false, error: 'Нет доступных ботов' };
 
@@ -1126,7 +1162,7 @@ export class LobbiesManager {
       {
         id,
         code,
-        name: `Реванш #${opts.gameId}`,
+        name: '',
         mode: opts.mode,
         startLayout: opts.startLayout,
         timeControl: opts.timeControl,

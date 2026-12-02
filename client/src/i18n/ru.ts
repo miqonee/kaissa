@@ -117,6 +117,7 @@ export const ru: TranslationSchema = {
     resignBtn: 'Сдаться',
     drawBtn: 'Ничья',
     rematchBtn: 'Ещё партия',
+    rematchTable: 'Повторная партия',
     backToLobby: 'В лобби',
     lichessAnalysis: 'Анализ на Lichess ↗',
     downloadPgn: 'Скачать PGN',

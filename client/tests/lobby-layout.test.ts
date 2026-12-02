@@ -37,6 +37,34 @@ describe('lobby layout and controls', () => {
     expect(root.querySelector('.lobby-primary .start-section')).not.toBeNull();
     expect(root.querySelector('.lobby-primary .players-panel')).not.toBeNull();
   });
+  it('shows the setup switch for all modes and applies changes from the server only', async () => {
+    const toggle = () => root.querySelector<HTMLButtonElement>('.mode-panel [role=switch]')!;
+    expect(toggle().disabled).toBe(true);
+    expect(root.querySelector('#lobby-shuffle-details')?.textContent).toBe('В этом режиме недоступно.');
+    await setState(lobby({ mode: 'team', isAuto: true }));
+    expect(toggle().disabled).toBe(false);
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(root.querySelector('#lobby-shuffle-details')?.textContent).toContain('без ботов и автостарта');
+    toggle().click(); await nextTick();
+    expect(wire.emit).toHaveBeenCalledWith('lobby:set-start-layout', 'shuffled', expect.any(Function));
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(toggle().disabled).toBe(true);
+    const ack = wire.emit.mock.calls.find(call => call[0] === 'lobby:set-start-layout')![2];
+    ack(null, { ok: true, data: null });
+    await setState(lobby({ mode: 'team', startLayout: 'shuffled' }));
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(toggle().disabled).toBe(false);
+    toggle().click();
+    expect(wire.emit).toHaveBeenCalledWith('lobby:set-start-layout', 'standard', expect.any(Function));
+  });
+  it('does not expose layout edits to a non-host or allow a manual table with bots to opt in', async () => {
+    const switchAtTable = () => root.querySelector<HTMLButtonElement>('.mode-panel [role=switch]')!;
+    await setState(lobby({ mode: 'three-player', players: lobby().players.map(p => ({ ...p, host: p.userId === 2 })) }));
+    expect(switchAtTable().disabled).toBe(true);
+    await setState(lobby({ mode: 'team', players: lobby().players.map(p => ({ ...p, isBot: p.userId === 2 })) }));
+    expect(switchAtTable().disabled).toBe(true);
+    expect(root.querySelector('#lobby-shuffle-details')?.textContent).toContain('Уберите ботов');
+  });
   it('preserves mode, time and ready/start actions', async () => {
     const mode = root.querySelector<HTMLSelectElement>('#lobby-mode')!;
     mode.value = 'three-player'; mode.dispatchEvent(new Event('change')); await nextTick();
@@ -59,6 +87,14 @@ describe('lobby layout and controls', () => {
     wire.handlers.get('lobby:countdown')!({ lobbyId: 'sample', seconds: 3, paused: true, pausedCount: 1, neededCount: 2 }); await nextTick();
     expect(root.querySelector('.countdown-chip')?.textContent).toContain('Пауза');
     expect(root.querySelector('.pause-btn')).not.toBeNull();
+  });
+  it('translates only rematch room names, not user-created names', async () => {
+    await setState(lobby({ rematchOf: 42, name: 'Реванш #42' }));
+    expect(root.querySelector('h1')?.textContent).toBe('Повторная партия');
+    useI18nStore().setLocale('en', false); await nextTick();
+    expect(root.querySelector('h1')?.textContent).toBe('Rematch');
+    await setState(lobby({ name: 'Реванш #42' }));
+    expect(root.querySelector('h1')?.textContent).toBe('Реванш #42');
   });
   it('keeps non-host authorization and chat submission', async () => {
     await setState(lobby({ players: lobby().players.map(p => ({ ...p, host: p.userId === 2 })) }));

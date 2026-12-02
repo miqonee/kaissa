@@ -59,20 +59,16 @@ describe('shuffled create modal', () => {
 
   it.each(['team', 'three-player', 'four-player'] as const)('preselects shuffled for a supported %s CTA', async mode => {
     const modal = await open(mode);
-    expect(modal.toggle()?.getAttribute('aria-checked')).toBe('true');
+    expect(modal.toggle()).toBeNull();
     modal.submit();
     expect(modal.calls[0]).toMatchObject({ mode, startLayout: 'shuffled' });
   });
 
-  it('defaults off for ordinary creation and can be turned on', async () => {
+  it('keeps ordinary creation standard and leaves the switch for the lobby', async () => {
     const modal = await open('team', 'standard');
-    expect(modal.toggle()?.getAttribute('aria-checked')).toBe('false');
+    expect(modal.toggle()).toBeNull();
     modal.submit();
     expect(modal.calls[0]).not.toHaveProperty('startLayout');
-    modal.toggle()?.click();
-    await nextTick();
-    modal.submit();
-    expect(modal.calls[1]).toMatchObject({ mode: 'team', startLayout: 'shuffled' });
   });
 
   it('does not emit shuffled for unsupported modes even if passed an initial shuffle option', async () => {

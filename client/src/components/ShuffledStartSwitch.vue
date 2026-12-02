@@ -3,7 +3,7 @@ import { useId } from 'vue';
 import { shuffledStartLabel } from 'shared';
 import { useI18n } from '../stores/i18n';
 
-defineProps<{ modelValue: boolean; disabled?: boolean; compact?: boolean }>();
+defineProps<{ modelValue: boolean; disabled?: boolean; detailsId?: string }>();
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 const i18n = useI18n();
 const id = useId();
@@ -14,10 +14,9 @@ const id = useId();
     type="button"
     role="switch"
     class="shuffle-switch"
-    :class="{ compact }"
     :aria-checked="modelValue"
     :aria-labelledby="`${id}-label`"
-    :aria-describedby="`${id}-hint`"
+    :aria-describedby="detailsId ? `${id}-hint ${detailsId}` : `${id}-hint`"
     :disabled="disabled"
     @click="emit('update:modelValue', !modelValue)"
   >
@@ -49,9 +48,6 @@ const id = useId();
 .shuffle-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .switch-copy { display: grid; gap: 2px; font-size: 13px; line-height: 1.2; }
 .switch-copy small { color: var(--ink-2); font-size: 11px; }
-.compact { gap: 7px; padding-inline: 8px; }
-.compact .switch-copy { font-size: 11px; }
-.compact .switch-copy small { font-size: 10px; }
 .switch-track {
   flex: none;
   display: block;

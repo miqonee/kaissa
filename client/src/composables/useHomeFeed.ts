@@ -4,7 +4,7 @@ import { getSocket, onSocketResync } from '../api/socket';
 import { api } from '../api/rest';
 import { useI18n } from '../stores/i18n';
 
-export function useHomeFeed(onInvite: (lobbyId?: string, name?: string) => void) {
+export function useHomeFeed(onInvite: (lobbyId?: string, name?: string, isRematch?: boolean) => void) {
   const i18n = useI18n();
   const lobbies = ref<LobbySummary[]>([]);
   const liveGames = ref<LiveGameInfo[]>([]);
@@ -42,7 +42,7 @@ export function useHomeFeed(onInvite: (lobbyId?: string, name?: string) => void)
     });
     socket.on('user:notif', (n) => {
       if (n.type === 'lobby_invite' || n.type === 're_match' || n.type === 'game_invite') {
-        onInvite(n.lobbyId, n.lobbyName);
+        onInvite(n.lobbyId, n.lobbyName, n.type === 're_match');
       }
     });
     socket.emit('live:subscribe');

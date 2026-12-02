@@ -117,6 +117,7 @@ export const en: TranslationSchema = {
     resignBtn: 'Resign',
     drawBtn: 'Draw',
     rematchBtn: 'Play again',
+    rematchTable: 'Rematch',
     backToLobby: 'Lobby',
     lichessAnalysis: 'Analysis on Lichess ↗',
     downloadPgn: 'Download PGN',

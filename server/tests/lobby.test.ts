@@ -136,7 +136,7 @@ describe('Auto Lobby and Team Modes', () => {
     expect(lobby2Id).toBe(lobby1Id);
 
     const lobby = mgr.getById(lobby1Id);
-    expect(lobby).toBeDefined();
+    expect(lobby?.summary()).toMatchObject({ rematchOf: 42, name: '' });
     // Player 1, Player 2, and both bots should be in the lobby
     expect(lobby!.members.has(1)).toBe(true);
     expect(lobby!.members.has(2)).toBe(true);

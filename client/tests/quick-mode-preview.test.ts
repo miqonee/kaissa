@@ -18,10 +18,9 @@ function mount() {
   const mode = ref<GameMode>('team');
   const state = reactive({ busy: false, loading: false, lobby: { mode: 'team', timeControl: { kind: 'none' } } as LobbySummary });
   const play = vi.fn();
-  const playShuffled = vi.fn();
-  app = createApp({ render: () => h(QuickPlayPanel, { ...state, modelValue: mode.value, 'onUpdate:modelValue': value => mode.value = value, onPlay: play, onPlayShuffled: playShuffled }) });
+  app = createApp({ render: () => h(QuickPlayPanel, { ...state, modelValue: mode.value, 'onUpdate:modelValue': value => mode.value = value, onPlay: play }) });
   app.use(createPinia()).use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] })).mount(root);
-  return { mode, state, play, playShuffled };
+  return { mode, state, play };
 }
 const choice = (mode: GameMode) => root.querySelector<HTMLInputElement>(`input[value="${mode}"]`)!.parentElement!;
 beforeEach(() => {
@@ -91,35 +90,11 @@ describe('quick-play board previews', () => {
     const eye = root.querySelector<HTMLButtonElement>('.quick-preview-trigger')!;
     eye.click(); await settle();
     popup()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); await settle();
-    expect(popup()).toBeNull(); expect(document.activeElement).toBe(root.querySelector('[role=switch]'));
+    expect(popup()).toBeNull(); expect(document.activeElement).toBe(root.querySelector('.quick-action'));
     eye.click(); await settle();
     popup()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })); await settle();
     expect(popup()).toBeNull(); expect(document.activeElement).toBe(eye);
   });
-  it('joins ordinary quick tables by default and emits a shuffled create only when opted in', async () => {
-    const { mode, state, play, playShuffled } = mount();
-    const action = root.querySelector<HTMLButtonElement>('.quick-action')!;
-    const toggle = () => root.querySelector<HTMLButtonElement>('[role=switch]');
-    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
-    action.click();
-    expect(play).toHaveBeenCalledWith(state.lobby);
-    expect(playShuffled).not.toHaveBeenCalled();
-    toggle()?.click(); await settle();
-    expect(toggle()?.getAttribute('aria-checked')).toBe('true');
-    action.click();
-    expect(playShuffled).toHaveBeenCalledWith('team');
-    expect(playShuffled).toHaveBeenCalledTimes(1);
-    expect(play).toHaveBeenCalledTimes(1);
-    expect(action.getAttribute('aria-label')).toContain('со случайной расстановкой');
-    state.busy = true; await settle();
-    expect(toggle()?.disabled).toBe(true);
-    expect(action.disabled).toBe(true);
-    state.busy = false; mode.value = 'double'; await settle();
-    expect(toggle()).toBeNull();
-    mode.value = 'three-player'; await settle();
-    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
-  });
-
   it('clears pending timers on unmount', async () => {
     mount(); pointer(choice('team'), 'pointerenter'); app.unmount(); await vi.advanceTimersByTimeAsync(500); expect(popup()).toBeNull();
   });

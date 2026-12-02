@@ -3,27 +3,23 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import {
   GAME_MODES,
   defaultTimeControl,
-  supportsShuffledStart,
   type GameMode,
   type LobbySummary,
 } from "shared";
 import { useI18n } from "../stores/i18n";
 import AppIcon from "./AppIcon.vue";
 import ModeBoardPreview from "./ModeBoardPreview.vue";
-import ShuffledStartSwitch from "./ShuffledStartSwitch.vue";
 const props = defineProps<{
   modelValue: GameMode;
   lobby?: LobbySummary;
   busy: boolean;
   loading: boolean;
   error?: string;
-  shuffledError?: string;
 }>();
 const emit = defineEmits<{
   (event: "update:modelValue", value: GameMode): void;
   (event: "play", lobby: LobbySummary): void;
   (event: "retry"): void;
-  (event: "play-shuffled", mode: GameMode): void;
 }>();
 const i18n = useI18n();
 const en = computed(() => i18n.locale === "en");
@@ -77,17 +73,8 @@ const modes = computed(() => ({
   },
 }));
 const selected = computed(() => modes.value[props.modelValue]);
-const shuffled = ref(false);
-const shuffleAvailable = computed(() => supportsShuffledStart(props.modelValue));
-const shuffleActive = computed(() => shuffleAvailable.value && shuffled.value);
-const canPlay = computed(() => !props.busy && (shuffleActive.value || (!props.loading && !!props.lobby && !props.error)));
-function play(): void {
-  if (!canPlay.value) return;
-  if (shuffleActive.value) emit("play-shuffled", props.modelValue);
-  else if (props.lobby) emit("play", props.lobby);
-}
 const clock = computed(
-  () => (shuffleActive.value ? undefined : props.lobby?.timeControl) ?? defaultTimeControl(props.modelValue),
+  () => props.lobby?.timeControl ?? defaultTimeControl(props.modelValue),
 );
 const clockLabel = computed(() =>
   clock.value.kind === "none"
@@ -104,7 +91,6 @@ const playButton = ref<HTMLButtonElement | null>(null);
 const previewAnchor = ref<HTMLElement | null>(null);
 const previewPanel = ref<HTMLElement | null>(null);
 const previewButton = ref<HTMLButtonElement | null>(null);
-const quickControls = ref<HTMLElement | null>(null);
 const previewStyle = ref<Record<string, string>>({});
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
@@ -166,9 +152,7 @@ function leaveDialog(event: KeyboardEvent): void {
   // This is a non-modal panel: continue in the trigger's logical tab order,
   // rather than tabbing from the Teleport at the very end of the document.
   event.preventDefault();
-  const target = event.shiftKey
-    ? previewButton.value
-    : quickControls.value?.querySelector<HTMLButtonElement>('[role=switch]') ?? (!playButton.value?.disabled ? playButton.value : previewButton.value);
+  const target = event.shiftKey || playButton.value?.disabled ? previewButton.value : playButton.value;
   closePreview();
   void nextTick(() => target?.focus());
 }
@@ -186,10 +170,7 @@ function escapePreview(event: KeyboardEvent): void {
   closePreview(true);
 }
 watch(() => props.busy, busy => { if (busy) closePreview(); });
-watch(() => props.modelValue, mode => {
-  if (!supportsShuffledStart(mode)) shuffled.value = false;
-  if (previewPinned.value) closePreview();
-});
+watch(() => props.modelValue, () => { if (previewPinned.value) closePreview(); });
 onMounted(() => {
   document.addEventListener('pointerdown', outsidePreview);
   document.addEventListener('focusin', outsidePreview);
@@ -212,7 +193,7 @@ function selectMode(event: Event): void {
 </script>
 <template>
   <section class="quick-play" aria-labelledby="quick-play-title">
-    <div class="quick-row" :class="{ 'has-shuffle': shuffleAvailable }">
+    <div class="quick-row">
       <div class="quick-heading">
         <h2 id="quick-play-title">{{ en ? "Quick play" : "Быстрая игра" }}</h2>
         <router-link
@@ -222,7 +203,6 @@ function selectMode(event: Event): void {
           :aria-label="`${en ? 'Rules' : 'Правила'}: ${selected.name}`"
         ><AppIcon name="book-open" :size="16" /><span class="rules-label">{{ en ? 'Rules' : 'Правила' }}</span></router-link>
       </div>
-      <div ref="quickControls" class="quick-mode-settings">
       <fieldset class="mode-options" :disabled="busy">
         <legend class="sr-only">
           {{ en ? "Game format" : "Формат игры" }}
@@ -261,16 +241,14 @@ function selectMode(event: Event): void {
         aria-haspopup="dialog" :aria-expanded="previewPinned" :aria-controls="previewPinned ? previewId : undefined"
         @click="togglePreview"><AppIcon name="eye" :size="18" /></button>
       </div>
-      <ShuffledStartSwitch v-if="shuffleAvailable" v-model="shuffled" compact :disabled="busy" />
-      </div>
       <button
         ref="playButton" class="primary quick-action"
-        :disabled="!canPlay"
-        @click="play"
+        :disabled="busy || loading || !lobby || !!error"
+        @click="lobby && emit('play', lobby)"
         :aria-label="
           en
-            ? `Play ${selected.name}${shuffleActive ? ' with shuffled setup' : ''}, ${clockLabel}`
-            : `Играть в ${selected.name}${shuffleActive ? ' со случайной расстановкой' : ''}, ${clockLabel}`
+            ? `Play ${selected.name}, ${clockLabel}`
+            : `Играть в ${selected.name}, ${clockLabel}`
         "
       >
         <AppIcon name="play" :size="14" />{{
@@ -278,14 +256,14 @@ function selectMode(event: Event): void {
             ? en
               ? "Joining…"
               : "Подключаем…"
-            : loading && !shuffleActive
+            : loading
               ? en
                 ? "Loading…"
                 : "Загрузка…"
               : en
                 ? "Play"
                 : "Играть"
-        }}<span v-if="!busy && (!loading || shuffleActive)" class="clock-label" :title="clockLabel">{{
+        }}<span v-if="!busy && !loading" class="clock-label" :title="clockLabel">{{
           clock.kind === 'none' ? '∞' : clockLabel
         }}</span>
       </button>
@@ -300,14 +278,10 @@ function selectMode(event: Event): void {
             :aria-label="en ? 'Close preview' : 'Закрыть предпросмотр'" @click="closePreview(true)"><AppIcon name="close" :size="18" /></button>
         </div>
         <p>{{ modes[previewMode].detail }}</p>
-        <ModeBoardPreview :mode="previewMode" :start-layout="shuffleActive && supportsShuffledStart(previewMode) ? 'shuffled' : 'standard'" />
+        <ModeBoardPreview :mode="previewMode" />
       </section>
     </Teleport>
-    <p v-if="shuffleActive" class="shuffle-note dim">{{ en
-      ? 'Creates a public table for human players. No castling or rating changes.'
-      : 'Открытый стол для игры с людьми. Без рокировки и изменений рейтинга.' }}</p>
-    <p v-if="shuffleActive && shuffledError" class="quick-error error-text" role="alert">{{ shuffledError }}</p>
-    <div v-if="!shuffleActive && (error || (!loading && !lobby))" class="quick-error" role="status">
+    <div v-if="error || (!loading && !lobby)" class="quick-error" role="status">
       <span>{{
         error ||
         (en
@@ -328,9 +302,6 @@ function selectMode(event: Event): void {
   align-items: center;
   gap: 12px;
 }
-.quick-mode-settings { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.quick-mode-settings .mode-options, .quick-mode-settings .compact-mode-controls { flex: 1; }
-.shuffle-note { margin: 6px 0 0; font-size: 11px; }
 .quick-heading { display: flex; align-items: center; gap: 4px; }
 .quick-heading h2 { font-size: 16px; white-space: nowrap; margin: 0; }
 .quick-rules {
@@ -413,10 +384,6 @@ function selectMode(event: Event): void {
   .rules-label { display: inline; }
   .mode-choice { padding: 0 6px; }
 }
-@media (max-width: 1260px) {
-  .quick-row.has-shuffle { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
-  .has-shuffle .quick-heading { grid-column: 1 / -1; justify-content: space-between; }
-}
 @media (max-width: 1100px), (hover: none), (pointer: coarse) {
   .compact-mode-controls { display: flex; }
   .mode-options { display: none; }
@@ -435,8 +402,6 @@ function selectMode(event: Event): void {
     font-size: 14px;
   }
   .quick-action { min-width: 112px; padding: 0 10px; }
-  .has-shuffle .quick-mode-settings, .has-shuffle .quick-action { grid-column: 1 / -1; }
-  .has-shuffle .quick-action { justify-content: center; }
 }
 @media (pointer: coarse) {
   .quick-rules { height: var(--control-size); }

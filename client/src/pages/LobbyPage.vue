@@ -2,13 +2,14 @@
 import { trackGoal } from '../utils/analytics';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import type { ChatMessage, LobbySummary, TimeControl } from 'shared';
-import { GAME_MODES, supportsShuffledStart, shuffledStartLabel, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
+import type { ChatMessage, LobbySummary, StartLayout, TimeControl } from 'shared';
+import { GAME_MODES, supportsShuffledStart, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
 import { getSocket, onSocketResync } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import AppIcon from '../components/AppIcon.vue';
 import ModeBoardPreview from '../components/ModeBoardPreview.vue';
+import ShuffledStartSwitch from '../components/ShuffledStartSwitch.vue';
 import BotHoverCard from '../components/BotHoverCard.vue';
 import { usePageSeo } from '../composables/useSeo';
 import { playMoveSound } from '../audio/sounds';
@@ -23,6 +24,7 @@ const lobby = ref<LobbySummary | null>(null);
 
 const lobbyDisplayName = computed(() => {
   if (!lobby.value) return '';
+  if (lobby.value.rematchOf != null) return i18n.t.game.rematchTable;
   if (lobby.value.isAuto) {
     return i18n.t.lobby.quickAutoTitle;
   }
@@ -107,6 +109,30 @@ const modeBusy = ref(false);
 function changeMode(mode: GameMode): void {
   modeBusy.value = true;
   socket.timeout(5000).emit('lobby:set-mode', mode, (err, ack) => { modeBusy.value = false; if (err || !ack?.ok) showNotification(ack?.error ?? (i18n.locale === 'en' ? 'Unable to change mode' : 'Не удалось сменить режим')); });
+}
+
+const shuffleBusy = ref(false);
+const canShuffle = computed(() => !!lobby.value && supportsShuffledStart(lobby.value.mode));
+const shuffleBlockedByBots = computed(() => !quick.value && !!lobby.value?.players.some(p => p.isBot));
+const shuffleDisabled = computed(() => !isHost.value || !canShuffle.value || shuffleBlockedByBots.value || modeBusy.value || shuffleBusy.value || !!lobby.value?.started);
+const shuffleHint = computed(() => {
+  const en = i18n.locale === 'en';
+  if (!canShuffle.value) return en ? 'Not available for this mode.' : 'В этом режиме недоступно.';
+  if (!isHost.value) return en ? 'The host chooses the starting setup.' : 'Расстановку выбирает хост.';
+  if (shuffleBlockedByBots.value) return en ? 'Remove bots to enable this option.' : 'Уберите ботов, чтобы включить этот вариант.';
+  if (quick.value) return en
+    ? 'Turns this into a human-only table and stops auto-start.'
+    : 'Стол станет обычным, без ботов и автостарта.';
+  return en ? 'Human players only. No castling or rating changes.' : 'Только с людьми. Без рокировки и изменений рейтинга.';
+});
+function changeStartLayout(enabled: boolean): void {
+  if (shuffleDisabled.value) return;
+  shuffleBusy.value = true;
+  const layout: StartLayout = enabled ? 'shuffled' : 'standard';
+  socket.timeout(5000).emit('lobby:set-start-layout', layout, (err, ack) => {
+    shuffleBusy.value = false;
+    if (err || !ack?.ok) showNotification(i18n.locale === 'en' ? 'Could not change the starting setup.' : 'Не удалось изменить расстановку.');
+  });
 }
 
 function setTimeControl(tc: TimeControl): void {
@@ -355,16 +381,17 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
             </router-link>
           </div>
           <div class="mode-select-wrap" :class="{ disabled: !isHost || modeBusy }">
-            <select id="lobby-mode" :value="lobby.mode" :disabled="!isHost || modeBusy" @change="changeMode(($event.target as HTMLSelectElement).value as GameMode)">
+            <select id="lobby-mode" :value="lobby.mode" :disabled="!isHost || modeBusy || shuffleBusy" @change="changeMode(($event.target as HTMLSelectElement).value as GameMode)">
               <option v-for="mode in (lobby.startLayout === 'shuffled' ? GAME_MODES.filter(supportsShuffledStart) : GAME_MODES)" :key="mode" :value="mode">{{ modeLabel(mode) }}</option>
             </select>
             <AppIcon class="mode-chevron" name="chevron-down" :size="16" aria-hidden="true" />
           </div>
+          <div class="lobby-shuffle">
+            <ShuffledStartSwitch :model-value="lobby.startLayout === 'shuffled'" :disabled="shuffleDisabled"
+              details-id="lobby-shuffle-details" @update:model-value="changeStartLayout" />
+            <small id="lobby-shuffle-details" class="dim">{{ shuffleHint }}</small>
+          </div>
         </section>
-
-        <div v-if="lobby.startLayout === 'shuffled'" class="hint">
-          <strong>{{ shuffledStartLabel(i18n.locale) }}</strong> · {{ i18n.locale === 'en' ? 'Human players only · no castling or rating changes' : 'Только с людьми · без рокировки и изменений рейтинга' }}
-        </div>
 
         <section class="tc-selector time-control-panel panel" :class="{ 'is-readonly': !canSetTimeControl }" aria-labelledby="lobby-time-control">
           <span id="lobby-time-control" class="setting-label">{{ i18n.locale === 'en' ? 'Time control' : 'Контроль времени' }}</span>
@@ -1223,6 +1250,8 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .setting-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .mode-rules { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-3); text-decoration: none; }
 .mode-rules:hover { color: var(--accent); text-decoration: underline; }
+.lobby-shuffle { display: grid; gap: 5px; margin-top: 9px; }
+.lobby-shuffle small { font-size: 11.5px; line-height: 1.4; }
 .mode-select-wrap { position: relative; min-width: 0; }
 .mode-select-wrap select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; min-height: 42px; padding: 9px 40px 9px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-inset); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-overflow: ellipsis; }
 .mode-select-wrap select:hover:not(:disabled) { border-color: var(--line-2); background: var(--surface-2); }

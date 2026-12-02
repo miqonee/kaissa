@@ -5,7 +5,6 @@ import { useI18n } from '../stores/i18n';
 import { useDialog } from '../composables/useDialog';
 import AppIcon from './AppIcon.vue';
 import ModePicker from './ModePicker.vue';
-import ShuffledStartSwitch from './ShuffledStartSwitch.vue';
 
 const i18n = useI18n();
 
@@ -65,7 +64,7 @@ function submit() {
     timeControl: tc,
     private: isPrivate.value,
     teamMode: selectedTeamMode.value,
-    ...(shuffled.value ? { startLayout: 'shuffled' as const } : {}),
+    ...(shuffled.value && supportsShuffledStart(selectedMode.value) ? { startLayout: 'shuffled' as const } : {}),
   });
 }
 </script>
@@ -98,12 +97,9 @@ function submit() {
           <ModePicker v-model="selectedMode" :disabled="busy" />
         </div>
 
-        <div v-if="supportsShuffledStart(selectedMode)" class="form-row">
-          <ShuffledStartSwitch id="shuffled-start" v-model="shuffled" :disabled="busy" />
-          <small class="dim shuffle-rules">{{ i18n.locale === 'en'
-            ? 'Same shuffled back rank for each side, pawns stay put. No castling, bots or rating changes.'
-            : 'У всех сторон одинаковый порядок фигур, пешки на месте. Без рокировки, ботов и изменений рейтинга.' }}</small>
-        </div>
+        <p v-if="shuffled" class="dim setup-preset">{{ i18n.locale === 'en'
+          ? 'Shuffled setup selected from the link. You can change it at the table.'
+          : 'По ссылке выбрана случайная расстановка. Изменить её можно за столом.' }}</p>
 
         <!-- Контроль времени -->
         <div class="form-row">
@@ -216,7 +212,7 @@ function submit() {
   margin-bottom: 0;
 }
 
-.shuffle-rules { display: block; margin-top: 5px; font-size: 11.5px; }
+.setup-preset { margin: 0 0 12px; font-size: 12px; }
 
 .tc-grid {
   display: grid;

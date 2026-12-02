@@ -174,6 +174,12 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       if (ctx?.lobbyId) lobbies.setTeamMode(ctx.lobbyId, ctx.uid, mode);
     });
 
+    socket.on('lobby:set-start-layout', (layout, cb) => {
+      if (typeof cb !== 'function') return;
+      const ok = !!ctx?.lobbyId && lobbies.setStartLayout(ctx.lobbyId, ctx.uid, layout);
+      cb(ok ? { ok: true, data: null } : { ok: false });
+    });
+
     socket.on('lobby:set-time-control', (payload: any) => {
       const lobbyId = (payload && typeof payload === 'object' && 'lobbyId' in payload) ? payload.lobbyId : ctx?.lobbyId;
       const tc = (payload && typeof payload === 'object' && 'tc' in payload) ? payload.tc : payload;

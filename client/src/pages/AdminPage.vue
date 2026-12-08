@@ -255,7 +255,16 @@ async function selectUser(user: AdminUserDetail) {
   document.querySelector<HTMLElement>('.account-detail')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
 }
 const statusLabel = (status: string) => ({ active: txt('Идёт игра', 'Active'), finished: txt('Завершена', 'Finished'), abandoned: txt('Прервана', 'Abandoned') }[status] ?? status);
-const ratingKindLabel = (kind: string | null) => ({ shuffled: txt('Случайная расстановка · без рейтинга', 'Shuffled setup · unrated'), rated: txt('Рейтинговая', 'Rated'), guest: txt('Тренировка · с гостем', 'Training · with guest'), bots: txt('Тренировка · с ботами', 'Training · with bots'), training: txt('Тренировка', 'Training') }[kind ?? ''] ?? txt('Архив · прежний рейтинг', 'Archive · former rating'));
+function gameRatingLabel(game: AdminGameRow) {
+  if (game.guestEloAwarded) return txt('Гостевой Elo начислен', 'Guest Elo awarded');
+  return ({
+    shuffled: txt('Случайная расстановка · без рейтинга', 'Shuffled setup · unrated'),
+    rated: txt('Рейтинговая', 'Rated'),
+    guest: txt('Тренировка · с гостем', 'Training · with guest'),
+    bots: txt('Тренировка · с ботами', 'Training · with bots'),
+    training: txt('Тренировка', 'Training'),
+  }[game.ratingKind ?? ''] ?? txt('Архив · прежний рейтинг', 'Archive · former rating'));
+}
 const reasonLabel = (reason: string | null) => ({ checkmate: txt('Мат', 'Checkmate'), resign: txt('Сдача', 'Resignation'), timeout: txt('Время истекло', 'Timeout'), stalemate: txt('Пат', 'Stalemate'), material: txt('Недостаточно материала', 'Insufficient material'), repetition: txt('Повторение позиции', 'Repetition'), fifty: txt('Правило 50 ходов', '50-move rule'), abandoned: txt('Партия прервана', 'Interrupted'), 'last-standing': txt('Последний выживший', 'Last player standing'), 'points-lead': txt('Победа по очкам', 'Victory by points') }[reason ?? ''] ?? reason ?? '—');
 const warningLabel = (warning: string) => ({
   active_not_in_memory: txt('Нет активного состояния в этом процессе', 'No active state in this server process'),
@@ -415,7 +424,7 @@ function inspectActive() {
         <article v-for="game in games" :key="game.id" class="admin-match" :class="{ selected: selectedGame?.id === game.id }">
           <div class="match-summary"><strong class="mono">#{{ game.id }}</strong><span>{{ adminModeLabel(game.mode) }}</span><span class="badge" :class="{ on: game.status === 'active' }">{{ game.diagnostics.paused ? txt('Пауза', 'Paused') : statusLabel(game.status) }}</span><span class="hint mono">{{ game.noClock ? txt('Без часов', 'Untimed') : `${game.baseMin}+${game.incSec}` }}</span></div>
           <div class="match-people"><span v-for="player in game.participants" :key="player.id"><i class="dot" :class="{ on: player.online }" />{{ player.username }}<small v-if="player.isBot || player.isGuest" class="dim"> · {{ player.isBot ? txt('бот', 'bot') : txt('гость', 'guest') }}</small></span></div>
-          <div class="match-footer"><span class="hint">{{ fmtDate(game.startedAt) }} · {{ game.moves }} {{ txt('полуходов', 'plies') }} · {{ ratingKindLabel(game.ratingKind) }}</span><span v-if="game.diagnostics.warnings.length" class="warning-text">{{ txt('Сигналов', 'Signals') }}: {{ game.diagnostics.warnings.length }}</span><button class="small" @click="selectedGame = selectedGame?.id === game.id ? null : game">{{ selectedGame?.id === game.id ? txt('Свернуть', 'Collapse') : txt('Диагностика', 'Inspect') }}</button><router-link class="small" :to="`/game/${game.id}`">{{ txt('Открыть', 'Open') }}</router-link></div>
+          <div class="match-footer"><span class="hint">{{ fmtDate(game.startedAt) }} · {{ game.moves }} {{ txt('полуходов', 'plies') }} · {{ gameRatingLabel(game) }}</span><span v-if="game.diagnostics.warnings.length" class="warning-text">{{ txt('Сигналов', 'Signals') }}: {{ game.diagnostics.warnings.length }}</span><button class="small" @click="selectedGame = selectedGame?.id === game.id ? null : game">{{ selectedGame?.id === game.id ? txt('Свернуть', 'Collapse') : txt('Диагностика', 'Inspect') }}</button><router-link class="small" :to="`/game/${game.id}`">{{ txt('Открыть', 'Open') }}</router-link></div>
           <div v-if="selectedGame?.id === game.id" class="diagnostics">
             <div class="diagnosis-title"><h3>{{ diagnosisHeading(game) }}</h3><span class="badge">{{ txt('Только чтение', 'Read only') }}</span></div>
             <ul v-if="game.diagnostics.warnings.length" class="diagnosis-warnings"><li v-for="warning in game.diagnostics.warnings" :key="warning" class="warning-text">{{ warningLabel(warning) }}</li></ul>

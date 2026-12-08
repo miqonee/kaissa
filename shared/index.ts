@@ -112,6 +112,7 @@ export interface AdminGameRow {
   result: string;
   reason: string | null;
   ratingKind: string | null;
+  guestEloAwarded: boolean;
   baseMin: number;
   incSec: number;
   noClock: boolean;

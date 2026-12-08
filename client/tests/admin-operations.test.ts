@@ -5,6 +5,7 @@ import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import AdminPage from '../src/pages/AdminPage.vue';
 import { api } from '../src/api/rest';
+import { useI18n } from '../src/stores/i18n';
 
 vi.mock('../src/api/rest', () => ({ api: { get: vi.fn() } }));
 
@@ -51,6 +52,30 @@ describe('Admin operations overview', () => {
     expect(root.querySelector('.interrupted-split')?.textContent).toContain('1 с записанными ходами');
   });
 
+  it.each([
+    ['ru', 'Гостевой Elo начислен', 'Тренировка · с гостем'],
+    ['en', 'Guest Elo awarded', 'Training · with guest'],
+  ] as const)('renders confirmed and unconfirmed guest matches distinctly (%s)', async (locale, awarded, training) => {
+    const defaultResponse = get.getMockImplementation()!;
+    get.mockImplementation(async (path, ...args) => {
+      const response = await defaultResponse(path, ...args);
+      if (!path.includes('/api/admin/games')) return response;
+      const model = response as { games: object[] };
+      const stored = { ...model.games[0], mode: 'four-player', status: 'finished' };
+      return { ...model, games: [{ ...stored, id: 155, guestEloAwarded: true }, { ...stored, id: 156, guestEloAwarded: false }] } as never;
+    });
+    await mount();
+    root.querySelector<HTMLButtonElement>('[data-tab="games"]')!.click();
+    useI18n().setLocale(locale, false);
+    await vi.waitFor(() => {
+      const matches = [...root.querySelectorAll('.admin-match .match-footer')].map(e => e.textContent);
+      expect(matches).toHaveLength(2);
+      expect(matches[0]).toContain(awarded);
+      expect(matches[0]).not.toContain(training);
+      expect(matches[1]).toContain(training);
+      expect(matches[1]).not.toContain(awarded);
+    });
+  });
   it('opens active match diagnosis and shows actual recorded ply, not a fabricated timestamp', async () => {
     await mount();
     button('Активны', root.querySelector<HTMLElement>('.activity-legend')!).click();

@@ -10,7 +10,7 @@ import { gamesManager, lobbies } from '../state.js';
 import { presence } from '../socket/presence.js';
 import { buildPgn, type PgnGame, type PgnMove } from '../games/pgn.js';
 import { TeamGame } from '../game/teamGame.js';
-import type { GameSummary, LeaderboardRow, ProfilePayload } from 'shared';
+import type { GameSummary, GuestMatchReceipt, LeaderboardRow, ProfilePayload } from 'shared';
 
 export const usersRouter = Router();
 
@@ -190,6 +190,30 @@ gamesRouter.get('/:id/pgn', requireRegistered, asyncRoute(async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   }
   res.type('application/x-chess-pgn').send(pgn);
+}));
+
+// A personal score receipt, not guest access to the club archive. The session
+// user is the only identity input; no moves, opponents or private profiles.
+gamesRouter.get('/:id/my-guest-result', asyncRoute(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store').vary('Cookie');
+  const viewer = await currentUser(req);
+  if (!viewer) return void res.status(401).json({ error: 'Не авторизован' });
+  const rawId = String(req.params.id);
+  const id = Number(rawId);
+  const missing = () => res.status(404).json({ error: 'Нет сохранённого результата' });
+  if (!/^[1-9]\d{0,9}$/.test(rawId) || id > 2147483647 || viewer.isBot) return void missing();
+
+  const row = await prisma.gameParticipant.findFirst({
+    where: {
+      gameId: id, userId: viewer.id, wasGuest: true,
+      game: { mode: 'four-player', status: 'finished', result: 'ffa', startLayout: 'standard', ratingKind: 'guest' },
+      place: { gte: 1, lte: 4 },
+      guestRatingBefore: { not: null }, guestRatingAfter: { not: null },
+    },
+    select: { place: true, guestRatingBefore: true, guestRatingAfter: true },
+  });
+  if (row?.place == null || row.guestRatingBefore == null || row.guestRatingAfter == null) return void missing();
+  res.json({ ownerId: viewer.id, gameId: id, place: row.place, before: row.guestRatingBefore, after: row.guestRatingAfter } satisfies GuestMatchReceipt);
 }));
 
 /** Мгновенное получение актуального состояния активной игры (HTTP fallback / initial render) */

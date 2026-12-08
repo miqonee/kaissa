@@ -11,6 +11,15 @@ export type Team = 1 | 2 | 3 | 4;
 
 export const GAME_MODES = ['team', 'bughouse', 'crazyhouse', 'crazyhouse-team', 'four-player', 'three-player', 'double'] as const;
 export type GameMode = typeof GAME_MODES[number];
+/** A single historical placement for the signed-in player, not an archive/replay. */
+export interface GuestMatchReceipt {
+  ownerId: number;
+  gameId: number;
+  place: number;
+  before: number;
+  after: number;
+}
+
 export type MultiMode = 'four-player' | 'three-player' | 'double';
 export type MultiColor = 'red' | 'blue' | 'yellow' | 'green';
 

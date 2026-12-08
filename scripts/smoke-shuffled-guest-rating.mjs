@@ -23,6 +23,20 @@ async function http(path, { cookie, body, status = 200 } = {}) {
   return { ...data, cookie: response.headers.getSetCookie().find(v => v.startsWith('kaissa_token='))?.split(';')[0] };
 }
 
+// Unlike a replay, this owner-only response must never expose the board, moves,
+// chat or another player's scores. Identical not-found responses hide membership.
+async function receipt(id, cookie, status = 200) {
+  const response = await fetch(new URL(`/api/games/${id}/my-guest-result`, base), {
+    headers: cookie ? { Cookie: cookie } : {}, signal: AbortSignal.timeout(8000),
+  });
+  assert.equal(response.status, status, 'personal receipt');
+  assert.match(response.headers.get('cache-control') ?? '', /private, no-store/);
+  assert.match(response.headers.get('vary') ?? '', /Cookie/i);
+  const result = await response.json();
+  if (status === 200) assert.deepEqual(Object.keys(result).sort(), ['after', 'before', 'gameId', 'ownerId', 'place']);
+  return result;
+}
+
 function wait(socket, event, predicate = () => true, timeout = 12000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { socket.off(event, handler); reject(Error('Timeout: ' + event)); }, timeout);
@@ -135,6 +149,18 @@ if (process.argv.includes('--archive-socket')) {
     }
     const guest = await watchSaved(fixture.guestId);
     assert.deepEqual(guest.participants.map(p => p.guestRatingAfter).sort((a, b) => b - a), [1216, 1205, 1195, 1184]);
+    // The test process restarted; retrieve the same historical snapshot without
+    // access to replay. The cookie here belongs only to this disposable fixture.
+    const { id, cookie, expected, uid } = fixture.returningGuest;
+    assert.deepEqual(await receipt(id, cookie), expected);
+    await http('/api/games/' + id, { cookie, status: 403 });
+    await http('/api/games/archive', { cookie, status: 403 });
+    const claimed = await http('/api/auth/claim', { cookie, body: { username: testName + '_late', password } });
+    assert.equal(claimed.user.id, uid);
+    assert.deepEqual(await receipt(id, claimed.cookie), expected);
+    assert.equal((await http('/api/games/' + id, { cookie: claimed.cookie })).game.id, id);
+    await receipt(id, cookie, 401);  // old cookie was invalidated by claim
+    console.log('OK: personal Elo receipt survives server restart and claim while guest replay stays private');
     console.log('OK: saved shuffled and guest Elo results remain intact after a server restart');
   } finally {
     for (const s of sockets) s.disconnect();
@@ -153,6 +179,7 @@ try {
 
   const normal = await start(guests, 'four-player');
   assert.equal(normal.state.ratingKind, 'guest');
+  await receipt(normal.id, guests[0].cookie, 404); // still active, no award
   await playOneTurnEach(normal, 4);
   const normalEnd = await endByResign(normal, viewer, 3);
   assert.equal(normalEnd.game.ratingKind, 'guest');
@@ -160,6 +187,16 @@ try {
   assert.deepEqual(values, [1216, 1205, 1195, 1184]);
   assert(normalEnd.game.participants.every(p => p.guestRatingBefore === 1200));
   assert.deepEqual(normalEnd.ended.participants.map(p => p.guestRatingAfter).sort((a, b) => b - a), values);
+  const returning = guests[1];
+  const player = normalEnd.game.participants.find(p => p.userId === returning.user.id);
+  const expected = { gameId: normal.id, ownerId: returning.user.id, place: player.place, before: player.guestRatingBefore, after: player.guestRatingAfter };
+  assert.deepEqual(await receipt(normal.id, returning.cookie), expected);
+  await receipt(normal.id, null, 401);
+  const outsider = await http('/api/auth/guest', { status: 201, body: {} });
+  const noReceipt = await receipt(normal.id, outsider.cookie, 404);
+  assert.deepEqual(await receipt(2147483647, outsider.cookie, 404), noReceipt);
+  assert.deepEqual(await receipt(normal.id, viewer.cookie, 404), noReceipt);
+  assert.deepEqual(await receipt(normal.id + 'x', returning.cookie, 404), noReceipt);
   for (const socket of normal.sockets) socket.disconnect();
 
   for (const mode of ['four-player', 'three-player', 'team']) {
@@ -183,6 +220,7 @@ try {
     assert.equal((await rewatched).shuffledRank, match.state.shuffledRank);
     reconnect.disconnect();
     const archived = await endByResign(match, viewer, mode === 'team' ? 1 : group.length - 1);
+    await receipt(match.id, group[0].cookie, 404);
     assert.equal(archived.game.startLayout, 'shuffled');
     assert.equal(archived.game.shuffledRank, match.state.shuffledRank, 'Ply zero is reproducible from the archived setup');
     assert(archived.moves.length > 0);
@@ -198,6 +236,13 @@ try {
     }
     for (const socket of match.sockets) socket.disconnect();
   }
+
+  const mixed = await start([guests[0], guests[1], guests[2], viewer], 'four-player');
+  await playOneTurnEach(mixed, 4);
+  const mixedEnd = await endByResign(mixed, viewer, 3);
+  assert(mixedEnd.game.participants.every(p => p.guestRatingAfter == null));
+  await receipt(mixed.id, guests[0].cookie, 404);
+  for (const socket of mixed.sockets) socket.disconnect();
 
   const filter = await http('/api/games/archive?layout=shuffled', { cookie: viewer.cookie });
   assert(filter.games.length >= 3);
@@ -217,7 +262,7 @@ try {
   const { leaderboard } = await http('/api/users/leaderboard?mode=four-player');
   const promoted = leaderboard.find(p => p.userId === claimed.user.id);
   assert(promoted && !promoted.hasRating && promoted.ratedGames === 0, 'Guest points did not enter official Elo');
-  if (fixturePath) writeFileSync(fixturePath, JSON.stringify({ guestId: normal.id, layouts }), { mode: 0o600 });
+  if (fixturePath) writeFileSync(fixturePath, JSON.stringify({ guestId: normal.id, layouts, returningGuest: { id: normal.id, cookie: returning.cookie, uid: returning.user.id, expected } }), { mode: 0o600 });
   console.log('OK: shuffled 2v2/FFA3/FFA4 across lobby, moves, reconnect, archive and PGN; all-guest standard FFA4 points survive claim without affecting ranked Elo');
 } finally {
   for (const s of sockets) s.disconnect();

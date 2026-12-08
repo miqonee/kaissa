@@ -128,7 +128,8 @@ adminReadViews.get('/games', asyncRoute(async (req, res) => {
         moves: { orderBy: [{ ply: 'desc' }, { id: 'desc' }], take: 1,
           select: { ply: true, boardIndex: true, userId: true } },
         participants: { orderBy: [{ team: 'asc' }, { moveSlot: 'asc' }, { id: 'asc' }], select: {
-          team: true, wasGuest: true, user: { select: { id: true, username: true, isGuest: true, isBot: true } },
+          team: true, wasGuest: true, guestRatingBefore: true, guestRatingAfter: true,
+          user: { select: { id: true, username: true, isGuest: true, isBot: true } },
         } },
       },
     }),
@@ -138,6 +139,11 @@ adminReadViews.get('/games', asyncRoute(async (req, res) => {
     const runtime = gamesManager.getActive(g.id);
     const active = g.status === 'active' && runtime?.status === 'active' ? runtime : undefined;
     const participants = g.participants.map(p => ({ ...p.user, team: p.team, wasGuest: p.wasGuest, online: online.has(p.user.id) }));
+    // Use historical settlement evidence, not the current guest flag or match classification.
+    const guestEloAwarded = g.status === 'finished' && g.mode === 'four-player'
+      && g.participants.length === 4 && new Set(g.participants.map(p => p.user.id)).size === 4
+      && g.participants.every(p => p.wasGuest && !p.user.isBot
+        && p.guestRatingBefore != null && p.guestRatingAfter != null);
     const paused = Boolean(active?.pacing?.paused);
     const pendingResult = Boolean(active?.pendingFinish);
     const disconnectedUserIds = active ? [...active.disconnected] : [];
@@ -150,7 +156,7 @@ adminReadViews.get('/games', asyncRoute(async (req, res) => {
     if (offlineUserIds.length) warnings.push('offline_participant');
     if (pendingResult) warnings.push('result_pending');
     return {
-      id: g.id, mode: g.mode, status: g.status, result: g.result, reason: g.reason, ratingKind: g.ratingKind,
+      id: g.id, mode: g.mode, status: g.status, result: g.result, reason: g.reason, ratingKind: g.ratingKind, guestEloAwarded,
       baseMin: g.baseMin, incSec: g.incSec, noClock: g.noClock,
       startedAt: g.startedAt.toISOString(), endedAt: g.endedAt?.toISOString() ?? null,
       moves: g._count.moves, participants,

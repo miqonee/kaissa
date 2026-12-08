@@ -208,6 +208,37 @@ describe('Read-only admin views', () => {
     expect(active.pacing).toEqual({ paused: true, credits: 0 });
     expect([...active.disconnected]).toEqual([5]);
   });
+  it('reports only complete historical guest awards without returning individual Elo', async () => {
+    const players = [1, 2, 3, 4].map(id => ({
+      team: id, wasGuest: true, guestRatingBefore: 1200 as number | null, guestRatingAfter: (id === 4 ? 1200 : 1210) as number | null,
+      user: { id, username: `Guest_${id}`, isGuest: id !== 1, isBot: false },
+    }));
+    const match = {
+      id: 1, mode: 'four-player', status: 'finished', result: 'ffa', reason: null, ratingKind: 'guest',
+      baseMin: 5, incSec: 0, noClock: false, startedAt: new Date(0), endedAt: new Date(1000),
+      _count: { moves: 8 }, moves: [], participants: players,
+    };
+    const replaceLast = (patch: Partial<(typeof players)[number]>) =>
+      [...players.slice(0, 3), { ...players[3], ...patch }];
+    db.game.count.mockResolvedValue(8);
+    db.game.findMany.mockResolvedValue([
+      match,
+      { ...match, status: 'active' },
+      { ...match, status: 'abandoned' },
+      { ...match, participants: replaceLast({ guestRatingAfter: null }) },
+      { ...match, participants: replaceLast({ wasGuest: false }) },
+      { ...match, participants: replaceLast({ user: { ...players[3].user, isBot: true } }) },
+      { ...match, participants: replaceLast({ user: players[2].user }) },
+      { ...match, participants: players.map(p => ({ ...p, guestRatingBefore: null, guestRatingAfter: null })) },
+    ].map((g, index) => ({ ...g, id: index + 1 })));
+    const response = await get('/games');
+    expect(response.status).toBe(200);
+    const { games } = await response.json() as { games: { guestEloAwarded: boolean; ratingKind: string; participants: object[] }[] };
+    expect(games.map(game => game.guestEloAwarded)).toEqual([true, false, false, false, false, false, false, false]);
+    expect(games[0].ratingKind).toBe('guest');
+    expect(games[0].participants[0]).toMatchObject({ isGuest: false, wasGuest: true });
+    expect(JSON.stringify(games)).not.toMatch(/guestRatingBefore|guestRatingAfter/);
+  });
   it('labels a persisted active match missing from this process, without treating it as cancelled', async () => {
     db.game.count.mockResolvedValue(1);
     db.game.findMany.mockResolvedValue([{

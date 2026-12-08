@@ -25,6 +25,10 @@ const escape = (value) =>
         c
       ],
   );
+const githubPaths = JSON.parse(
+  fs.readFileSync(path.join(clientDir, "src/components/github-paths.json"), "utf8"),
+);
+const githubIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${githubPaths.map(d => `<path d="${escape(d)}"/>`).join("")}</svg>`;
 const canonical = (route, locale) =>
   domain + route + (locale === "en" ? "?lang=en" : "");
 const links = (locale) => {
@@ -46,7 +50,7 @@ const links = (locale) => {
       ([route, title]) =>
         `<a href="${route}${en ? "?lang=en" : ""}">${title}</a>`,
     )
-    .join(" · ")} · <a href="${escape(site.repository)}" target="_blank" rel="noopener noreferrer">${escape(site.repositoryLabel[locale])}</a></nav>`;
+    .join(" · ")} · <a class="repository-link" href="${escape(site.repository)}" aria-label="${escape(site.repositoryAccessibleLabel[locale])}" target="_blank" rel="noopener noreferrer">${githubIcon}${escape(site.repositoryLabel[locale])}</a></nav>`;
 };
 function content(page, route, locale) {
   if (route === "/rules/crazyhouse") {

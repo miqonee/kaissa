@@ -6,6 +6,10 @@
   ],
   "repository": "https://github.com/miqonee/kaissa",
   "repositoryLabel": {
+    "ru": "Исходный код",
+    "en": "Source code"
+  },
+  "repositoryAccessibleLabel": {
     "ru": "Исходный код на GitHub",
     "en": "Source code on GitHub"
   },

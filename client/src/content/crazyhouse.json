@@ -1,12 +1,12 @@
 {
   "ru": {
-    "title": "Crazyhouse онлайн: правила 1×1 и командного 2×2 | Каисса",
+    "title": "Crazyhouse онлайн: правила 1×1 и командного 2×2 | DuoChess",
     "description": "Как играть в Crazyhouse: взятие в свой резерв, дропы, защита от шаха и превращения. Интерактивные примеры и игра 1×1 или 2×2 с людьми и ботами.",
     "heading": "Crazyhouse: взятые фигуры возвращаются в игру",
-    "intro": "В Crazyhouse одна доска, а каждая взятая фигура меняет цвет и становится вашим резервом. Вместо обычного хода её можно выставить на свободную клетку. На Каиссе доступны стандартный формат 1×1 и командный формат клуба 2×2.",
+    "intro": "В Crazyhouse одна доска, а каждая взятая фигура меняет цвет и становится вашим резервом. Вместо обычного хода её можно выставить на свободную клетку. На DuoChess доступны стандартный формат 1×1 и командный формат клуба 2×2.",
     "formatsTitle": "Два формата на одной доске",
     "solo": "1×1 — два игрока, каждый управляет своим цветом и своим резервом.",
-    "team": "2×2 — авторский формат Каиссы: два партнёра играют одним цветом, чередуют ходы и используют общий резерв команды. Выставление фигуры тоже считается ходом и передаёт очередь партнёру.",
+    "team": "2×2 — авторский формат DuoChess: два партнёра играют одним цветом, чередуют ходы и используют общий резерв команды. Выставление фигуры тоже считается ходом и передаёт очередь партнёру.",
     "difference": "В багхаусе две доски, и взятия отправляются напарнику на другую доску. В Crazyhouse резерв остаётся на той же доске и принадлежит стороне, сделавшей взятие.",
     "rulesTitle": "Правила резерва и дропа",
     "rules": [
@@ -31,13 +31,13 @@
     "playSolo": "Играть 1×1", "playTeam": "Играть 2×2", "next": "Следующий ход", "back": "Назад", "reset": "Сначала", "initial": "Начальная позиция", "white": "Резерв белых", "black": "Резерв чёрных"
   },
   "en": {
-    "title": "Crazyhouse online: 1v1 and team 2v2 rules | Kaissa",
+    "title": "Crazyhouse online: 1v1 and team 2v2 rules | DuoChess",
     "description": "Learn Crazyhouse captures, reserves, drops, check defence and promotions with interactive examples. Play 1v1 or team 2v2 with people and bots.",
     "heading": "Crazyhouse: captured pieces return to play",
-    "intro": "Crazyhouse uses one board. Each captured piece changes colour and enters your reserve. Instead of a normal move you may place it on an empty square. Kaissa offers standard 1v1 and the club's own team 2v2 format.",
+    "intro": "Crazyhouse uses one board. Each captured piece changes colour and enters your reserve. Instead of a normal move you may place it on an empty square. DuoChess offers standard 1v1 and the club's own team 2v2 format.",
     "formatsTitle": "Two formats, one board",
     "solo": "1v1 — two players, each controlling their own colour and reserve.",
-    "team": "2v2 — Kaissa's team format: partners play one colour, alternate moves and share a team reserve. A drop also counts as a move and passes the next turn to your partner.",
+    "team": "2v2 — DuoChess's team format: partners play one colour, alternate moves and share a team reserve. A drop also counts as a move and passes the next turn to your partner.",
     "difference": "Bughouse uses two boards and sends captures to a partner on the other board. In Crazyhouse the reserve stays on the same board and belongs to the capturing side.",
     "rulesTitle": "Reserves and drops",
     "rules": [

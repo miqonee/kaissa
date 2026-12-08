@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import seoPages from '../content/seo-pages.json';
 import AppIcon from '../components/AppIcon.vue';
 import CtaBanner from '../components/CtaBanner.vue';
 import { usePageSeo } from '../composables/useSeo';
@@ -28,11 +28,9 @@ usePageSeo({ canonical: '/about' });
         <span class="badge felt">{{ i18n.locale === 'en' ? 'Team Chess' : 'Командные шахматы' }}</span>
         <span class="badge brass">{{ i18n.locale === 'en' ? '2v2 & Bughouse' : '2×2 и Багхаус' }}</span>
       </div>
-      <h1 itemprop="headline">{{ i18n.locale === 'en' ? 'About Kaissa Platform' : 'О платформе Каисса' }}</h1>
+      <h1 itemprop="headline">{{ seoPages['/about'][i18n.locale].heading }}</h1>
       <p class="article-lead" itemprop="description">
-        {{ i18n.locale === 'en'
-          ? 'Kaissa offers team chess on one board, Bughouse on two boards, Crazyhouse 1v1 or 2v2 with reserves, and 3-player & 4-player Free-For-All chess. Play with people or bots.'
-          : 'Каисса — площадка для командных шахмат на одной доске, багхауса на двух досках, Crazyhouse 1×1 или 2×2 с резервом и шахмат на 3 и 4 игроков (каждый за себя). Играйте с людьми или ботами.' }}
+        {{ seoPages['/about'][i18n.locale].intro }}
       </p>
     </header>
 
@@ -68,7 +66,7 @@ usePageSeo({ canonical: '/about' });
               <AppIcon name="arrow-right" :size="12" />
             </router-link>
           </p>
-          <h3>3. Crazyhouse 1v1 & 2v2</h3><p>Captures change colour and enter your own reserve on the same board. Play standard 1v1 or Kaissa's team format: partners alternate moves and share a reserve.</p><p><router-link to="/rules/crazyhouse" class="button ghost small">Crazyhouse rules</router-link></p>
+          <h3>3. Crazyhouse 1v1 & 2v2</h3><p>Captures change colour and enter your own reserve on the same board. Play standard 1v1 or DuoChess's team format: partners alternate moves and share a reserve.</p><p><router-link to="/rules/crazyhouse" class="button ghost small">Crazyhouse rules</router-link></p>
           <h3>Double Chess</h3><p>Four armies share a long 16×8 board in two teams. Partners cannot capture each other and share the result. A teammate can rescue a checked king before its next turn.</p><p><router-link to="/rules/double">Double Chess rules</router-link></p>
           <h3>4. 3-Player & 4-Player Chess (Free-For-All)</h3><p>Every player controls their own colour on a 14×14 cross board (4 players) or a 96-cell hexagonal board (3 players), earning points for captures and checkmates.</p><p><router-link to="/rules/multiplayer" class="button ghost small">{{ i18n.t.footer.rulesMultiplayer }}</router-link></p>
         </section>

@@ -3,8 +3,9 @@ import { useRoute } from 'vue-router';
 import { getActivePinia } from 'pinia';
 import publicPages from '../content/seo-pages.json' with { type: 'json' };
 
-export const SITE_NAME = 'Каисса';
-export const SITE_NAME_EN = 'Kaissa';
+import site from '../content/site.json' with { type: 'json' };
+
+export const SITE_NAME = site.name;
 export const BASE_CANONICAL_DOMAIN = 'https://duochess.ru';
 export const DEFAULT_OG_IMAGE = `${BASE_CANONICAL_DOMAIN}/og-image.png`;
 export const DEFAULT_TITLE = publicPages['/'].ru.title;
@@ -286,8 +287,9 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('property', 'og:title', resolvedOgTitle.value);
       setMetaTag('property', 'og:description', resolvedOgDescription.value);
       setMetaTag('property', 'og:image', resolvedOgImage.value);
+      setMetaTag('property', 'og:image:alt', resolvedOgImage.value === DEFAULT_OG_IMAGE ? site.socialImageAlt[locale.value] : null);
       setMetaTag('property', 'og:url', resolvedOgUrl.value);
-      setMetaTag('property', 'og:site_name', isEn ? SITE_NAME_EN : SITE_NAME);
+      setMetaTag('property', 'og:site_name', SITE_NAME);
       setMetaTag('property', 'og:type', 'website');
       setMetaTag('property', 'og:locale', isEn ? 'en_US' : 'ru_RU');
       setMetaTag('property', 'og:locale:alternate', isEn ? 'ru_RU' : 'en_US');
@@ -296,6 +298,7 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('name', 'twitter:title', resolvedTwitterTitle.value);
       setMetaTag('name', 'twitter:description', resolvedTwitterDescription.value);
       setMetaTag('name', 'twitter:image', resolvedTwitterImage.value);
+      setMetaTag('name', 'twitter:image:alt', resolvedTwitterImage.value === DEFAULT_OG_IMAGE ? site.socialImageAlt[locale.value] : null);
       setMetaTag('name', 'robots', resolvedRobots.value);
 
       let schema = document.getElementById('kaissa-schema');
@@ -309,7 +312,7 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
         schema.setAttribute('type', 'application/ld+json');
         document.head.appendChild(schema);
       }
-      const orgName = isEn ? SITE_NAME_EN : SITE_NAME;
+      const orgName = SITE_NAME;
       const publisher = {
         '@type': 'Organization',
         name: orgName,
@@ -326,7 +329,7 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
           '@context': 'https://schema.org',
           '@type': pagePath.value === '/' ? 'WebSite' : 'WebPage',
           name: pagePath.value === '/' ? orgName : resolvedTitle.value,
-          ...(pagePath.value === '/' && { alternateName: [isEn ? SITE_NAME : SITE_NAME_EN, 'DuoChess'] }),
+          ...(pagePath.value === '/' && { alternateName: site.formerNames }),
           description: resolvedDescription.value,
           url: canonicalUrl,
           inLanguage: locale.value,

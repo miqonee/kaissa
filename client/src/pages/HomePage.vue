@@ -62,7 +62,7 @@ function showToast(text: string, action?: () => void): void {
 function notifyBrowser(text: string): void {
   try {
     if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification('Каисса', { body: text, icon: '/favicon.svg' });
+      new Notification(i18n.t.nav.brand, { body: text, icon: '/favicon.svg' });
     }
   } catch {}
 }
@@ -162,7 +162,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
     <section class="home-banner" :aria-label="i18n.t.home.quickStartChip">
       <div class="banner-intro">
         <h1>{{ seoPages['/'][i18n.locale].heading }}</h1>
-        <p class="dim">{{ i18n.locale === 'en' ? 'Team up with friends or play free for all. Start without signing up.' : 'Играйте с друзьями в команде или каждый за себя. Начать можно без регистрации.' }}</p>
+        <p class="dim">{{ seoPages['/'][i18n.locale].intro }}</p>
       </div>
     </section>
 

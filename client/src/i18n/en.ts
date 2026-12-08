@@ -1,4 +1,5 @@
 // client/src/i18n/en.ts
+import site from '../content/site.json';
 import type { TranslationSchema } from './types';
 
 export const en: TranslationSchema = {
@@ -12,7 +13,7 @@ export const en: TranslationSchema = {
     pieces: { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' },
   },
   nav: {
-    brand: 'Kaissa',
+    brand: site.name,
     lobbies: 'Lobbies',
     leaderboard: 'Leaderboard',
     history: 'Match Archive',
@@ -158,7 +159,7 @@ export const en: TranslationSchema = {
   },
   leaderboard: {
     title: 'Club Leaderboard',
-    subtitle: 'Top players of Kaissa chess club. Ratings calculated using the Elo system.',
+    subtitle: 'Top players of DuoChess chess club. Ratings calculated using the Elo system.',
     colRank: '#',
     colPlayer: 'Player',
     colRating: 'Elo Rating',
@@ -230,7 +231,7 @@ export const en: TranslationSchema = {
     rulesBughouse: 'Bughouse Rules',
     rulesMultiplayer: '3 & 4 Player Rules',
     about: 'About',
-    copyright: 'Kaissa — Team Chess Club.',
-    githubLink: 'Open-source project',
+    copyright: 'DuoChess — Team Chess Club.',
+    githubLink: site.repositoryLabel.en,
   },
 };

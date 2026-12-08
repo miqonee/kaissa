@@ -1,4 +1,5 @@
 // client/src/i18n/ru.ts
+import site from '../content/site.json';
 import type { TranslationSchema } from './types';
 
 export const ru: TranslationSchema = {
@@ -12,7 +13,7 @@ export const ru: TranslationSchema = {
     pieces: { p: 'Пешка', n: 'Конь', b: 'Слон', r: 'Ладья', q: 'Ферзь', k: 'Король' },
   },
   nav: {
-    brand: 'Каисса',
+    brand: site.name,
     lobbies: 'Лобби',
     leaderboard: 'Рейтинг',
     history: 'Архив партий',
@@ -158,7 +159,7 @@ export const ru: TranslationSchema = {
   },
   leaderboard: {
     title: 'Таблица лидеров клуба',
-    subtitle: 'Сильнейшие шахматисты платформы «Каисса». Рейтинг рассчитывается по системе Elo.',
+    subtitle: 'Сильнейшие шахматисты платформы «DuoChess». Рейтинг рассчитывается по системе Elo.',
     colRank: '#',
     colPlayer: 'Игрок',
     colRating: 'Рейтинг Elo',
@@ -230,7 +231,7 @@ export const ru: TranslationSchema = {
     rulesBughouse: 'Правила Багхауса',
     rulesMultiplayer: 'Правила 3 и 4 игрока',
     about: 'О платформе',
-    copyright: '«Каисса» — Командный шахматный клуб.',
-    githubLink: 'Проект с открытым исходным кодом',
+    copyright: '«DuoChess» — Командный шахматный клуб.',
+    githubLink: site.repositoryLabel.ru,
   },
 };

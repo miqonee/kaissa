@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import site from '../content/site.json';
 import AppIcon from './AppIcon.vue';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
@@ -51,7 +52,7 @@ const i18n = useI18n();
           <router-link :to="i18n.localizedPage('/play/shuffled-chess')" class="footer-link">{{ i18n.locale === 'en' ? 'Shuffled chess' : 'Случайная расстановка' }}</router-link>
           <span class="footer-sep">·</span>
           <router-link :to="i18n.localizedPage('/about')" class="footer-link">{{ i18n.t.footer.about }}</router-link>
-          <a class="footer-link repository-link" href="https://github.com/miqonee/kaissa" target="_blank" rel="noopener noreferrer" :aria-label="i18n.locale === 'en' ? 'Source code on GitHub' : 'Код проекта на GitHub'" :title="i18n.locale === 'en' ? 'Source code on GitHub' : 'Код проекта на GitHub'"><AppIcon name="github" :size="18" /></a>
+          <a class="footer-link repository-link" :href="site.repository" target="_blank" rel="noopener noreferrer"><AppIcon name="github" :size="16" aria-hidden="true" />{{ i18n.t.footer.githubLink }}</a>
         </nav>
       </div>
     </div>
@@ -145,6 +146,7 @@ const i18n = useI18n();
   font-weight: 500;
   transition: color var(--t-fast);
 }
+.repository-link { display: inline-flex; align-items: center; gap: 4px; }
 .footer-link:hover {
   color: var(--accent);
 }

@@ -13,6 +13,9 @@ const pages = JSON.parse(
 const crazyhouse = JSON.parse(
   fs.readFileSync(path.join(clientDir, "src/content/crazyhouse.json"), "utf8"),
 );
+const site = JSON.parse(
+  fs.readFileSync(path.join(clientDir, "src/content/site.json"), "utf8"),
+);
 const domain = "https://duochess.ru";
 const escape = (value) =>
   String(value ?? "").replace(
@@ -26,7 +29,7 @@ const canonical = (route, locale) =>
   domain + route + (locale === "en" ? "?lang=en" : "");
 const links = (locale) => {
   const en = locale === "en";
-  return `<nav aria-label="${en ? "Explore Kaissa" : "Разделы Каиссы"}"><a href="/${en ? "?lang=en" : ""}">${en ? "Play" : "Играть"}</a> · ${[
+  return `<nav aria-label="${en ? "Explore DuoChess" : "Разделы DuoChess"}"><a href="/${en ? "?lang=en" : ""}">${en ? "Play" : "Играть"}</a> · ${[
     ["/play/three-player", pages["/play/three-player"][locale].heading],
     ["/play/four-player", pages["/play/four-player"][locale].heading],
     ["/play/shuffled-chess", en ? "Shuffled chess" : "Шахматы со случайной расстановкой"],
@@ -43,7 +46,7 @@ const links = (locale) => {
       ([route, title]) =>
         `<a href="${route}${en ? "?lang=en" : ""}">${title}</a>`,
     )
-    .join(" · ")}</nav>`;
+    .join(" · ")} · <a href="${escape(site.repository)}" target="_blank" rel="noopener noreferrer">${escape(site.repositoryLabel[locale])}</a></nav>`;
 };
 function content(page, route, locale) {
   if (route === "/rules/crazyhouse") {
@@ -57,7 +60,7 @@ function content(page, route, locale) {
 }
 function schemaFor(page, route, locale) {
   const url = canonical(route, locale);
-  const orgName = locale === "en" ? "Kaissa" : "Каисса";
+  const orgName = site.name;
   const publisher = {
     "@type": "Organization",
     name: orgName,
@@ -74,7 +77,7 @@ function schemaFor(page, route, locale) {
       "@context": "https://schema.org",
       "@type": route === "/" ? "WebSite" : "WebPage",
       name: route === "/" ? orgName : page.title,
-      ...(route === "/" && { alternateName: [locale === "en" ? "Каисса" : "Kaissa", "DuoChess"] }),
+      ...(route === "/" && { alternateName: site.formerNames }),
       description: page.description,
       url,
       inLanguage: locale,
@@ -151,6 +154,8 @@ function render(page, route, locale) {
     setMeta(attr, `${prefix}:title`, page.title);
     setMeta(attr, `${prefix}:description`, page.description);
   }
+  setMeta("property", "og:image:alt", site.socialImageAlt[locale]);
+  setMeta("name", "twitter:image:alt", site.socialImageAlt[locale]);
   setMeta("property", "og:url", url);
   setMeta("property", "og:locale", locale === "en" ? "en_US" : "ru_RU");
   setMeta(
@@ -158,7 +163,7 @@ function render(page, route, locale) {
     "og:locale:alternate",
     locale === "en" ? "ru_RU" : "en_US",
   );
-  setMeta("property", "og:site_name", locale === "en" ? "Kaissa" : "Каисса");
+  setMeta("property", "og:site_name", site.name);
   html = html.replace(
     /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
     `<link rel="canonical" href="${url}" />`,

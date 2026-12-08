@@ -1,128 +1,86 @@
-# Каисса — командные шахматы онлайн
+# DuoChess
 
-[Играть на duochess.ru](https://duochess.ru/) · [Правила багхауса](https://duochess.ru/rules/bughouse) · [Правила 2×2](https://duochess.ru/rules/duo) · [Двойные шахматы](https://duochess.ru/rules/double) · [Правила Crazyhouse](https://duochess.ru/rules/crazyhouse) · [Сообщить об ошибке](https://github.com/miqonee/kaissa/issues)
+**English** · [Русский](README.ru.md)
 
-Шахматы с резервом и командные форматы на одной или двух досках. Играйте с друзьями или заполняйте свободные места ботами — собирать четырёх людей одновременно необязательно.
+[Play chess without signing up](https://duochess.ru/?lang=en) · [Game rules](https://duochess.ru/rules/duo?lang=en) · [Report a bug](https://github.com/miqonee/kaissa/issues)
 
-- **Багхаус:** две доски работают одновременно. Взятая фигура попадает в карман напарника, который играет другим цветом. Вместо обычного хода её можно выставить на свою доску.
-- **Двойные шахматы:** четыре отдельных армии на единой доске 16×8, жёлтые + красные против зелёных + синих. Мат подтверждается в начале хода игрока под шахом; до этого союзник может помочь. Победа и рейтинг общие для команды.
-- **2×2 на одной доске:** партнёры играют одним цветом и строго чередуются при каждом ходе своей команды.
+In Bughouse, the knight you capture on one board becomes a piece your partner can drop on the other. That’s one of seven ways to play on DuoChess, an ad-free browser chess club. Join a table as a guest, invite a friend by code, or fill empty seats with bots. The [source code is public on GitHub](https://github.com/miqonee/kaissa).
 
-- **Crazyhouse 1×1:** взятые фигуры меняют цвет и становятся вашим резервом на этой же доске.
-- **Crazyhouse 2×2:** формат клуба на одной доске: партнёры чередуют ходы и делят резерв своего цвета. Это отдельный формат, не багхаус.
+![A live Bughouse match showing both boards, the four players and their pockets](docs/screenshots/bughouse-en.webp)
 
-**Kaissa is an online team chess club. Play Bughouse on two boards or alternating-turn 2v2 on one board, with friends or bots. Crazyhouse is available in standard 1v1 and Kaissa’s own alternating-partner 2v2 format with shared team reserves. Russian and English interfaces are available.**
+## Pick a table
 
-## Что есть в приложении
+| Variant | How it plays |
+| --- | --- |
+| [Bughouse](https://duochess.ru/rules/bughouse?lang=en) | Four players, two boards and a single team result. Captures supply your partner, who plays the opposite colour. |
+| [Alternating 2v2](https://duochess.ru/rules/duo?lang=en) | One standard board. You share a colour with your partner and take turns making that side’s moves. |
+| [Double chess](https://duochess.ru/rules/double?lang=en) | Four armies on one 16×8 board. You each command your own pieces; an ally can help defend your king. |
+| [Crazyhouse](https://duochess.ru/rules/crazyhouse?lang=en) | Play 1v1 with your own pocket, or 2v2 with alternating partners and one pocket per team. |
+| [Three-player](https://duochess.ru/play/three-player?lang=en) and [four-player](https://duochess.ru/play/four-player?lang=en) | Every player for themselves: a 96-cell hexagonal board for three, or a cross-shaped board for four. |
 
-- Один быстрый вход **2×2 3+0** на главной; хост может сменить режим в лобби. **Багхаус и оба формата Crazyhouse** по умолчанию без часов. До старта люди заменяют ботов; отсчёт начинается после прихода человека. Можно приостановить отсчёт и дождаться друзей. Время можно выбрать вручную.
-- В багхаусе без часов доска из двух ботов получает один ход за каждый ход на доске людей, с запасом максимум на два хода. Пока человек думает, соседняя доска не убегает вперёд. При одном человеке доступны пауза обеих досок и автоматическая пауза после потери соединения; после возвращения нужно нажать «Продолжить».
-- Обычные и приватные лобби, код приглашения, автоматическое распределение по рейтингу, случайные и свои команды, реванш.
-- Боты разных уровней: **Stockfish 18 WASM** для одной доски; **Fairy-Stockfish WASM** для багхауса и обоих форматов Crazyhouse. Боты багхауса рассчитывают карманы, защитные и атакующие дропы; при выборе близких вариантов учитывают помощь напарнику. Боты Crazyhouse рассчитывают оба резерва, включая атакующие и защитные дропы. Уровни не являются подтверждённым рейтингом Elo для вариантов с резервом.
-- Подсветка легальных постановок, выбор фигуры нажатием и перетаскиванием, подсказки первой партии, компактная доска напарника на телефоне.
-- Серверные часы, премувы обычных ходов, восстановление соединения, чат, тёмная и светлая темы.
-- Профили, рейтинг, архив и встроенный плеер. Для багхауса плеер воспроизводит обе доски и карманы в общем порядке ходов.
+Want a different opening? The [shuffled setup](https://duochess.ru/play/shuffled-chess?lang=en) is available at alternating 2v2 and free-for-all tables. It keeps pawns in place, shuffles the back rank, and disables castling, bots and ratings. It isn’t Chess960.
 
-**Quick Bughouse defaults to no clock, with a bot-only board paced by the human board. Solo players can pause both boards; reconnecting requires an explicit resume. Quick alternating-turn 2v2 keeps 3+0. Timed Bughouse and games with humans on both boards run independently. Play again preserves the participants, bot strength and time control.**
+![A double chess match on a single 16-by-8 board, with four colour-coded armies](docs/screenshots/double-en.webp)
 
-В админке доступна [география визитов и первых ходов](docs/geography.md). Сбор выключен до настройки доверенного прокси.
+## Playing as a guest
 
-## Правила клуба
+- Choose a mode and press **Play**, create a table, or join a friend by code. You don’t need an email or password to play. Quick Bughouse and Crazyhouse start without clocks; you can choose a time control when you create a table.
+- **Save account** keeps your player ID and games. The guest session lasts 30 days from issue. Save it before clearing cookies or switching browsers: signing in to a different existing account does not merge histories.
+- Registration unlocks the game archive, replays and PGN export. The Bughouse replay follows both boards and their pockets in move order.
+- Each mode has its own public rating, starting at 1200. Guests normally play practice games. A standard four-player free-for-all with four guests can award a separate guest rating if everyone moves and the finishing places are recorded. Saving the account keeps that rating; it does not enter the public ladder.
 
-В багхаусе партнёры играют противоположными цветами на разных досках. Король не попадает в карман. Пешку можно выставлять только на горизонтали 2–7; двойной ход с исходной пешечной горизонтали разрешён. Шах и мат дропом разрешены. Превращённая пешка при взятии передаётся напарнику **пешкой**, даже если на доске была ферзём.
+## Run with Docker
 
-Мат проверяется с учётом фигур **уже в кармане**: возможность закрыть шах дропом спасает партию. Если легальных ходов нет, мат или пат немедленно проигрывает весь матч. Автоматического ожидания будущей фигуры нет. Сдача и флаг на любой доске также завершают матч. Правила 50 ходов, повторений и недостатка материала в багхаусе не применяются.
-
-В Crazyhouse пат и троекратное повторение всей позиции с резервами дают ничью. В 2×2 также учитывается очередь партнёров. Правило 50 ходов и недостаток материала не применяются. Превращённые фигуры после взятия возвращаются пешками.
-
-В режиме 2×2 без резерва действуют обычные шахматные правила, включая автоматическую ничью при пате, недостатке материала, троекратном повторении и по правилу 50 ходов.
-
-Новые независимые рейтинги каждого режима начинаются с 1200, коэффициент Elo — 32. Матчи с гостями и матчи только против ботов сохраняются в тренировочной статистике и архиве, но не меняют публичный рейтинг. Подробные правила и переход со старого общего рейтинга описаны ниже.
-
-Для 2×2 без резерва доступен PGN и импорт в Lichess. Crazyhouse экспортируется с `Variant "Crazyhouse"`; оба формата поддерживают встроенный плеер с резервами. Выгрузка багхауса содержит записи двух досок с `Variant "Bughouse"`; поступления фигур с другой доски не поддерживаются обычным Crazyhouse-импортом Lichess. Для полного просмотра используйте встроенный плеер.
-
-## Двойные шахматы, выбор доски и SEO
-
-Добавлен седьмой режим `double`. Это общая доска 16×8 без преграды посередине. Порядок ходов: жёлтые, зелёные, красные, синие; союзники занимают места 0/2 и 1/3 и не могут брать фигуры друг друга. Правила мата проверяются по очереди ходов: возможны спасение союзником и более ранний ответный мат. Легально доступное взятие вражеского короля в начале хода также завершает матч. Рокировка выполняется на исходной половине; превращение позволяет выбрать ферзя, ладью, слона или коня. Взятие на проходе доступно только непосредственно следующим ходом после двойного шага вражеской пешки. Пат, троекратное повторение и 50 полных тихих кругов дают ничью. Как в остальных командных режимах клуба, сдача одного игрока или его флаг проигрывают всю партию команде.
-
-Результат, независимый Elo, архив и реванш командные. Очков и мест FFA в этом режиме нет. Боты используют отдельную эвристику для командной игры, включая помощь королю союзника; это не Stockfish для стандартной доски. Новая миграция БД не нужна: названия режимов уже хранятся строками.
-
-На главной восстановлен прежний ряд кнопок режимов; на узком экране используется обычный select. В окне создания остаётся компактный селектор с поиском, группами и прокруткой. Наведение или фокус в нём показывает форму доски, начальную позицию и ссылку на правила, не меняя выбор. На телефоне кнопка с глазом открывает предпросмотр до выбора; список не вызывает клавиатуру автоматически. Escape сначала закрывает селектор, затем окно создания.
-
-Содержимое главной выровнено по краям шапки: от логотипа до кнопки входа или выхода, с общей максимальной шириной 1240 px. Внешний контейнер учитывает внутренние отступы. Ширина окна создания — 760 px, лобби — 1480 px. Координаты игрового поля скрыты; у длинной доски также убраны поля под них. На телефоне вся доска 16×8 помещается по умолчанию, «Крупнее» включает горизонтальную прокрутку. В коротком горизонтальном экране поле подстраивается по ширине и высоте, часы собраны в нижнюю полосу.
-
-Публичные страницы отдают основной текст в HTML внутри `#app`, который Vue заменяет при запуске. Пререндер создаёт 20 страниц RU/EN, включая `/rules/double`. В sitemap явно перечислены обе языковые версии с взаимными `hreflang`. Профили заменяют также исходное содержимое `#app`, сохраняя свою страницу вместо текста главной. `/login?lang=en` и русский вход намеренно имеют `noindex, follow`; английские главная и правила открыты для индексации. Наличие разрешения не подтверждает фактическую индексацию в Google.
-
-Дополнительные проверки на отдельной локальной тестовой БД:
+From a fresh clone, with Docker Engine and the Compose plugin (or Docker Desktop):
 
 ```sh
-node scripts/smoke-double.mjs
-KAISSA_SEO_BASE_URL=http://127.0.0.1:8417 node scripts/check-seo-http.mjs
-```
-
-Первому скрипту нужны `DATABASE_URL` с локальным хостом и `test` в имени БД, `JWT_SECRET` тестового сервера и `KAISSA_TEST_BASE_URL=http://127.0.0.1:4417`. Он проверяет настоящие HTTP/Socket.IO, команды, очередь, реконнект, общий результат и Elo, архив и места на реванше; включён в CI.
-
-Опциональная проверка в Chromium требует Playwright, локального клиента с тестовым backend и этих переменных:
-
-```sh
-KAISSA_TEST_BASE_URL=http://127.0.0.1:5179 node scripts/check-mode-previews.mjs
-```
-
-Для внешней установки Playwright можно задать `KAISSA_PLAYWRIGHT_MODULE` абсолютным путём к модулю, а для системного Chromium — `KAISSA_CHROMIUM_PATH`. Скрипт проверяет семь режимов в быстрой игре и создании стола, оба языка и ширины 320–1440 px; отдельная проверка границ SVG ловит вылезание доски из карточки, даже если страница сама не прокручивается по горизонтали. `KAISSA_QA_OUTPUT` задаёт каталог снимков.
-
-Для визуального сравнения `KAISSA_QA_REQUIRE_FONTS=true` проверяет загрузку Spectral, IBM Plex Sans и IBM Plex Mono: снимок с резервными шрифтами не считается корректным. В изолированном тестовом окружении с TLS-прокси можно явно задать `KAISSA_QA_IGNORE_HTTPS_ERRORS=true`; по умолчанию проверка сертификатов включена.
-
-Клиент и сервер нужно обновлять из одной ревизии. Перезапуск сервера по-прежнему завершает незаконченные матчи; восстановление активных партий после рестарта этим изменением не добавлено.
-
-## Запуск через Docker
-
-Нужны Docker Engine с Compose или Docker Desktop. Из корня репозитория:
-
-```sh
+git clone https://github.com/miqonee/kaissa.git
+cd kaissa
 cp .env.example .env
 cp docker-compose.override.yml.example docker-compose.override.yml
-# Задайте собственные POSTGRES_PASSWORD и JWT_SECRET в .env.
+```
+
+Set your own `POSTGRES_PASSWORD` and a random `JWT_SECRET` of at least 32 characters in `.env`. Two separate runs of `openssl rand -hex 32` give you URL-safe values for both. Then:
+
+```sh
 docker compose up -d --build
 docker compose ps
 ```
 
-В PowerShell вместо `cp` можно использовать `Copy-Item`.
+Open [http://localhost:8289](http://localhost:8289) with the sample `KAISSA_PORT`. The override publishes the client port; the base [Compose file](docker-compose.yml) is meant for a reverse proxy and does not publish it. For a local-only installation, bind the override port to `127.0.0.1`. The server container applies Prisma migrations at startup. On PowerShell, `Copy-Item` works in place of `cp`.
 
-С override приложение доступно на **http://localhost:8289** — порт задаёт `KAISSA_PORT` из `.env`. Базовый `docker-compose.yml` намеренно не публикует порт клиента: он рассчитан также на внешний reverse proxy. Без override указанного локального адреса не будет.
+## Local development
 
-Миграции Prisma запускаются контейнером сервера перед стартом приложения. Новая миграция добавляет nullable `Game.rulesVersion`: старые записи сохраняются, новые партии багхауса и Crazyhouse используют правила версии 2. Для новых режимов миграция схемы не нужна: `Game.mode` хранится строкой. Не редактируйте применённые миграции и не сбрасывайте рабочую базу.
-
-## Локальная разработка
-
-Нужны **Node.js 22**, npm и **PostgreSQL 16**. База должна быть отдельной от публичного сервиса. Например:
+Use Node.js 22, npm and a dedicated PostgreSQL 16 database. A local database for development can be started with:
 
 ```sh
-docker run --name kaissa-dev-db -d -p 127.0.0.1:5432:5432 -e POSTGRES_USER=kaissa -e POSTGRES_PASSWORD=kaissa-local -e POSTGRES_DB=kaissa postgres:16-alpine
+docker run --name kaissa-dev-db -d -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=kaissa -e POSTGRES_PASSWORD=kaissa-local \
+  -e POSTGRES_DB=kaissa postgres:16-alpine
 npm ci
 npm run build -w shared
 npm run generate -w server
 ```
 
-Создайте `server/.env`, который читает сервер при запуске workspace-команд:
+Create `server/.env` with the following local settings. Generate the secret separately, for example with `openssl rand -hex 32`, and put the result on the `JWT_SECRET` line.
 
 ```dotenv
 DATABASE_URL=postgresql://kaissa:kaissa-local@localhost:5432/kaissa?schema=public
-JWT_SECRET=replace-with-your-own-random-secret-at-least-32-characters
+JWT_SECRET=
 PORT=4000
 CORS_ORIGIN=http://localhost:5173
-ADMIN_USER_IDS=your_existing_user_id
 ```
 
 ```sh
 npm run migrate:deploy -w server
 npm run dev:server
-# Во втором терминале:
+# In a second terminal, from the repository root:
 npm run dev:client
 ```
 
-Клиент: http://localhost:5173. Vite проксирует `/api` и Socket.IO на сервер. При запуске создаются системные боты и быстрые столы. Активные матчи хранятся в памяти; после перезапуска сервера незавершённые матчи помечаются брошенными, а архив остаётся в PostgreSQL.
+Open [http://localhost:5173](http://localhost:5173). Vite forwards `/api` and Socket.IO to the server. For local profile-page HTML, also build the client with `npm run build -w client`.
 
-## Проверки
+### Checks
 
 ```sh
 npm test
@@ -133,113 +91,24 @@ npm run build
 npm run check:prerender -w client
 ```
 
-Серверные тесты используют изолированные подмены БД; тест ИИ запускает настоящий Fairy-Stockfish WASM. Полная проверка также включает локальную партию с тремя ботами, реконнект, реванш и интерфейс на телефоне. Внешние партии и публичную БД тесты не используют.
-
-## Устройство проекта
-
-| Каталог | Назначение |
-| --- | --- |
-| `client/` | Vue 3, Pinia, Vue Router, Chessground, Vite |
-| `server/` | Express, Socket.IO, игровые очереди, часы, боты, Prisma |
-| `shared/` | Общие типы, переносимые правила багхауса и Crazyhouse, описания режимов |
-| `server/prisma/` | Схема PostgreSQL и последовательные миграции |
-
-Багхаус рассчитывается локально на сервере: ограниченный пул из двух процессов Fairy-Stockfish по одному потоку, без внешнего AI API. При отказе движка сервер выбирает легальный ход с учётом дропов. Изменение кармана во время расчёта приводит к повторному расчёту.
-
-## Участие и используемые проекты
-
-Предложения и ошибки: [GitHub Issues](https://github.com/miqonee/kaissa/issues). В отчёте полезны номер партии, режим, шаги воспроизведения и устройство. Для изменений правил добавляйте регрессионный сценарий, для интерфейса проверяйте русский и английский языки.
-
-- [Fairy-Stockfish WASM](https://github.com/fairy-stockfish/fairy-stockfish.wasm), [исходники Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) — багхаус и Crazyhouse, GPLv3. Версия npm зафиксирована в lockfile; авторы и лицензия входят в пакет движка.
-- [Stockfish.js](https://github.com/nmrugg/stockfish.js) — движок одной доски, GPLv3.
-- [chess.js](https://github.com/jhlywa/chess.js) — обычные шахматные ходы.
-- [Chessground](https://github.com/lichess-org/chessground) — интерактивная доска, GPLv3.
-
-Цели Яндекс.Метрики: `registration_completed`, `lobby_joined`, `game_first_move`, `bughouse_first_drop`, `crazyhouse_first_drop`, `game_finished`, `rematch_started`. Ходы и дропы фиксируются после подтверждения сервером; параметры содержат режим и наличие зависимого темпа, без имён и чата. Эти JavaScript-цели нужно создать в интерфейсе счётчика 113120948. Завершения и последовательность ходов можно сверять с серверным архивом.
-
-Следующие направления: командные сигналы, предложение ничьей по согласию команды и короткие задачи на дропы.
-
-
-## Гости, история и рейтинги по режимам
-
-При нажатии «Играть», «Создать стол» или входе по приглашению создаётся гостевая сессия без формы. Cookie/JWT действуют 30 дней с выдачи; очистка cookie или другой браузер не позволяют восстановить гостя. «Сохранить аккаунт» меняет ник и пароль того же пользователя: ID, партии и тренировочная статистика сохраняются. Старые токены и сокеты отзываются. Вход в другой существующий аккаунт **не объединяет** истории.
-
-У каждого из семи режимов независимый Elo со стартом 1200 и K=32. До 10 рейтинговых партий он помечен предварительным. В командных режимах партия рейтинговая, если в обеих командах есть постоянные игроки и нет гостей; боты могут занимать остальные места. В FFA нужны минимум два постоянных игрока и отсутствие гостей. Командный Elo рассчитывается против среднего рейтинга живых соперников; FFA — по попарному сравнению занятых мест. Матчи только против ботов и любые матчи с гостем идут в тренировочные счётчики. Сохранение гостя во время партии не меняет её статус. Незавершённые матчи не меняют рейтинг.
-
-Обычная FFA на четверых между четырьмя гостями может начислить отдельный гостевой Elo: у каждого должен быть хотя бы один сохранённый ход, а у партии – итоговые места. В итогах видны изменения. Регистрация сохраняет этот личный показатель и историю за тем же ID; он не переносится в официальный Elo или ладдер. Прошлые партии не пересчитываются.
-
-### Случайная расстановка
-
-В форме создания стола у 2×2 на одной доске, FFA на троих и FFA на четверых можно выбрать «Случайная расстановка». Пешки остаются на своих местах, порядок остальных фигур меняется для всех участников по общему образцу. Это клубный вариант без рокировки, ботов и начисления Elo, а не официальный Chess960. Начальный ряд записывается вместе с партией, чтобы зритель и повтор открывали ту же позицию. Обычные столы и форматы без этой настройки не меняются.
-
-История показывает команды, цвет/доску, ботов и гостей **на момент старта**, причину завершения и рейтинг до/после. Архив, повторы и PGN доступны зарегистрированным пользователям (HTTP и WebSocket); поддерживаются фильтры и постраничная загрузка. Исторические общие рейтинги не переносятся в независимые рейтинги и не переписываются: такие партии помечены «Архив · прежний общий рейтинг». Старые ничьи `*` с соответствующим статусом/причиной читаются как ничьи; пат в багхаусе остаётся поражением.
-
-### Обновление существующей установки
-
-1. Сохраните резервную копию БД и примените `npm run migrate:deploy -w server` перед запуском новой версии. Миграция `20261025190000_guest_mode_ratings` добавляет таблицу рейтингов и поля; старые записи сохраняются.
-2. Задайте собственный случайный `JWT_SECRET` длиной от 32 символов. Production больше не запускается с пустым/шаблонным секретом. Проверка TLS в контейнерах включена.
-3. Вместо `ADMIN_USERNAMES` используется `ADMIN_USER_IDS` — список ID уже существующих постоянных аккаунтов. Ранее назначенный `isAdmin` сохраняется; права по никам больше не выдаются. Проверьте список прежних администраторов перед выпуском.
-4. Старые JWT без версии сессии потребуют повторного входа. Перезапуск сервера по-прежнему завершает активные партии как брошенные: восстановление активных матчей после рестарта — отдельная задача.
-
-### Дополнительные интеграционные проверки
-
-Только на отдельной локальной БД с `test` в имени, после миграций. Для тестового сервера задайте `NODE_ENV=test` (отключает демо-витрину), `DATABASE_URL`, `JWT_SECRET`, `PORT=4417`. Затем в корне проекта с теми же `DATABASE_URL`/`JWT_SECRET`:
+For HTTP and Socket.IO smoke tests use a **disposable local database** with `test` in its name, deploy the migrations, and run a separate server with `NODE_ENV=test` and `PORT=4417`. Give the test process the same `DATABASE_URL` and `JWT_SECRET`. These tests create accounts and games; never point them at a public installation.
 
 ```sh
 KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node --import tsx scripts/smoke-accounts-ratings.mjs
 KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node scripts/smoke-live-ux.mjs
 KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node scripts/smoke-game-regressions.mjs
+KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node scripts/smoke-double.mjs
 ```
 
-Скрипты создают тестовые аккаунты и партии, проверяют отзыв сессий, конкурентную регистрацию гостя, атомарность/повтор завершения, рейтинги и фильтры. Второй скрипт играет до мата через Socket.IO, проверяет реконнект, реванш и сохранение гостя посреди партии. Публичный сервис и рабочую БД использовать нельзя.
+The [browser preview checks](scripts/check-mode-previews.mjs) cover both languages and mobile layouts. Use the [HTTP SEO checks](scripts/check-seo-http.mjs) for the prerendered pages behind a local Nginx and backend.
 
+### Repository and upgrades
 
-После объединения обновлений проверяются четыре исходных режима через реальные HTTP/Socket.IO: очередность партнёров, неверные ходы, передача резерва, дропы, завершение и приглашение на реванш. Зритель не переносится в новое лобби; участник принимает приглашение сам. `npm test` включает серверные тесты и клиентские проверки сбоев сети/сессии. Временный сбой API больше не сбрасывает вход, запросы ограничены 15 секундами; создание/старт стола и отправка хода имеют ограничение ожидания подтверждения.
+- [client/](client/): Vue 3, Pinia, Chessground and Vite. [server/](server/): Express, Socket.IO, clocks, bots and Prisma. [shared/](shared/): game modes, board logic and types.
+- Deploy client and server from the same revision. Before an upgrade, back up PostgreSQL and apply the [migrations](server/prisma/migrations/) without resetting the database. A server restart ends unfinished games; the archive persists.
+- Use `ADMIN_USER_IDS` (numeric IDs of existing permanent accounts), not usernames, to grant admin access. `DEMO_ENABLED=false` disables bot exhibitions. See [geography configuration](docs/geography.md) for opt-in server-side counts. The public site also uses Yandex Metrica.
+- Upgrading a pre-mode-rating installation? Keep the original migration and audit data. See the [rating recovery and migration notes](docs/QA-2026-10-27.md) before touching historical results.
 
+For a bug report, include the game ID if available, mode, device and steps to reproduce. Rule changes should include a regression case; check UI changes in both languages.
 
-## Главная, демонстрации и SEO
-
-«Быстрая игра» — прежний ряд кнопок режимов и кнопка старта со временем; на узком экране ряд заменяет обычный select. Предпросмотр досок доступен в окне создания стола. Публичные столы и трансляции показаны отдельно, ознакомительный текст раскрывается в разделе «О режимах и правилах». Нажатие старта создаёт цель Метрики `quick_play_clicked` с режимом. Эту цель нужно добавить в интерфейсе счётчика. Счётчик загружается только на `duochess.ru` / `www.duochess.ru`, чтобы локальные проверки не искажали продуктовые метрики.
-
-`DEMO_ENABLED=true` включает демонстрации ботов даже при `NODE_ENV=test`; `false` отключает их. Без явного значения демонстрации выключены только в тестовом окружении. Матчи ботов видны в трансляциях по именам участников; отдельной плашки «Демонстрация» нет. В рейтинговый архив они не попадают. Перезапуск переключается между ID -1/-2.
-
-Метаданные и статические тексты публичных страниц находятся в `client/src/content/seo-pages.json`; Crazyhouse использует существующий `crazyhouse.json`. Сборка создаёт RU/EN HTML для главной, правил, страниц режимов, клуба, рейтинга, архива и входа. На `/play/shuffled-chess` можно прочитать правила без JavaScript и сразу открыть создание стола нужного формата. Nginx выбирает вариант по `?lang=en`, canonical и hreflang согласованы. Вход, закрытый архив и временные маршруты игры/лобби получают `noindex, follow`; robots не запрещает их обход, чтобы поисковик мог прочитать noindex. API закрыт в robots. Гости и боты исключены из sitemap профилей. Статические страницы правил не получают фиктивный сегодняшний lastmod при каждом запросе.
-
-```sh
-npm run check:prerender -w client
-# После запуска локального Nginx с новым client/nginx.conf и dist:
-KAISSA_SEO_BASE_URL=http://127.0.0.1:8417 node scripts/check-seo-http.mjs
-```
-
-Проверка HTTP требует локальный backend для sitemap. Публичные URL и ранжирование поисковых систем этим тестом не проверяются. Профили и список матчей остаются динамическими: персональные превью без JavaScript потребуют отдельного серверного рендера.
-
-
-Последняя правка интерфейса: быстрая игра уплотнена до переключателя режимов и кнопки с контролем времени; поясняется только выбранный режим. Нижний ознакомительный блок главной скрыт для постоянных аккаунтов. Для Crazyhouse 1×1 увеличена доска и убран пустой второй слот командной панели.
-
-Выбор фигуры проверяется регрессионными тестами на реальном Chessground в jsdom: сдвиг доски без изменения её размера, изменение позиции между двумя кликами, touchstart, drag, премув и повторная доставка того же списка ходов. Координаты для попадания в клетку обновляются в capture-фазе до обработчика Chessground. Внешний ResizeObserver, пересоздававший DOM доски, убран: размер отслеживает сам Chessground.
-
-
-### Исправления статистики и SEO от 27 октября 2026
-
-Главная и панель быстрой игры сохранены из `origin/main` (`ceeb511`). Подробности и проверки: [docs/QA-2026-10-27.md](docs/QA-2026-10-27.md).
-
-- «Все игры» сохраняет накопленные итоги пользователя, даже если старые записи партий отсутствуют. Итоги показаны обычными колонками «Всего партий», «Победы», «Ничьи», «Поражения», без отдельной категории старых партий. Недостающие записи не распределяются по режимам; Elo показан во вкладках режимов.
-- Перед запуском применить миграцию `20261027120000_guest_last_seen`. Она добавляет дату последней активности. Раз в сутки удаляются только неактивные 30 дней гости без партий, ходов, истории рейтинга и накопленных результатов. Подключённые гости и участники лобби защищены; существующие партии не удаляются.
-- `reset:stats` теперь затрагивает только статистику ботов и завершённые партии исключительно между ботами; результаты людей сохраняются.
-- HTML профилей отдаёт сервер: у существующего игрока собственный canonical, у отсутствующего — HTTP 404. Docker-образ сервера включает HTML из той же сборки клиента; обновлять клиент и сервер нужно из одной ревизии. В локальной разработке сначала выполнить `npm run build -w client` для HTML профилей.
-- `/rules` и публичные `.html`-алиасы перенаправляются на канонические адреса. Язык URL стабилен: без `lang` — русский, с `lang=en` — английский. Закрытый архив исключён из sitemap.
-
-
-### После одноразового восстановления рейтинга 2×2
-
-Одноразовый патч `team-rating-continuity-v1` находится в коммите `d1808a2`. Эта версия убирает временный запуск и код переноса; она не повторяет пересчёт и не меняет исправленные данные.
-
-**Сливать удаление патча только после успешного применения `d1808a2` на сервере.** Проверка в БД:
-
-```sql
-SELECT "key", "appliedAt" FROM "DataPatch" WHERE "key" = 'team-rating-continuity-v1';
-```
-
-Также проверить восстановленные Elo и итоги 2×2 в профилях. Наличие коммита в GitHub само по себе не подтверждает выполнение патча на сервере.
-
-Миграция `20261027160000_team_rating_continuity`, поля перенесённых результатов в `ModeRating` и таблица `DataPatch` с исходными значениями остаются. Не удалять их и не сбрасывать `ModeRating` при следующих обновлениях. Обычные новые партии продолжают текущий рейтинг; новые пользователи начинают с 1200. Проверка этого поведения входит в `scripts/smoke-maintenance.mjs`.
+**Credits:** [Chessground](https://github.com/lichess-org/chessground) for the board, [chess.js](https://github.com/jhlywa/chess.js) for standard chess, [Stockfish.js](https://github.com/nmrugg/stockfish.js) and [Fairy-Stockfish WASM](https://github.com/fairy-stockfish/fairy-stockfish.wasm) for computer players. The [Fairy-Stockfish engine source](https://github.com/fairy-stockfish/Fairy-Stockfish) is also available. Chessground is GPL-3.0-or-later, the engine packages are GPL-3.0 and chess.js is BSD-2-Clause. These are the dependencies’ licences.

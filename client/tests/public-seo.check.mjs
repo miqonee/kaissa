@@ -79,6 +79,28 @@ for (const [route, variants] of Object.entries(content))
       assert.deepEqual(variants[locale].actions.map(a => new URL(a.href, url).searchParams.get("mode")),
         ["team", "three-player", "four-player"], `${file}: three distinct playable formats`);
     }
+    for (const prefix of ["og", "twitter"]) {
+      const attr = prefix === "og" ? "property" : "name";
+      for (const field of ["title", "description"]) {
+        assert(html.includes(`${attr}="${prefix}:${field}" content="${escape(variants[locale][field])}"`), `${file}: ${prefix}:${field}`);
+      }
+      assert(html.includes(`${attr}="${prefix}:image:alt" content="${locale === "en" ? "Team chess on DuoChess" : "Командные шахматы на DuoChess"}"`), `${file}: localized image alt`);
+    }
+    assert(html.includes('property="og:site_name" content="DuoChess"'), `${file}: brand`);
+    for (const lang of ["ru", "x-default"]) {
+      assert(html.includes(`hreflang="${lang}" href="https://duochess.ru${route}"`), `${file}: ${lang} alternate`);
+    }
+    if (route === "/" || route === "/about") {
+      const label = locale === "en" ? "Source code on GitHub" : "Исходный код на GitHub";
+      assert(appContent.includes(`<a href="https://github.com/miqonee/kaissa" target="_blank" rel="noopener noreferrer">${label}</a>`), `${file}: public source link does not replace the app tab`);
+      assert(appContent.includes(`<p>${escape(variants[locale].intro)}</p>`), `${file}: visible intro`);
+      if (route === "/") {
+        assert.match(variants[locale].intro, locale === "en" ? /no sign-up/i : /без регистрации/i);
+        assert.match(variants[locale].intro, locale === "en" ? /no ads/i : /без рекламы/i);
+        assert.match(variants[locale].description, locale === "en" ? /no ads/i : /без рекламы/i);
+      }
+      assert.match(appContent, locale === "en" ? /account.*?archive/is : /архив[^.]*?аккаунт/i, `${file}: guest access does not promise the archive`);
+    }
     if (route === "/") assert(appContent.includes('href="/play/shuffled-chess'), `${file}: crawlable link to shuffled chess`);
     // Favicons must be present and located before any <script> in <head>
     const faviconIcoIdx = html.indexOf('href="/favicon.ico"');
@@ -96,8 +118,8 @@ for (const [route, variants] of Object.entries(content))
     );
     if (route === "/") {
       assert.equal(json[0]["@type"], "WebSite");
-      assert.equal(json[0].name, locale === "en" ? "Kaissa" : "Каисса");
-      assert(json[0].alternateName.includes("DuoChess"));
+      assert.equal(json[0].name, "DuoChess");
+      assert.deepEqual(json[0].alternateName, ["Каисса", "Kaissa"]);
     }
     assert.equal(json[0].url, url);
     assert.equal(json[0].inLanguage, locale);

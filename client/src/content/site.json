@@ -1,0 +1,16 @@
+{
+  "name": "DuoChess",
+  "formerNames": [
+    "Каисса",
+    "Kaissa"
+  ],
+  "repository": "https://github.com/miqonee/kaissa",
+  "repositoryLabel": {
+    "ru": "Исходный код на GitHub",
+    "en": "Source code on GitHub"
+  },
+  "socialImageAlt": {
+    "ru": "Командные шахматы на DuoChess",
+    "en": "Team chess on DuoChess"
+  }
+}

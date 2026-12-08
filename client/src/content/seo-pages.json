@@ -1,10 +1,10 @@
 {
   "/": {
     "ru": {
-      "title": "Командные шахматы онлайн с друзьями — 2×2 и багхаус | Каисса",
-      "description": "Играйте с друзьями в шахматы 2×2, Двойные шахматы на доске 16×8, Багхаус и Crazyhouse или каждый за себя втроём и вчетвером. Бесплатно, без регистрации, с ботами.",
+      "title": "Командные шахматы онлайн: 2×2 и багхаус без регистрации | DuoChess",
+      "description": "Играйте с друзьями или ботами: командные шахматы 2×2, багхаус и партии на троих или четверых. Бесплатно, без регистрации и без рекламы.",
       "heading": "Командные и многопользовательские шахматы с друзьями",
-      "intro": "Выберите один из семи форматов и начните играть без регистрации. Боты заполняют свободные места: собирать всех друзей одновременно не обязательно.",
+      "intro": "Играйте с друзьями или ботами. Партии бесплатные, без регистрации и без рекламы.",
       "sections": [
         {
           "heading": "Семь способов играть",
@@ -20,7 +20,7 @@
           "heading": "Пригласите друга или начните с ботами",
           "paragraphs": [
             "Быстрая игра открывает готовый стол выбранного режима. В лобби можно дождаться друзей, выбрать время и распределение мест. Поделиться столом можно ссылкой или кодом из шести символов.",
-            "Гостевая сессия связана с браузером. Чтобы не потерять доступ к истории, сохраните аккаунт, выбрав ник и пароль."
+            "Чтобы начать партию, достаточно гостевого входа в этом браузере. Для доступа к архиву партий нужен аккаунт."
           ]
         },
         {
@@ -33,10 +33,10 @@
       ]
     },
     "en": {
-      "title": "Team Chess Online — Double Chess, 2v2 & Bughouse | Kaissa",
-      "description": "Play Double Chess on a shared 16×8 board, alternating 2v2, Bughouse, Crazyhouse or 3/4-player chess. Free online games with friends or bots. No signup needed.",
+      "title": "Team Chess Online: 2v2 and Bughouse, No Sign-Up | DuoChess",
+      "description": "Play 2v2 team chess, bughouse, or three- and four-player chess with friends or bots. Start a free game without signing up. No ads.",
       "heading": "Play team and multiplayer chess together",
-      "intro": "Choose one of seven formats and start without registering. Bots fill empty seats, so you do not need to gather everyone at the same time.",
+      "intro": "Invite friends or fill empty seats with bots. Play for free, with no ads and no sign-up.",
       "sections": [
         {
           "heading": "Seven ways to play",
@@ -52,7 +52,7 @@
           "heading": "Invite friends or start with bots",
           "paragraphs": [
             "Quick play opens a prepared table. In the lobby, wait for friends or choose the clock and seats. Share a table link or a six-character code.",
-            "Guest access belongs to this browser. Choose a username and password to keep access to your games on other devices."
+            "You can play as a guest in this browser. You need an account to browse the game archive."
           ]
         },
         {
@@ -67,7 +67,7 @@
   },
   "/rules/duo": {
     "ru": {
-      "title": "Правила шахмат 2 на 2 на одной доске | Каисса",
+      "title": "Правила шахмат 2 на 2 на одной доске | DuoChess",
       "description": "Как играть в командные шахматы 2 на 2: очередь напарников, одна доска, общий контроль времени, победа и ничья. Начните партию с друзьями или ботами.",
       "heading": "Правила командных шахмат 2×2",
       "intro": "Четыре игрока играют на одной стандартной доске. У каждой команды один цвет, а напарники строго чередуются при каждом ходе своей команды.",
@@ -95,7 +95,7 @@
       ]
     },
     "en": {
-      "title": "Alternating-turn 2v2 Chess Rules | Kaissa",
+      "title": "Alternating-turn 2v2 Chess Rules | DuoChess",
       "description": "Learn alternating-turn 2v2 chess: teammates share one board and colour, alternate moves, and use a team clock. Play with friends or fill seats with bots.",
       "heading": "Alternating-turn 2v2 chess rules",
       "intro": "Four players share one standard chessboard. Each team plays one colour and its two teammates alternate whenever that team moves.",
@@ -125,8 +125,8 @@
   },
   "/rules/bughouse": {
     "ru": {
-      "title": "Правила Багхауса — две доски и передача фигур | Каисса",
-      "description": "Правила шведских шахмат: две доски, резерв напарника, дропы, превращения, мат и пат. Узнайте особенности Багхауса в Каиссе и начните игру.",
+      "title": "Правила Багхауса — две доски и передача фигур | DuoChess",
+      "description": "Правила шведских шахмат: две доски, резерв напарника, дропы, превращения, мат и пат. Узнайте особенности Багхауса в DuoChess и начните игру.",
       "heading": "Правила Багхауса",
       "intro": "Багхаус, или шведские шахматы, — командная игра на двух досках. Напарники играют противоположными цветами. Взятие на одной доске пополняет резерв партнёра на другой.",
       "sections": [
@@ -154,8 +154,8 @@
       ]
     },
     "en": {
-      "title": "Bughouse Rules — Two Boards and Shared Captures | Kaissa",
-      "description": "Learn Kaissa’s Bughouse rules: two boards, teammate reserves, piece drops, promotions and match endings. Start with friends or bots.",
+      "title": "Bughouse Rules — Two Boards and Shared Captures | DuoChess",
+      "description": "Learn DuoChess’s Bughouse rules: two boards, teammate reserves, piece drops, promotions and match endings. Start with friends or bots.",
       "heading": "Bughouse rules",
       "intro": "Bughouse is a team game on two boards. Partners play opposite colours. A capture on one board adds a piece to the partner’s reserve on the other.",
       "sections": [
@@ -169,7 +169,7 @@
         {
           "heading": "How the match ends",
           "paragraphs": [
-            "Checkmate, stalemate, resignation or a fallen flag on either board loses the entire match. Under Kaissa’s club rules, stalemate is a loss, not a draw.",
+            "Checkmate, stalemate, resignation or a fallen flag on either board loses the entire match. Under DuoChess’s club rules, stalemate is a loss, not a draw.",
             "Mate detection considers pieces already in the reserve. There is no automatic waiting for a future capture. Repetition, the 50-move rule and insufficient-material rules do not apply."
           ]
         },
@@ -185,7 +185,7 @@
   },
   "/rules/multiplayer": {
     "ru": {
-      "title": "Правила шахмат на 3 и 4 игроков онлайн — каждый за себя | Каисса",
+      "title": "Правила шахмат на 3 и 4 игроков онлайн — каждый за себя | DuoChess",
       "description": "Правила шахмат на троих и четверых. Узнайте, как ходят фигуры на шестиугольной доске из 96 клеток и на доске-кресте 14×14, сколько очков дают за взятие и мат.",
       "heading": "Правила шахмат на троих и четверых (Free-For-All)",
       "intro": "В режимах на 3 и 4 игроков каждый участник управляет армией своего цвета в формате «каждый за себя». Победитель определяется по сумме очков за срубленные фигуры и поставленные маты.",
@@ -213,7 +213,7 @@
       ]
     },
     "en": {
-      "title": "3-Player & 4-Player Chess Rules Online — Free-For-All | Kaissa",
+      "title": "3-Player & 4-Player Chess Rules Online — Free-For-All | DuoChess",
       "description": "Learn 3-player hexagonal chess (96 cells) and 4-player cross-board chess (14×14): army colors, point scoring for captures and checkmates, grey pieces, and turn rules.",
       "heading": "3-Player & 4-Player Free-For-All chess rules",
       "intro": "In 3-player and 4-player modes, every player commands their own colour in a Free-For-All battle. Standings are decided by total points earned from captures and checkmates.",
@@ -243,10 +243,10 @@
   },
   "/about": {
     "ru": {
-      "title": "О Каиссе — командные шахматы и режимы на 3 и 4 игроков",
-      "description": "Каисса — клуб командных и многопользовательских шахмат: 2×2, Багхаус, Crazyhouse, шахматы на 3 и 4 игроков, гостевой вход, рейтинги Elo и реплеи.",
-      "heading": "О клубе Каисса",
-      "intro": "Каисса помогает играть в шахматы вместе: в паре 2×2, на двух досках в багхаус или каждый за себя втроём и вчетвером. Начать можно одному, заполнив свободные места ботами.",
+      "title": "О DuoChess: командные шахматы, гостевая игра и исходный код",
+      "description": "Как устроен DuoChess: семь шахматных форматов для друзей и ботов, игра без рекламы и гостевой вход. Исходный код доступен на GitHub.",
+      "heading": "О клубе DuoChess",
+      "intro": "Играйте в команде на одной или двух досках либо каждый за себя втроём и вчетвером. Чтобы начать партию, регистрация не нужна; для доступа к архиву нужен аккаунт.",
       "sections": [
         {
           "heading": "Что доступно",
@@ -264,10 +264,10 @@
       ]
     },
     "en": {
-      "title": "About Kaissa — Team Chess & 3/4-Player Modes with Friends and Bots",
-      "description": "Kaissa is an online chess club with 2v2, Bughouse, Crazyhouse, and 3-player & 4-player Free-For-All modes, guest play, separate Elo ratings and game replays.",
-      "heading": "About Kaissa",
-      "intro": "Kaissa is built for playing chess together — as partners on one or two boards, or in 3-player and 4-player Free-For-All battles. You can also start alone with bots in the empty seats.",
+      "title": "About DuoChess: Team Chess, Guest Play and Source Code",
+      "description": "Explore seven chess variants for friends or bots. DuoChess offers ad-free games and guest play, and its source code is available on GitHub.",
+      "heading": "About DuoChess",
+      "intro": "Team up on one or two boards, or play a three- or four-player free-for-all. Play as a guest without signing up. An account is required for the game archive.",
       "sections": [
         {
           "heading": "Available features",
@@ -287,31 +287,31 @@
   },
   "/leaderboard": {
     "ru": {
-      "title": "Рейтинг игроков по режимам — 2×2, Багхаус, 3 и 4 игрока | Каисса",
-      "description": "Таблица лидеров Каиссы: отдельный Elo для 2×2, Багхауса, Crazyhouse и шахмат на 3 и 4 игроков. Рейтинговые матчи отделены от тренировок с ботами и гостями.",
+      "title": "Рейтинг игроков по режимам — 2×2, Багхаус, 3 и 4 игрока | DuoChess",
+      "description": "Таблица лидеров DuoChess: отдельный Elo для 2×2, Багхауса, Crazyhouse и шахмат на 3 и 4 игроков. Рейтинговые матчи отделены от тренировок с ботами и гостями.",
       "heading": "Рейтинг игроков по режимам",
-      "intro": "Таблица лидеров Каиссы: отдельный Elo для 2×2, Багхауса, Crazyhouse и шахмат на 3 и 4 игроков. Рейтинговые матчи отделены от тренировок с ботами и гостями.",
+      "intro": "Таблица лидеров DuoChess: отдельный Elo для 2×2, Багхауса, Crazyhouse и шахмат на 3 и 4 игроков. Рейтинговые матчи отделены от тренировок с ботами и гостями.",
       "sections": []
     },
     "en": {
-      "title": "Ratings by Game Mode — 2v2, Bughouse, 3 & 4 Players | Kaissa",
-      "description": "Kaissa leaderboards with separate Elo ratings for 2v2, Bughouse, Crazyhouse, 3-Player and 4-Player chess. Rated matches are separate from bot and guest training games.",
+      "title": "Ratings by Game Mode — 2v2, Bughouse, 3 & 4 Players | DuoChess",
+      "description": "DuoChess leaderboards with separate Elo ratings for 2v2, Bughouse, Crazyhouse, 3-Player and 4-Player chess. Rated matches are separate from bot and guest training games.",
       "heading": "Ratings by Game Mode",
-      "intro": "Kaissa leaderboards with separate Elo ratings for 2v2, Bughouse, Crazyhouse, 3-Player and 4-Player chess. Rated matches are separate from bot and guest training games.",
+      "intro": "DuoChess leaderboards with separate Elo ratings for 2v2, Bughouse, Crazyhouse, 3-Player and 4-Player chess. Rated matches are separate from bot and guest training games.",
       "sections": []
     }
   },
   "/history": {
     "ru": {
-      "title": "История партий и реплеи матчей | Каисса",
-      "description": "Архив партий Каиссы: участники, очки, результат, причина завершения и изменение рейтинга во всех режимах (2×2, Багхаус, Crazyhouse, 3 и 4 игрока).",
+      "title": "История партий и реплеи матчей | DuoChess",
+      "description": "Архив партий DuoChess: участники, очки, результат, причина завершения и изменение рейтинга во всех режимах (2×2, Багхаус, Crazyhouse, 3 и 4 игрока).",
       "heading": "История партий и составы команд",
       "intro": "Архив завершённых партий доступен зарегистрированным игрокам. Войдите или сохраните гостевой аккаунт, чтобы смотреть составы, результаты и повторы.",
       "sections": []
     },
     "en": {
-      "title": "Match History and Game Replays | Kaissa",
-      "description": "Explore Kaissa games across 2v2, Bughouse, Crazyhouse, 3-Player and 4-Player modes: rosters, scores, results, ending reasons, rating changes and replays.",
+      "title": "Match History and Game Replays | DuoChess",
+      "description": "Explore DuoChess games across 2v2, Bughouse, Crazyhouse, 3-Player and 4-Player modes: rosters, scores, results, ending reasons, rating changes and replays.",
       "heading": "Match History and Team Rosters",
       "intro": "Explore completed games after signing in or saving your guest account. Registered players can view rosters, results and replays.",
       "sections": []
@@ -319,23 +319,23 @@
   },
   "/login": {
     "ru": {
-      "title": "Вход и сохранение гостевого аккаунта | Каисса",
-      "description": "Войдите в Каиссу или сохраните гостевой аккаунт с тем же ID и историей партий. Для быстрой игры регистрация не обязательна.",
+      "title": "Вход и сохранение гостевого аккаунта | DuoChess",
+      "description": "Войдите в DuoChess или сохраните гостевой аккаунт с тем же ID и историей партий. Для быстрой игры регистрация не обязательна.",
       "heading": "Вход и сохранение гостевого аккаунта",
-      "intro": "Войдите в Каиссу или сохраните гостевой аккаунт с тем же ID и историей партий. Для быстрой игры регистрация не обязательна.",
+      "intro": "Войдите в DuoChess или сохраните гостевой аккаунт с тем же ID и историей партий. Для быстрой игры регистрация не обязательна.",
       "sections": []
     },
     "en": {
-      "title": "Sign In and Save a Guest Account | Kaissa",
-      "description": "Sign in to Kaissa or save a guest account while keeping its games and identity. Registration is optional for quick play.",
+      "title": "Sign In and Save a Guest Account | DuoChess",
+      "description": "Sign in to DuoChess or save a guest account while keeping its games and identity. Registration is optional for quick play.",
       "heading": "Sign In and Save a Guest Account",
-      "intro": "Sign in to Kaissa or save a guest account while keeping its games and identity. Registration is optional for quick play.",
+      "intro": "Sign in to DuoChess or save a guest account while keeping its games and identity. Registration is optional for quick play.",
       "sections": []
     }
   },
   "/rules/double": {
     "ru": {
-      "title": "Двойные шахматы 2 на 2 — правила доски 16×8 | Каисса",
+      "title": "Двойные шахматы 2 на 2 — правила доски 16×8 | DuoChess",
       "description": "Как играть в Двойные шахматы: общая доска 16×8, четыре цвета и две команды. Очередь ходов, помощь союзнику, проверка мата и совместная победа.",
       "heading": "Двойные шахматы: две команды на одной длинной доске",
       "intro": "Четыре игрока играют на двух соединённых досках 8×8. Вместе они образуют единое поле 16×8: фигуры могут свободно пересекать его середину.",
@@ -357,7 +357,7 @@
           "heading": "Ходы и завершение партии",
           "paragraphs": [
             "Рокировка выполняется в пределах исходной половины. Пешки идут к противоположному краю и могут превратиться в ферзя, ладью, слона или коня. Взятие на проходе доступно только непосредственно следующим ходом после двойного шага вражеской пешки.",
-            "Пат и троекратное повторение дают ничью. Правило 50 ходов считается как 50 полных кругов без взятий и ходов пешками. Сдача одного игрока или истечение его времени проигрывают матч всей команде — так же, как в остальных командных режимах Каиссы."
+            "Пат и троекратное повторение дают ничью. Правило 50 ходов считается как 50 полных кругов без взятий и ходов пешками. Сдача одного игрока или истечение его времени проигрывают матч всей команде — так же, как в остальных командных режимах DuoChess."
           ]
         },
         {
@@ -375,7 +375,7 @@
       ]
     },
     "en": {
-      "title": "Double Chess Rules — 2v2 on a Shared 16×8 Board | Kaissa",
+      "title": "Double Chess Rules — 2v2 on a Shared 16×8 Board | DuoChess",
       "description": "Learn Double Chess: four colours, two teams and one shared 16×8 board. Turn order, allied pieces, teammate rescues, mate timing and shared results.",
       "heading": "Double Chess: two teams on one long board",
       "intro": "Four players use two adjoining 8×8 chessboards as one shared 16×8 field. Pieces can move freely across the central seam.",
@@ -397,7 +397,7 @@
           "heading": "Moves and game endings",
           "paragraphs": [
             "Castling stays within the army’s starting half. Pawns move towards the opposite edge and may promote to a queen, rook, bishop or knight. En passant is available only on the immediately following turn after an enemy pawn’s double step.",
-            "Stalemate and threefold repetition are draws. The 50-move rule counts 50 full rounds without a capture or pawn move. As in Kaissa’s other team modes, one player’s resignation or timeout loses the match for their entire team."
+            "Stalemate and threefold repetition are draws. The 50-move rule counts 50 full rounds without a capture or pawn move. As in DuoChess’s other team modes, one player’s resignation or timeout loses the match for their entire team."
           ]
         },
         {
@@ -417,7 +417,7 @@
   },
   "/play/three-player": {
     "ru": {
-      "title": "Шахматы на троих онлайн — играть с друзьями или ботами | Каисса",
+      "title": "Шахматы на троих онлайн — играть с друзьями или ботами | DuoChess",
       "description": "Сыграйте в шахматы на троих бесплатно в браузере. У каждого своя армия на шестиугольной доске из 96 клеток. Пригласите друзей по ссылке или начните с ботами.",
       "heading": "Шахматы на троих онлайн",
       "intro": "Красные, синие и жёлтые начинают на трёх сторонах одной доски. Играйте каждый за себя. Для первой партии достаточно открыть быстрый стол, даже если вы пришли одни.",
@@ -453,7 +453,7 @@
       ]
     },
     "en": {
-      "title": "Play 3-Player Chess Online with Friends or Bots | Kaissa",
+      "title": "Play 3-Player Chess Online with Friends or Bots | DuoChess",
       "description": "Play three-player chess for free on a 96-square hexagonal board. Invite two friends by link or try a quick game against bots. No account required.",
       "heading": "Play 3-player chess online",
       "intro": "Red, Blue and Yellow start on three sides of one board. Each player has a separate army and score. You can take a seat at a quick table even when neither opponent is online.",
@@ -491,7 +491,7 @@
   },
   "/play/four-player": {
     "ru": {
-      "title": "Шахматы на четверых онлайн — играть бесплатно | Каисса",
+      "title": "Шахматы на четверых онлайн — играть бесплатно | DuoChess",
       "description": "Играйте в шахматы на четверых на доске-кресте 14×14. Узнайте порядок ходов и цену фигур, соберите друзей по ссылке или займите место за быстрым столом с ботами.",
       "heading": "Шахматы на четверых онлайн",
       "intro": "Четыре армии стоят на четырёх сторонах доски-креста 14×14. Каждый играет за себя и получает очки за взятия и маты. Можно начать без регистрации.",
@@ -527,7 +527,7 @@
       ]
     },
     "en": {
-      "title": "Play 4-Player Chess Online for Free | Kaissa",
+      "title": "Play 4-Player Chess Online for Free | DuoChess",
       "description": "Play four-player chess on a 14×14 cross-shaped board. Learn the turn order and capture values, invite friends by link or sit down to a quick game with bots.",
       "heading": "Play 4-player chess online",
       "intro": "Four armies face each other across a 14×14 cross-shaped board. Everyone plays for their own score, earning points for captures and checkmates. You can start without an account.",

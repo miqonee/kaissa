@@ -47,6 +47,12 @@ function relativePublicPage(path: string, origin: string): Page | null {
   }
 }
 
+function isClickMapHome(url: URL): boolean {
+  return url.protocol === 'https:' && !url.port &&
+    url.pathname === '/' && publicAnalyticsPage(url) !== null &&
+    [...url.searchParams.keys()].every(key => key === 'lang');
+}
+
 function safeReferrer(referrer: string): string | null {
   if (!referrer) return '';
   try {
@@ -63,11 +69,16 @@ function safeReferrer(referrer: string): string | null {
  * Never move this document's SPA history between the two trust boundaries. */
 export function createAnalyticsBoundary({ href, hostname, origin }: Pick<Location, 'href' | 'hostname' | 'origin'>) {
   const enabled = METRIKA_HOSTS.has(hostname);
-  const publicDocument = enabled && relativePublicPage(href, origin) !== null;
+  function scope(path: string): 'none' | 'pageviews' | 'home-clickmap' {
+    if (!enabled || !relativePublicPage(path, origin)) return 'none';
+    return isClickMapHome(new URL(path, origin)) ? 'home-clickmap' : 'pageviews';
+  }
+  const documentScope = scope(href);
   return {
-    publicDocument,
+    publicDocument: documentScope !== 'none',
+    homeClickMap: documentScope === 'home-clickmap',
     needsDocumentNavigation(path: string): boolean {
-      return enabled && publicDocument !== (relativePublicPage(path, origin) !== null);
+      return documentScope !== scope(path);
     },
   };
 }
@@ -80,6 +91,7 @@ export function needsAnalyticsDocumentNavigation(path: string): boolean {
 let initialized = false;
 function publicMetrica(): Metrica | undefined {
   if (!initialBoundary?.publicDocument || !publicAnalyticsPage(new URL(window.location.href))) return;
+  if (initialBoundary.needsDocumentNavigation(window.location.href)) return;
   if (safeReferrer(document.referrer) === null) return;
   const win = window as AnalyticsWindow;
   if (!initialized) {
@@ -90,7 +102,7 @@ function publicMetrica(): Metrica | undefined {
       defer: true,
       ssr: true,
       webvisor: false,
-      clickmap: false,
+      clickmap: initialBoundary.homeClickMap,
       trackLinks: false,
       accurateTrackBounce: false,
     });

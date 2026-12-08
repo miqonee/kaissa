@@ -128,7 +128,7 @@ export const router = createRouter({
 router.beforeEach(async (to, from) => {
   const i18n = useI18n();
   if (from.name && i18n.locale === 'en' && !to.query.lang) return { path: to.path, query: { ...to.query, lang: 'en' }, hash: to.hash, replace: true };
-  // Third-party code in the old document must not see a private URL in its SPA history.
+  // Don't carry the analytics SDK into another collection scope via SPA history.
   if (needsAnalyticsDocumentNavigation(to.fullPath)) {
     const href = router.resolve(to).href;
     if (from === START_LOCATION) window.location.replace(href);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
 import { existsSync, readFileSync } from "node:fs";
 const content = JSON.parse(
   readFileSync(
@@ -90,9 +91,14 @@ for (const [route, variants] of Object.entries(content))
     for (const lang of ["ru", "x-default"]) {
       assert(html.includes(`hreflang="${lang}" href="https://duochess.ru${route}"`), `${file}: ${lang} alternate`);
     }
+    const sourceLink = JSDOM.fragment(appContent).querySelector('nav a[href="https://github.com/miqonee/kaissa"]');
+    assert(sourceLink, `${file}: crawlable source link without JS`);
+    assert.equal(sourceLink.textContent.trim(), locale === "en" ? "Source code" : "Исходный код");
+    assert.equal(sourceLink.getAttribute("aria-label"), locale === "en" ? "Source code on GitHub" : "Исходный код на GitHub");
+    assert(sourceLink.querySelector('svg[aria-hidden="true"][focusable="false"] path[d]'), `${file}: decorative repository icon`);
+    assert.equal(sourceLink.target, "_blank");
+    assert(sourceLink.relList.contains("noopener") && sourceLink.relList.contains("noreferrer"));
     if (route === "/" || route === "/about") {
-      const label = locale === "en" ? "Source code on GitHub" : "Исходный код на GitHub";
-      assert(appContent.includes(`<a href="https://github.com/miqonee/kaissa" target="_blank" rel="noopener noreferrer">${label}</a>`), `${file}: public source link does not replace the app tab`);
       assert(appContent.includes(`<p>${escape(variants[locale].intro)}</p>`), `${file}: visible intro`);
       if (route === "/") {
         assert.match(variants[locale].intro, locale === "en" ? /no sign-up/i : /без регистрации/i);

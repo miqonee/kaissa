@@ -75,6 +75,21 @@ a {
   transition: border-color var(--t-fast), color var(--t-fast);
 }
 
+/* Shared by the prerendered navigation and the mounted footer. */
+.repository-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.repository-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 a:hover {
   border-bottom-color: var(--accent-2);
 }

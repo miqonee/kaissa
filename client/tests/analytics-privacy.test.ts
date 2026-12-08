@@ -72,8 +72,38 @@ describe('Metrica privacy boundary', () => {
     expect(JSON.stringify(queue)).not.toContain(invite);
   });
 
+  it.each(['/', '/?lang=ru', '/?lang=en'])('enables only the click map on the clean production home %s', async path => {
+    const { fakeWindow, needsAnalyticsDocumentNavigation, trackPage } = await boot(path);
+    trackPage(path);
+    const calls = (fakeWindow.ym as unknown as { a: IArguments[] }).a;
+    expect(Array.from(calls[0]).slice(1)).toEqual(['init', {
+      ssr: true, defer: true, webvisor: false, clickmap: true, trackLinks: false, accurateTrackBounce: false,
+    }]);
+    expect(needsAnalyticsDocumentNavigation('/?lang=en')).toBe(false);
+    expect(needsAnalyticsDocumentNavigation('/about?lang=en')).toBe(true);
+    expect(needsAnalyticsDocumentNavigation('/?action=create&mode=team')).toBe(true);
+    expect(needsAnalyticsDocumentNavigation('/lobby/' + invite)).toBe(true);
+  });
+
+  it('never upgrades a pageviews-only document to click collection', async () => {
+    const { fakeWindow, trackPage, needsAnalyticsDocumentNavigation } = await boot('/rules/duo');
+    trackPage('/rules/duo');
+    const calls = (fakeWindow.ym as unknown as { a: IArguments[] }).a;
+    expect(calls[0][2]).toMatchObject({ clickmap: false, webvisor: false });
+    expect(needsAnalyticsDocumentNavigation('/about')).toBe(false);
+    expect(needsAnalyticsDocumentNavigation('/')).toBe(true);
+  });
+
+  it.each(['http://duochess.ru', 'https://duochess.ru:8443'])('does not enable click collection at %s', async base => {
+    const { fakeWindow, trackPage } = await boot('/', '', base);
+    trackPage('/');
+    const calls = (fakeWindow.ym as unknown as { a: IArguments[] }).a;
+    expect(calls[0][2]).toMatchObject({ clickmap: false, webvisor: false });
+  });
+
   it.each([
     origin + '/lobby/' + invite,
+    origin + '/about?token=' + invite,
     'https://example.test/?token=' + invite,
     'https://example.test/#' + invite,
   ])('fails closed on a raw document referrer: %s', async (referrer) => {

@@ -52,7 +52,7 @@ const connLabel = computed(() => {
 
 <template>
   <div class="app-shell">
-    <header class="topbar">
+    <header class="topbar ym-disable-clickmap">
       <div class="topbar-inner">
         <router-link :to="i18n.localizedPage('/')" class="brand" :aria-label="i18n.t.nav.brand">
           <BrandMark />
@@ -110,13 +110,13 @@ const connLabel = computed(() => {
     </header>
 
     <main class="page">
-      <GuestNotice v-if="$route.name !== 'login' && $route.name !== 'game'" compact />
+      <GuestNotice v-if="$route.name !== 'login' && $route.name !== 'game'" class="ym-disable-clickmap" compact />
       <router-view :key="$route.fullPath" />
     </main>
 
     <AppFooter />
 
-    <div v-if="toast.toastText.value" class="toast" role="status">
+    <div v-if="toast.toastText.value" class="toast ym-disable-clickmap" role="status">
       <span>{{ toast.toastText.value }}</span>
     </div>
   </div>

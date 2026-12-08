@@ -180,7 +180,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
               <h2 id="open-lobbies-heading">{{ i18n.t.home.openTablesHeading }}</h2>
               <span class="hint">{{ userLobbies.length }} {{ i18n.t.home.tablesCount }}</span>
             </div>
-            <form class="quick-join" @submit.prevent="joinByCode">
+            <form class="quick-join ym-disable-clickmap" @submit.prevent="joinByCode">
               <input
                 v-model="joinCode"
                 :placeholder="i18n.t.home.tableCodePlaceholder"
@@ -193,15 +193,15 @@ function lobbyRosterTitle(l: LobbySummary): string {
                 {{ i18n.t.home.joinTable }}
               </button>
             </form>
-            <p v-if="joinError" class="error-text banner-error" role="alert">{{ joinError }}</p>
+            <p v-if="joinError" class="error-text banner-error ym-disable-clickmap" role="alert">{{ joinError }}</p>
           </div>
 
-          <div v-if="lobbyError" class="empty" role="alert"><p>{{ lobbyError }}</p></div>
+          <div v-if="lobbyError" class="empty ym-disable-clickmap" role="alert"><p>{{ lobbyError }}</p></div>
           <div v-else-if="loadingLobbies" class="empty dim" role="status">
             {{ i18n.t.home.loadingTables }}
           </div>
 
-          <div v-else-if="userLobbies.length" class="panel-body lobby-rows">
+          <div v-else-if="userLobbies.length" class="panel-body lobby-rows ym-disable-clickmap">
             <!-- Открытые пользовательские столы -->
             <article
               v-for="l in userLobbies"
@@ -245,7 +245,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
         </div>
       </section>
       <!-- Текущие live-партии (Lichess TV style) -->
-      <HomeLiveGames :games="liveGames" :live-loaded="liveLoaded" />
+      <HomeLiveGames class="ym-disable-clickmap" :games="liveGames" :live-loaded="liveLoaded" />
 
       <!-- Открытые столы -->
 
@@ -268,6 +268,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
     <!-- Модальное окно создания стола -->
     <CreateLobbyModal
       v-if="showCreateModal"
+      class="ym-disable-clickmap"
       :initial-mode="quickMode"
       :initial-layout="createLayout"
       :busy="createBusy"
@@ -277,7 +278,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
     />
 
     <!-- Toast уведомление -->
-    <div v-if="toast" class="toast" role="status">
+    <div v-if="toast" class="toast ym-disable-clickmap" role="status">
       <span>{{ toast.text }}</span>
       <button v-if="toast.action" class="brass small" @click="toast.action?.(); toast = null">Открыть</button>
       <button class="ghost small" @click="toast = null">Закрыть</button>

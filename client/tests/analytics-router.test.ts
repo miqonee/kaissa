@@ -50,8 +50,8 @@ afterEach(() => {
 
 describe('analytics privacy and navigation', () => {
   it('keeps public SPA views, but passes the unchanged invite to a new document without committing it to router history', async () => {
-    const { router, assign, replace } = await boot('/');
-    await router.push('/');
+    const { router, assign, replace } = await boot('/about');
+    await router.push('/about');
     await router.push('/rules/duo');
     expect(router.currentRoute.value.fullPath).toBe('/rules/duo');
     expect(assign).not.toHaveBeenCalled();
@@ -60,6 +60,18 @@ describe('analytics privacy and navigation', () => {
     expect(assign).toHaveBeenLastCalledWith(invite);
     expect(replace).not.toHaveBeenCalled();
     expect(router.currentRoute.value.fullPath).toBe('/rules/duo');
+  });
+
+  it('keeps a clean home transition between locales but leaves the click map behind on other pages', async () => {
+    const { router, assign } = await boot('/');
+    await router.push('/');
+    await router.push('/?lang=en');
+    expect(router.currentRoute.value.fullPath).toBe('/?lang=en');
+    expect(assign).not.toHaveBeenCalled();
+    await router.push('/rules/duo');
+    expect(assign).toHaveBeenCalledOnce();
+    expect(assign).toHaveBeenLastCalledWith('/rules/duo?lang=en');
+    expect(router.currentRoute.value.fullPath).toBe('/?lang=en');
   });
 
   it('keeps failed guest login and the original redirect in the same private document', async () => {

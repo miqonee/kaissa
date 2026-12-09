@@ -91,9 +91,22 @@ for (const [route, variants] of Object.entries(content))
     for (const lang of ["ru", "x-default"]) {
       assert(html.includes(`hreflang="${lang}" href="https://duochess.ru${route}"`), `${file}: ${lang} alternate`);
     }
-    const sourceLink = JSDOM.fragment(appContent).querySelector('nav a[href="https://github.com/miqonee/kaissa"]');
+    const fragment = JSDOM.fragment(appContent);
+    const repositorySelector = 'a[href="https://github.com/miqonee/kaissa"]';
+    const sourceLink = fragment.querySelector(`nav ${repositorySelector}`);
     assert(sourceLink, `${file}: crawlable source link without JS`);
-    assert.equal(sourceLink.textContent.trim(), locale === "en" ? "Source code" : "Исходный код");
+    assert.equal(sourceLink.textContent.trim(), "", `${file}: compact icon-only navigation`);
+    assert(sourceLink.classList.contains("repository-link--icon"));
+    const articleSource = fragment.querySelector(`main > p ${repositorySelector}`);
+    if (route === "/about") {
+      assert(articleSource, `${file}: visible source link within About content`);
+      assert.equal(articleSource.textContent.trim(), locale === "en" ? "Source code" : "Исходный код");
+      assert.equal(articleSource.getAttribute("aria-label"), sourceLink.getAttribute("aria-label"));
+      assert.equal(articleSource.target, "_blank");
+      assert(articleSource.relList.contains("noopener") && articleSource.relList.contains("noreferrer"));
+    } else {
+      assert.equal(articleSource, null);
+    }
     assert.equal(sourceLink.getAttribute("aria-label"), locale === "en" ? "Source code on GitHub" : "Исходный код на GitHub");
     assert(sourceLink.querySelector('svg[aria-hidden="true"][focusable="false"] path[d]'), `${file}: decorative repository icon`);
     assert.equal(sourceLink.target, "_blank");

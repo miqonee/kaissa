@@ -31,6 +31,8 @@ const githubPaths = JSON.parse(
 const githubIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${githubPaths.map(d => `<path d="${escape(d)}"/>`).join("")}</svg>`;
 const canonical = (route, locale) =>
   domain + route + (locale === "en" ? "?lang=en" : "");
+const repositoryLink = (locale, iconOnly = false) =>
+  `<a class="repository-link${iconOnly ? " repository-link--icon" : ""}" href="${escape(site.repository)}" aria-label="${escape(site.repositoryAccessibleLabel[locale])}" target="_blank" rel="noopener noreferrer">${githubIcon}${iconOnly ? "" : escape(site.repositoryLabel[locale])}</a>`;
 const links = (locale) => {
   const en = locale === "en";
   return `<nav aria-label="${en ? "Explore DuoChess" : "Разделы DuoChess"}"><a href="/${en ? "?lang=en" : ""}">${en ? "Play" : "Играть"}</a> · ${[
@@ -50,7 +52,7 @@ const links = (locale) => {
       ([route, title]) =>
         `<a href="${route}${en ? "?lang=en" : ""}">${title}</a>`,
     )
-    .join(" · ")} · <a class="repository-link" href="${escape(site.repository)}" aria-label="${escape(site.repositoryAccessibleLabel[locale])}" target="_blank" rel="noopener noreferrer">${githubIcon}${escape(site.repositoryLabel[locale])}</a></nav>`;
+    .join(" · ")} ${repositoryLink(locale, true)}</nav>`;
 };
 function content(page, route, locale) {
   if (route === "/rules/crazyhouse") {
@@ -60,7 +62,8 @@ function content(page, route, locale) {
   const actions = (page.actions ?? []).map(action =>
     `<a href="${escape(action.href)}">${escape(action.label)}</a>`
   ).join(" · ");
-  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${actions}${page.sections.map((s) => `<section><h2>${escape(s.heading)}</h2>${s.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}</section>`).join("")}${links(locale)}</main>`;
+  const aboutSource = route === "/about" ? `<p>${repositoryLink(locale)}</p>` : "";
+  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${page.sections.map((s) => `<section><h2>${escape(s.heading)}</h2>${s.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}</section>`).join("")}${links(locale)}</main>`;
 }
 function schemaFor(page, route, locale) {
   const url = canonical(route, locale);

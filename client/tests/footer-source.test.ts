@@ -17,14 +17,15 @@ it('keeps the source link usable in both languages when switching without reload
   const app = createApp(AppFooter).use(pinia).use(router);
   app.mount(root);
   try {
-    for (const [locale, short, full] of [
-      ['ru', 'Исходный код', 'Исходный код на GitHub'],
-      ['en', 'Source code', 'Source code on GitHub'],
+    for (const [locale, full] of [
+      ['ru', 'Исходный код на GitHub'],
+      ['en', 'Source code on GitHub'],
     ] as const) {
       useI18nStore(pinia).setLocale(locale, false);
       await nextTick();
       const link = root.querySelector<HTMLAnchorElement>('footer nav a[href="https://github.com/miqonee/kaissa"]')!;
-      expect(link.textContent?.trim()).toBe(short);
+      expect(link.textContent?.trim()).toBe('');
+      expect(link.classList.contains('repository-link--icon')).toBe(true);
       expect(link.getAttribute('aria-label')).toBe(full);
       expect(link.querySelector('svg[aria-hidden="true"][focusable="false"] path[d]')).not.toBeNull();
       expect(link.target).toBe('_blank');

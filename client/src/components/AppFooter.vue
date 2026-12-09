@@ -53,13 +53,13 @@ const i18n = useI18n();
           <span class="footer-sep">·</span>
           <router-link :to="i18n.localizedPage('/about')" class="footer-link">{{ i18n.t.footer.about }}</router-link>
           <a
-            class="footer-link repository-link"
+            class="footer-link repository-link repository-link--icon"
             :href="site.repository"
             :aria-label="site.repositoryAccessibleLabel[i18n.locale]"
             target="_blank"
             rel="noopener noreferrer"
           >
-            <AppIcon name="github" />{{ i18n.t.footer.githubLink }}
+            <AppIcon name="github" />
           </a>
         </nav>
       </div>

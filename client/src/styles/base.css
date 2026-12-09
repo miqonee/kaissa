@@ -75,13 +75,31 @@ a {
   transition: border-color var(--t-fast), color var(--t-fast);
 }
 
-/* Shared by the prerendered navigation and the mounted footer. */
+/* Shared by the rendered navigation, footer and About page. */
 .repository-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
   vertical-align: middle;
+}
+
+.repository-link:not(.repository-link--icon) {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+.repository-link--icon {
+  justify-content: center;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+}
+
+@media (pointer: coarse) {
+  .repository-link--icon {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
 }
 
 .repository-link:focus-visible {

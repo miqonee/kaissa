@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import seoPages from '../content/seo-pages.json';
+import site from '../content/site.json';
 import AppIcon from '../components/AppIcon.vue';
 import CtaBanner from '../components/CtaBanner.vue';
 import { usePageSeo } from '../composables/useSeo';
@@ -32,6 +33,15 @@ usePageSeo({ canonical: '/about' });
       <p class="article-lead" itemprop="description">
         {{ seoPages['/about'][i18n.locale].intro }}
       </p>
+      <a
+        class="repository-link"
+        :href="site.repository"
+        :aria-label="site.repositoryAccessibleLabel[i18n.locale]"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <AppIcon name="github" />{{ i18n.t.footer.githubLink }}
+      </a>
     </header>
 
     <div class="article-content">

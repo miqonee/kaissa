@@ -42,6 +42,9 @@ export class Lobby {
   startLayout: StartLayout;
   timeControl: TimeControl;
   private: boolean;
+  // Retain the originating privacy boundary even if rematchOf is cleared later.
+  private analyticsOriginPublic: boolean;
+  get analyticsPublic(): boolean { return !this.private && this.analyticsOriginPublic; }
   teamMode: TeamMode = 'auto';
   isAuto = false;
   quickStart = false;
@@ -62,6 +65,7 @@ export class Lobby {
     data: CreateLobbyPayload & { id: string; code: string },
     host: LobbyMember,
     rematchOf?: number | null,
+    rematchPublic = false,
   ) {
     this.id = data.id;
     this.code = data.code;
@@ -72,6 +76,7 @@ export class Lobby {
       ? defaultTimeControl(data.mode)
       : data.timeControl;
     this.private = data.private;
+    this.analyticsOriginPublic = !data.private && (rematchOf == null || rematchPublic === true);
     this.teamMode = data.teamMode || 'auto';
     this.rematchOf = rematchOf ?? null;
     this.members.set(host.uid, { ...host });
@@ -102,6 +107,7 @@ export class Lobby {
     }));
     return {
       id: this.id,
+      analyticsPublic: this.analyticsPublic,
       name: this.name,
       mode: this.mode,
       ...(this.startLayout === 'shuffled' ? { startLayout: this.startLayout } : {}),
@@ -1098,6 +1104,7 @@ export class LobbiesManager {
       ? [...membersList].sort(() => Math.random() - 0.5).map(toSetup)
       : undefined;
     try { gameId = await this.games!.createGame({
+      analyticsPublic: lobby.analyticsPublic,
       mode: lobby.mode,
       startLayout: lobby.startLayout,
       timeControl: lobby.timeControl,
@@ -1156,6 +1163,12 @@ export class LobbiesManager {
       return { lobbyId: existing.id, code: existing.code };
     }
 
+    // Analytics failure must not block a rematch; unknown ancestry remains private.
+    let rematchPublic = false;
+    try {
+      const previous = await prisma.game.findUnique({ where: { id: opts.gameId }, select: { analyticsPublic: true } });
+      rematchPublic = previous?.analyticsPublic === true;
+    } catch { /* Fail closed for analytics only. */ }
     const id = `L${this.idSeq++}`;
     const code = genCode();
     const lobby = new Lobby(
@@ -1181,6 +1194,7 @@ export class LobbiesManager {
         botLevel: me.botLevel,
       },
       opts.gameId,
+      rematchPublic,
     );
 
     // Автоматически переносим ботов из предыдущей игры

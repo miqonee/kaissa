@@ -62,7 +62,7 @@ describe('Metrica privacy boundary', () => {
     const queue = (fakeWindow.ym as unknown as { a: IArguments[] }).a.map(args => Array.from(args));
     expect(queue.map(call => call.slice(1))).toEqual([
       ['init', {
-        ssr: true, defer: true, webvisor: false, clickmap: false, trackLinks: false, accurateTrackBounce: false,
+        ssr: true, defer: true, webvisor: false, clickmap: false, trackLinks: false, accurateTrackBounce: true,
       }],
       ['hit', origin + '/?lang=en', { title: 'Kaissa', referer: 'https://example.test/' }],
       ['hit', origin + '/rules/duo?lang=en', { title: '2v2 rules | Kaissa', referer: origin + '/?lang=en' }],
@@ -77,7 +77,7 @@ describe('Metrica privacy boundary', () => {
     trackPage(path);
     const calls = (fakeWindow.ym as unknown as { a: IArguments[] }).a;
     expect(Array.from(calls[0]).slice(1)).toEqual(['init', {
-      ssr: true, defer: true, webvisor: false, clickmap: true, trackLinks: false, accurateTrackBounce: false,
+      ssr: true, defer: true, webvisor: false, clickmap: true, trackLinks: false, accurateTrackBounce: true,
     }]);
     expect(needsAnalyticsDocumentNavigation('/?lang=en')).toBe(false);
     expect(needsAnalyticsDocumentNavigation('/about?lang=en')).toBe(true);

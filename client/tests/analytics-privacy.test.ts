@@ -65,6 +65,7 @@ describe('Metrica privacy boundary', () => {
         ssr: true, defer: true, webvisor: false, clickmap: false, trackLinks: false, accurateTrackBounce: true,
       }],
       ['hit', origin + '/?lang=en', { title: 'Kaissa', referer: 'https://example.test/' }],
+      ['getClientID', expect.any(Function)],
       ['hit', origin + '/rules/duo?lang=en', { title: '2v2 rules | Kaissa', referer: origin + '/?lang=en' }],
       ['hit', origin + '/rules/double', { title: 'Double Chess rules | Kaissa', referer: 'https://example.test/' }],
       ['reachGoal', 'quick_play_clicked', { mode: 'team' }],
@@ -112,6 +113,68 @@ describe('Metrica privacy boundary', () => {
     trackGoal('quick_play_clicked', { mode: 'team' });
     expect(fakeWindow.ym).toBeUndefined();
     expect(document.head.appendChild).not.toHaveBeenCalled();
+  });
+
+  async function establishPublicSession() {
+    const home = await boot('/');
+    home.trackPage('/');
+    const queue = (home.fakeWindow.ym as unknown as { a: IArguments[] }).a;
+    const callback = Array.from(queue.find(args => args[1] === 'getClientID')!)[2] as (id: string) => void;
+    callback('1234567890123456789');
+  }
+
+  it('uses only a same-origin bridge for a verified public game and never loads the SDK', async () => {
+    await establishPublicSession();
+    const game = await boot('/game/42', origin + '/');
+    const send = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal('fetch', send);
+    game.trackPage('/game/42');
+    game.trackPublicGameView(42, true);
+    game.trackPublicGameGoal('game_first_move', 42, true);
+    game.trackPublicGameGoal('game_first_move', 42, true);
+    expect(game.fakeWindow.ym).toBeUndefined();
+    expect(document.head.appendChild).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(2);
+    const calls = send.mock.calls as unknown as [string, RequestInit][];
+    for (const [url, options] of calls) {
+      expect(url).toBe('/api/analytics/public-event');
+      expect(options).toMatchObject({ method: 'POST', credentials: 'same-origin', referrerPolicy: 'strict-origin' });
+      expect(JSON.parse(String(options.body))).toMatchObject({ area: 'game', id: 42, clientId: '1234567890123456789', internal: true });
+    }
+  });
+
+  it('does not send private or unknown games/lobbies, even with an established public session', async () => {
+    await establishPublicSession();
+    const game = await boot('/game/42');
+    const send = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal('fetch', send);
+    game.trackPublicGameView(42, false);
+    game.trackPublicGameView(42, undefined);
+    game.trackPublicGameGoal('game_first_move', 42, false);
+    game.trackPublicGameGoal('game_finished', 42, undefined);
+    const lobby = await boot('/lobby/L42');
+    lobby.trackPublicLobby({ id: 'L42', code: 'ABCDEF', analyticsPublic: false });
+    lobby.trackPublicLobby({ id: 'L42', code: 'ABCDEF' });
+    expect(send).not.toHaveBeenCalled();
+    expect(lobby.fakeWindow.ym).toBeUndefined();
+  });
+
+  it('requires a live public SDK callback, matching route, and a clean game URL', async () => {
+    const game = await boot('/game/42');
+    const send = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal('fetch', send);
+    game.trackPublicGameView(42, true);
+    expect(send).not.toHaveBeenCalled();
+    await establishPublicSession();
+    const unsafe = await boot('/game/42?invite=PRIVATE');
+    unsafe.trackPublicGameView(42, true);
+    const other = await boot('/game/43');
+    other.trackPublicGameView(42, true);
+    expect(send).not.toHaveBeenCalled();
+    const publicLobby = await boot('/lobby/L42?lang=en');
+    publicLobby.trackPublicLobby({ id: 'L42', code: 'ABCDEF', analyticsPublic: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(publicLobby.fakeWindow.ym).toBeUndefined();
   });
 
   it('does not load the production SDK or force navigation on test hosts', async () => {

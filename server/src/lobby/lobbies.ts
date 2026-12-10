@@ -44,7 +44,7 @@ export class Lobby {
   private: boolean;
   // Retain the originating privacy boundary even if rematchOf is cleared later.
   private analyticsOriginPublic: boolean;
-  get analyticsPublic(): boolean { return !this.private && this.analyticsOriginPublic; }
+  get analyticsPublic(): boolean { return this.private === false && this.analyticsOriginPublic; }
   teamMode: TeamMode = 'auto';
   isAuto = false;
   quickStart = false;
@@ -76,7 +76,7 @@ export class Lobby {
       ? defaultTimeControl(data.mode)
       : data.timeControl;
     this.private = data.private;
-    this.analyticsOriginPublic = !data.private && (rematchOf == null || rematchPublic === true);
+    this.analyticsOriginPublic = data.private === false && (rematchOf == null || rematchPublic === true);
     this.teamMode = data.teamMode || 'auto';
     this.rematchOf = rematchOf ?? null;
     this.members.set(host.uid, { ...host });

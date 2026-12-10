@@ -1146,6 +1146,13 @@ export class LobbiesManager {
     const me = players.find((p) => p.uid === callerUid);
     if (!me) return null;
 
+    // Analytics failure must not block a rematch; unknown ancestry remains private.
+    let rematchPublic = false;
+    try {
+      const previous = await prisma.game.findUnique({ where: { id: opts.gameId }, select: { analyticsPublic: true } });
+      rematchPublic = previous?.analyticsPublic === true;
+    } catch { /* Fail closed for analytics only. */ }
+
     // Проверяем, существует ли уже открытое лобби реванша для этой игры
     const existing = [...this.lobbies.values()].find((l) => l.rematchOf === opts.gameId && !l.started);
     if (existing) {
@@ -1163,12 +1170,6 @@ export class LobbiesManager {
       return { lobbyId: existing.id, code: existing.code };
     }
 
-    // Analytics failure must not block a rematch; unknown ancestry remains private.
-    let rematchPublic = false;
-    try {
-      const previous = await prisma.game.findUnique({ where: { id: opts.gameId }, select: { analyticsPublic: true } });
-      rematchPublic = previous?.analyticsPublic === true;
-    } catch { /* Fail closed for analytics only. */ }
     const id = `L${this.idSeq++}`;
     const code = genCode();
     const lobby = new Lobby(

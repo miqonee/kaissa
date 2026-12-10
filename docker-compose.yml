@@ -34,6 +34,7 @@ services:
       GEO_LOCAL_DATABASE: ${GEO_LOCAL_DATABASE:-}
       GEO_LOCAL_EDGE_SECRET: ${GEO_LOCAL_EDGE_SECRET:-}
       GEO_EDGE_SECRET: ${GEO_EDGE_SECRET:-}
+      METRIKA_MEASUREMENT_TOKEN: ${METRIKA_MEASUREMENT_TOKEN:-}
       CORS_ORIGIN: "*"
     volumes:
       - geo_country:/geo:ro

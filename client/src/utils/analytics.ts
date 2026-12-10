@@ -13,6 +13,7 @@ const PUBLIC_TITLES = new Map([
   ['/rules/multiplayer', 'Multiplayer rules | Kaissa'],
   ['/play/three-player', 'Three-player chess | Kaissa'],
   ['/play/four-player', 'Four-player chess | Kaissa'],
+  ['/play/shuffled-chess', 'Shuffled chess | Kaissa'],
 ]);
 const ACTIONS = new Set(['quick', 'create', 'lobbies']);
 const MODES = new Set<string>(GAME_MODES);
@@ -104,7 +105,7 @@ function publicMetrica(): Metrica | undefined {
       webvisor: false,
       clickmap: initialBoundary.homeClickMap,
       trackLinks: false,
-      accurateTrackBounce: false,
+      accurateTrackBounce: true,
     });
     const script = document.createElement('script');
     script.async = true;

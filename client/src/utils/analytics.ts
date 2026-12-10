@@ -133,14 +133,14 @@ function bridgeClientId(): string | null {
   } catch { return null; }
 }
 
-function sendPublicEvent(target: BridgeTarget, event: BridgeEvent): void {
+function sendPublicEvent(target: BridgeTarget, event: BridgeEvent): boolean {
   const url = cleanGameArea();
-  if (!url || url.pathname !== '/' + target.area + '/' + target.id) return;
+  if (!url || url.pathname !== '/' + target.area + '/' + target.id) return false;
   if (target.area === 'lobby' && (!/^(?:L|AUTO_)[1-9][0-9]{0,9}$/.test(target.id) ||
-      !/^[A-Z2-9]{6}$/.test(target.code))) return;
-  if (target.area === 'game' && (!Number.isInteger(target.id) || target.id <= 0 || target.id > 2147483647)) return;
+      !/^[A-Z2-9]{6}$/.test(target.code))) return false;
+  if (target.area === 'game' && (!Number.isInteger(target.id) || target.id <= 0 || target.id > 2147483647)) return false;
   const clientId = bridgeClientId();
-  if (!clientId) return;
+  if (!clientId) return false;
   // Real IDs/codes are sent only to our own server to verify the server-owned privacy flag.
   // The server emits fixed virtual URLs and goals, never these identifiers.
   try {
@@ -150,7 +150,8 @@ function sendPublicEvent(target: BridgeTarget, event: BridgeEvent): void {
       body: JSON.stringify({ ...target, event, clientId, internal: internalNavigation ||
         safeReferrer(document.referrer) === url.origin + '/' }),
     }).catch(() => {});
-  } catch { /* Analytics is never required for a game. */ }
+    return true;
+  } catch { return false; }
 }
 
 export function trackPublicLobby(lobby: Pick<LobbySummary, 'id' | 'code' | 'analyticsPublic'>,
@@ -162,8 +163,16 @@ export function trackPublicGameView(gameId: number, publicGame: boolean | undefi
   if (publicGame === true) sendPublicEvent({ area: 'game', id: gameId }, 'game_view');
 }
 
+const sentGameGoals = new Set<string>();
 export function trackPublicGameGoal(goal: GameGoal, gameId: number, publicGame: boolean | undefined): void {
-  if (publicGame === true) sendPublicEvent({ area: 'game', id: gameId }, goal);
+  if (publicGame !== true) return;
+  const key = gameId + ':' + goal;
+  if (sentGameGoals.has(key)) return;
+  // Avoid a request on every move. IDs exist only in this SDK-free document's memory.
+  if (sendPublicEvent({ area: 'game', id: gameId }, goal)) {
+    if (sentGameGoals.size >= 1024) sentGameGoals.clear();
+    sentGameGoals.add(key);
+  }
 }
 
 let initialized = false;

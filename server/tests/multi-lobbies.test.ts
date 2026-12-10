@@ -5,7 +5,7 @@ vi.mock('../src/ratings/service.js', async (importOriginal) => ({
   loadPlayerRatings: vi.fn(async (players) => players),
 }));
 
-import { LobbiesManager } from '../src/lobby/lobbies.js';
+import { Lobby, LobbiesManager } from '../src/lobby/lobbies.js';
 import { prisma } from '../src/prisma.js';
 
 const bots = Array.from({ length: 6 }, (_, i) => ({
@@ -18,12 +18,32 @@ const bots = Array.from({ length: 6 }, (_, i) => ({
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(prisma.user, 'findMany').mockResolvedValue(bots as any);
+  vi.spyOn(prisma.game, 'findUnique').mockResolvedValue(null);
 });
 
 afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe('Analytics visibility', () => {
+  const host = { uid: 1, username: 'test', rating: 1200, ready: true, host: true, joinedAt: 0 };
+  const make = (isPrivate: boolean, rematchOf?: number, previousPublic?: boolean) => new Lobby({
+    id: 'L1', code: 'ABCDEF', name: 'fixture', mode: 'team',
+    timeControl: { kind: 'clock', baseMin: 5, incSec: 0 }, private: isPrivate,
+  }, host, rematchOf, previousPublic);
+
+  it('only enables explicitly public lobbies and confirmed public rematch ancestry', () => {
+    expect(make(false).summary().analyticsPublic).toBe(true);
+    expect(make(true).summary().analyticsPublic).toBe(false);
+    expect(make(false, 42).summary().analyticsPublic).toBe(false);
+    expect(make(false, 42, true).summary().analyticsPublic).toBe(true);
+    expect(make(true, 42, true).summary().analyticsPublic).toBe(false);
+    const unknown = make(false, 42);
+    unknown.rematchOf = null;
+    expect(unknown.analyticsPublic).toBe(false);
+  });
 });
 
 describe('Multiplayer lobbies (four-player and three-player)', () => {
@@ -42,6 +62,7 @@ describe('Multiplayer lobbies (four-player and three-player)', () => {
     m.join(lobby, players[1]);
     m.setReady(lobby.id, 2, true);
     expect((await m.start(lobby.id, 1)).ok).toBe(true);
+    expect(createGame.mock.calls[0][0].analyticsPublic).toBe(false);
     expect(createGame.mock.calls[0][0].seats.map((p: any) => [p.uid, p.rating])).toEqual([[1, 1200], [2, 1200], [200, 950], [201, 1300]]);
   });
   it('creates auto lobbies for four-player (capacity 4) and three-player (capacity 3) with default no-clock (5 min per move limit)', async () => {

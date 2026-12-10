@@ -34,7 +34,7 @@ import GameReplayModal from '../components/GameReplayModal.vue';
 import BotHoverCard from '../components/BotHoverCard.vue';
 import { usePageSeo } from '../composables/useSeo';
 import { useI18n } from '../stores/i18n';
-import { trackGoal } from '../utils/analytics';
+import { trackPublicGameGoal } from '../utils/analytics';
 import MaterialBalance from '../components/MaterialBalance.vue';
 import MatchChat from '../components/MatchChat.vue';
 import ChatWidget from '../components/ChatWidget.vue';
@@ -619,9 +619,8 @@ onMounted(() => {
   socket.on('game:move', (mv) => {
     if (mv.gameId !== gameId) return;
     if (mv.userId === myId.value) {
-      const params = { mode: state.value?.mode ?? 'unknown', paced: Boolean(state.value?.botPacing) };
-      trackGoal('game_first_move', params, String(gameId));
-      if (mv.dropPiece) trackGoal(state.value?.mode === 'bughouse' ? 'bughouse_first_drop' : 'crazyhouse_first_drop', params, String(gameId));
+      trackPublicGameGoal('game_first_move', gameId, state.value?.analyticsPublic);
+      if (mv.dropPiece) trackPublicGameGoal(state.value?.mode === 'bughouse' ? 'bughouse_first_drop' : 'crazyhouse_first_drop', gameId, state.value?.analyticsPublic);
     }
     lastMoves.value = {
       ...lastMoves.value,
@@ -665,7 +664,7 @@ onMounted(() => {
 
   socket.on('game:end', (payload) => {
     if (payload.gameId !== gameId) return;
-    if (isParticipant.value) trackGoal('game_finished', { mode: state.value?.mode ?? 'unknown', reason: payload.reason ?? 'unknown' }, String(gameId));
+    if (isParticipant.value) trackPublicGameGoal('game_finished', gameId, state.value?.analyticsPublic);
     if (state.value) {
       applyEndUpdate(state.value, payload);
       rebuildLocalClocks();

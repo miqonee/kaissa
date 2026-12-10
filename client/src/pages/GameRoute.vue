@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import type { GameMode, GameState, GuestMatchReceipt } from 'shared';
 import { isMultiplayer } from 'shared';
 import { api, ApiError } from '../api/rest';
+import { trackPublicGameView } from '../utils/analytics';
 import { getSocket } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
@@ -21,12 +22,17 @@ const receipt = ref<GuestMatchReceipt | null>(null);
 const failed = ref(false);
 const invalid = ref(false);
 let generation = 0;
+let trackedGameId: number | null = null;
 // A finished socket state may be reconstructed from the registered archive.
 // Keep it as fallback until HTTP distinguishes a live game from a saved receipt.
 let source: 'pending' | 'socket' | 'personal' = 'pending';
 let socketState: GameState | null = null;
 
 function displayState(state: GameState): void {
+  if (state.analyticsPublic === true && trackedGameId !== state.gameId) {
+    trackedGameId = state.gameId;
+    trackPublicGameView(state.gameId, state.analyticsPublic);
+  }
   initialState.value = state;
   detectedMode.value = state.mode;
   failed.value = false;

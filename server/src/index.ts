@@ -20,6 +20,7 @@ import { demoShowcase, cleanupPureBotGames } from './ai/demoShowcase.js';
 import { profilePages } from './seo/profilePage.js';
 import { seoRouter } from './seo/seoRouter.js';
 import { cleanGeography, geographyVisit, geographyEnabled } from './geo/geography.js';
+import { publicAnalyticsEnabled, publicAnalyticsEvent } from './analytics/publicMetrica.js';
 
 function createRateLimiter(windowMs: number, maxRequests: number, errorMsg: string) {
   const requests = new Map<string, { count: number; resetAt: number }>();
@@ -96,6 +97,12 @@ async function main(): Promise<void> {
     app.post('/api/geography/visit', visitLimiter, asyncRoute(geographyVisit));
   } else {
     app.post('/api/geography/visit', (_req, res) => { res.sendStatus(204); });
+  }
+  if (publicAnalyticsEnabled) {
+    const analyticsLimiter = createRateLimiter(60_000, 120, 'Too many requests');
+    app.post('/api/analytics/public-event', analyticsLimiter, asyncRoute(publicAnalyticsEvent));
+  } else {
+    app.post('/api/analytics/public-event', (_req, res) => { res.sendStatus(204); });
   }
   void cleanGeography();
   setInterval(() => { void cleanGeography(); }, 24 * 60 * 60 * 1000).unref();

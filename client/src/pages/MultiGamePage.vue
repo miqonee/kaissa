@@ -28,7 +28,7 @@ import { api } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import { usePageSeo } from '../composables/useSeo';
-import { trackGoal } from '../utils/analytics';
+import { trackPublicGameGoal } from '../utils/analytics';
 import {
   playCaptureSound,
   playCheckSound,
@@ -441,7 +441,7 @@ function hydrateFromState(st: GameState): void {
     if (isNewMove) {
       const lastLog = st.multi?.snapshot.moveLog.at(-1);
       if (lastLog?.seat === viewerSeat.value) {
-        trackGoal('game_first_move', { mode: st.mode }, String(gameId));
+        trackPublicGameGoal('game_first_move', gameId, st.analyticsPublic);
       }
       if (lastLog?.checkedSeats?.length) {
         playCheckSound();
@@ -488,11 +488,7 @@ onMounted(() => {
   socket.on('game:end', (payload) => {
     if (payload.gameId !== gameId) return;
     if (isParticipant.value) {
-      trackGoal(
-        'game_finished',
-        { mode: state.value?.mode ?? 'four-player', reason: payload.reason ?? 'unknown' },
-        String(gameId),
-      );
+      trackPublicGameGoal('game_finished', gameId, state.value?.analyticsPublic);
     }
     if (state.value) {
       applyEndUpdate(state.value, payload);

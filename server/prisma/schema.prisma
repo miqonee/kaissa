@@ -74,6 +74,8 @@ model Game {
   id             Int       @id @default(autoincrement())
   rulesVersion   Int?
   ratingKind     String?   // null: historical common rating; rated | bots | guest
+  // Fail closed for historical games and any creation path without verified visibility.
+  analyticsPublic Boolean   @default(false)
   endBoardIndex  Int?
   mode           String    // 'team' | 'bughouse' | 'crazyhouse' | 'crazyhouse-team' | 'four-player' | 'three-player'
   status         String    @default("active") // active | finished | abandoned

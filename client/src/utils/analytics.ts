@@ -1,4 +1,4 @@
-import { GAME_MODES } from 'shared';
+import { GAME_MODES, type LobbySummary } from 'shared';
 
 const YANDEX_METRIKA_ID = 113120948;
 const METRIKA_HOSTS = new Set(['duochess.ru', 'www.duochess.ru']);
@@ -13,6 +13,7 @@ const PUBLIC_TITLES = new Map([
   ['/rules/multiplayer', 'Multiplayer rules | Kaissa'],
   ['/play/three-player', 'Three-player chess | Kaissa'],
   ['/play/four-player', 'Four-player chess | Kaissa'],
+  ['/play/shuffled-chess', 'Shuffled chess | Kaissa'],
 ]);
 const ACTIONS = new Set(['quick', 'create', 'lobbies']);
 const MODES = new Set<string>(GAME_MODES);
@@ -88,7 +89,94 @@ export function needsAnalyticsDocumentNavigation(path: string): boolean {
   return initialBoundary?.needsDocumentNavigation(path) ?? false;
 }
 
+const BRIDGE_SESSION = 'duochess.metrica.public-session';
+const BRIDGE_TTL = 2 * 60 * 60 * 1000;
+const validClientId = (id: unknown): id is string => typeof id === 'string' && /^[0-9]{1,20}$/.test(id);
+// Only an actual SDK callback from a safe public document establishes eligibility.
+// A blocked SDK, missing cookie, or closed tab must not create a new tracking ID.
+if (initialBoundary?.publicDocument) {
+  try { sessionStorage.removeItem(BRIDGE_SESSION); } catch { /* Storage may be disabled. */ }
+}
+
+type BridgeTarget = { area: 'lobby'; id: string; code: string } | { area: 'game'; id: number };
+type GameGoal = 'game_first_move' | 'game_finished' | 'bughouse_first_drop' | 'crazyhouse_first_drop';
+type BridgeEvent = 'lobby_view' | 'rematch_started' | 'game_view' | GameGoal;
+let internalNavigation = false;
+
+function cleanGameArea(): URL | null {
+  if (typeof window === 'undefined' || initialBoundary?.publicDocument !== false) return null;
+  const url = new URL(window.location.href);
+  if (!METRIKA_HOSTS.has(url.hostname) || url.protocol !== 'https:' || url.port || url.hash) return null;
+  const entries = [...url.searchParams.entries()];
+  if (entries.length > 1 || entries.some(([key, value]) => key !== 'lang' || !['ru', 'en'].includes(value))) return null;
+  return url;
+}
+
+function rememberClientId(value: unknown): void {
+  if (!validClientId(value) || !initialBoundary?.publicDocument ||
+      !publicAnalyticsPage(new URL(window.location.href)) ||
+      initialBoundary.needsDocumentNavigation(window.location.href) ||
+      safeReferrer(document.referrer) === null) return;
+  try {
+    sessionStorage.setItem(BRIDGE_SESSION, JSON.stringify({ id: value, until: Date.now() + BRIDGE_TTL }));
+  } catch { /* Analytics must not interrupt navigation. */ }
+}
+
+function bridgeClientId(): string | null {
+  try {
+    if (navigator.doNotTrack === '1' ||
+        (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true) return null;
+    const value = JSON.parse(sessionStorage.getItem(BRIDGE_SESSION) ?? 'null');
+    if (!value || !validClientId(value.id) || typeof value.until !== 'number' ||
+        value.until <= Date.now() || value.until > Date.now() + BRIDGE_TTL) return null;
+    return value.id;
+  } catch { return null; }
+}
+
+function sendPublicEvent(target: BridgeTarget, event: BridgeEvent): boolean {
+  const url = cleanGameArea();
+  if (!url || url.pathname !== '/' + target.area + '/' + target.id) return false;
+  if (target.area === 'lobby' && (!/^(?:L|AUTO_)[1-9][0-9]{0,9}$/.test(target.id) ||
+      !/^[A-Z2-9]{6}$/.test(target.code))) return false;
+  if (target.area === 'game' && (!Number.isInteger(target.id) || target.id <= 0 || target.id > 2147483647)) return false;
+  const clientId = bridgeClientId();
+  if (!clientId) return false;
+  // Real IDs/codes are sent only to our own server to verify the server-owned privacy flag.
+  // The server emits fixed virtual URLs and goals, never these identifiers.
+  try {
+    void fetch('/api/analytics/public-event', {
+      method: 'POST', credentials: 'same-origin', keepalive: true, referrerPolicy: 'strict-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Duochess-Analytics': '1' },
+      body: JSON.stringify({ ...target, event, clientId, internal: internalNavigation ||
+        safeReferrer(document.referrer) === url.origin + '/' }),
+    }).catch(() => {});
+    return true;
+  } catch { return false; }
+}
+
+export function trackPublicLobby(lobby: Pick<LobbySummary, 'id' | 'code' | 'analyticsPublic'>,
+  event: 'lobby_view' | 'rematch_started' = 'lobby_view'): void {
+  if (lobby.analyticsPublic === true) sendPublicEvent({ area: 'lobby', id: lobby.id, code: lobby.code }, event);
+}
+
+export function trackPublicGameView(gameId: number, publicGame: boolean | undefined): void {
+  if (publicGame === true) sendPublicEvent({ area: 'game', id: gameId }, 'game_view');
+}
+
+const sentGameGoals = new Set<string>();
+export function trackPublicGameGoal(goal: GameGoal, gameId: number, publicGame: boolean | undefined): void {
+  if (publicGame !== true) return;
+  const key = gameId + ':' + goal;
+  if (sentGameGoals.has(key)) return;
+  // Avoid a request on every move. IDs exist only in this SDK-free document's memory.
+  if (sendPublicEvent({ area: 'game', id: gameId }, goal)) {
+    if (sentGameGoals.size >= 1024) sentGameGoals.clear();
+    sentGameGoals.add(key);
+  }
+}
+
 let initialized = false;
+let clientIdRequested = false;
 function publicMetrica(): Metrica | undefined {
   if (!initialBoundary?.publicDocument || !publicAnalyticsPage(new URL(window.location.href))) return;
   if (initialBoundary.needsDocumentNavigation(window.location.href)) return;
@@ -104,7 +192,7 @@ function publicMetrica(): Metrica | undefined {
       webvisor: false,
       clickmap: initialBoundary.homeClickMap,
       trackLinks: false,
-      accurateTrackBounce: false,
+      accurateTrackBounce: true,
     });
     const script = document.createElement('script');
     script.async = true;
@@ -120,11 +208,21 @@ export function trackPage(to: string, from?: string): void {
   if (typeof window === 'undefined') return;
   const origin = window.location.origin;
   const page = relativePublicPage(to, origin);
-  if (!page) return;
+  if (!page) {
+    // Only the fact of an internal transition survives; never its route or referrer path.
+    internalNavigation = Boolean(from);
+    return;
+  }
   const previous = from && relativePublicPage(from, origin);
   const referrer = previous ? origin + previous.path : (safeReferrer(document.referrer) ?? '');
   try {
-    publicMetrica()?.(YANDEX_METRIKA_ID, 'hit', origin + page.path, { title: page.title, referer: referrer });
+    const ym = publicMetrica();
+    if (!ym) return;
+    ym(YANDEX_METRIKA_ID, 'hit', origin + page.path, { title: page.title, referer: referrer });
+    if (!clientIdRequested) {
+      clientIdRequested = true;
+      ym(YANDEX_METRIKA_ID, 'getClientID', rememberClientId);
+    }
   } catch { /* Analytics must never interrupt navigation. */ }
 }
 

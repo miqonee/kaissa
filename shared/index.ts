@@ -186,6 +186,8 @@ export interface LobbyPlayer {
 export type TeamMode = 'auto' | 'random' | 'manual';
 
 export interface LobbySummary {
+  /** Server-owned eligibility for privacy-preserving public analytics. */
+  analyticsPublic?: boolean;
   startLayout?: StartLayout;
   rematchOf?: number | null;
   id: string;
@@ -396,6 +398,8 @@ export interface ChatMessage {
 // ---------- Игровое состояние (полная синхронизация) ----------
 
 export interface GameState {
+  /** True only for a server-confirmed public game, never inferred from its URL. */
+  analyticsPublic?: boolean;
   startLayout?: StartLayout;
   shuffledRank?: string | null;
   savingResult?: boolean;

@@ -76,6 +76,7 @@ export interface ParticipantSetup {
 }
 
 export interface CreateGameOpts {
+  analyticsPublic?: boolean;
   startLayout?: StartLayout;
   mode: GameMode;
   timeControl: TimeControl;
@@ -109,6 +110,7 @@ interface ActiveParticipant {
 }
 
 interface ActiveGame {
+  analyticsPublic?: boolean;
   ratingKind: RatingKind;
   startLayout: StartLayout;
   shuffledRank: string | null;
@@ -373,6 +375,7 @@ export class GamesManager {
         const dbGame = await prisma.game.create({
           data: {
             mode: opts.mode,
+            analyticsPublic: opts.analyticsPublic === true && !opts.isDemo,
             ...(shuffledRank ? { startLayout, shuffledRank } : {}),
             ratingKind: kind,
             rulesVersion: hasPockets(opts.mode) ? 2 : null,
@@ -435,6 +438,7 @@ export class GamesManager {
         chatIdSeq: 1,
         chat: [],
         isDemo: Boolean(opts.isDemo),
+        analyticsPublic: opts.analyticsPublic === true && !opts.isDemo,
         boardsStarted: [false, false],
       };
       if (opts.mode === 'bughouse' && noClock && !opts.isDemo && participants.some(p => !p.isBot)) {
@@ -1134,6 +1138,7 @@ export class GamesManager {
           : undefined;
       return {
         gameId: g.id,
+        analyticsPublic: g.analyticsPublic === true,
         ratingKind: g.ratingKind,
         ...(g.startLayout === 'shuffled' ? { startLayout: g.startLayout, shuffledRank: g.shuffledRank } : {}),
         endBoardIndex: g.endBoardIndex,
@@ -1216,6 +1221,7 @@ export class GamesManager {
 
     return {
       gameId: g.id,
+      analyticsPublic: g.analyticsPublic === true,
       ratingKind: g.ratingKind,
       ...(g.startLayout === 'shuffled' ? { startLayout: g.startLayout, shuffledRank: g.shuffledRank } : {}),
       endBoardIndex: g.endBoardIndex,

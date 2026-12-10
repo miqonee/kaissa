@@ -8,6 +8,7 @@ if (process.env.NODE_ENV === 'production' && !validSecret) throw new Error('JWT_
 const jwtSecret = validSecret ? rawSecret : randomBytes(48).toString('hex');
 
 export const env = {
+  metricaMeasurementToken: process.env.METRIKA_MEASUREMENT_TOKEN || '',
   geoLocalDatabase: process.env.GEO_LOCAL_DATABASE || '',
   geoLocalEdgeSecret: process.env.GEO_LOCAL_EDGE_SECRET || '',
   geoEdgeSecret: process.env.GEO_EDGE_SECRET || '',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { trackGoal } from '../utils/analytics';
+import { trackPublicLobby } from '../utils/analytics';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ChatMessage, LobbySummary, StartLayout, TimeControl } from 'shared';
@@ -21,6 +21,7 @@ const i18n = useI18n();
 const socket = getSocket();
 
 const lobby = ref<LobbySummary | null>(null);
+let trackedLobbyView = false;
 
 const lobbyDisplayName = computed(() => {
   if (!lobby.value) return '';
@@ -171,7 +172,10 @@ function joinLobby(): void {
     if (ack.ok && ack.data) {
       error.value = '';
       lobby.value = ack.data.lobby;
-      trackGoal('lobby_joined', { mode: ack.data.lobby.mode }, String(lobbyId.value));
+      if (!trackedLobbyView && ack.data.lobby.analyticsPublic === true) {
+        trackedLobbyView = true;
+        trackPublicLobby(ack.data.lobby);
+      }
     } else if (!lobby.value) {
       error.value = ack.error ?? (i18n.locale === 'en' ? 'Failed to join lobby' : 'Не удалось войти в лобби');
     }
@@ -217,7 +221,7 @@ onMounted(() => {
   });
   socket.on('lobby:started', ({ gameId }) => {
     gameStarting = true;
-    if (lobby.value?.rematchOf) trackGoal('rematch_started', { mode: lobby.value.mode }, String(gameId));
+    if (lobby.value?.rematchOf) trackPublicLobby(lobby.value, 'rematch_started');
     router.push(`/game/${gameId}`);
   });
   socket.on('lobby:closed', (reason) => {

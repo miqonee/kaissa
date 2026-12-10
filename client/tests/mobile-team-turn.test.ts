@@ -26,7 +26,7 @@ vi.mock('../src/api/socket', () => ({
 }));
 vi.mock('../src/api/rest', () => ({ api: { get: wire.get } }));
 vi.mock('../src/composables/useSeo', () => ({ usePageSeo: vi.fn() }));
-vi.mock('../src/utils/analytics', () => ({ trackGoal: vi.fn() }));
+vi.mock('../src/utils/analytics', () => ({ trackGoal: vi.fn(), trackPublicGameGoal: vi.fn() }));
 vi.mock('../src/audio/sounds', () => ({
   playMoveSound: vi.fn(), playCaptureSound: vi.fn(), playCheckSound: vi.fn(), playCastleSound: vi.fn(),
   playDropSound: vi.fn(), playQueenLossSound: vi.fn(), playGameEndSound: vi.fn(),

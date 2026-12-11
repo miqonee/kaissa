@@ -111,6 +111,8 @@ for (const [route, variants] of Object.entries(content))
     assert(sourceLink.querySelector('svg[aria-hidden="true"][focusable="false"] path[d]'), `${file}: decorative repository icon`);
     assert.equal(sourceLink.target, "_blank");
     assert(sourceLink.relList.contains("noopener") && sourceLink.relList.contains("noreferrer"));
+    const russianBrandNames = fragment.querySelector("main").textContent.match(/«Дуочес(?:с)?»/g) ?? [];
+    assert.deepEqual(russianBrandNames, route === "/about" && locale === "ru" ? ["«Дуочес»", "«Дуочесс»"] : [], `${file}: Russian brand spellings appear only on the Russian About page`);
     if (route === "/" || route === "/about") {
       assert(appContent.includes(`<p>${escape(variants[locale].intro)}</p>`), `${file}: visible intro`);
       if (route === "/") {

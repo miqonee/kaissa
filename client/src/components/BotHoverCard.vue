@@ -129,8 +129,8 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(234, 179, 8, 0.4);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: var(--r-m);
+  padding: var(--gap-s);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75), 0 0 16px rgba(234, 179, 8, 0.15);
   z-index: 99999;
   pointer-events: none;
@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
   color: #facc15;
   border: 1px solid rgba(234, 179, 8, 0.35);
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   white-space: nowrap;
 }
 
@@ -189,7 +189,7 @@ onBeforeUnmount(() => {
   color: #c7d2fe;
   border: 1px solid rgba(99, 102, 241, 0.45);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
 }
 
 .bot-title {
@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.08);
   color: #d1d5db;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 

@@ -39,8 +39,8 @@ const frame = computed(() => frames.value[step.value]);
   </figure>
 </template>
 <style scoped>
-.example { margin: 0; padding: 18px; min-width: 0; }
-h3 { margin: 0 0 10px; } figcaption p { min-height: 5em; color: var(--ink-2); line-height: 1.6; }
-.example-board { width: 100%; max-width: 420px; margin: 8px auto; }
-.example-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 14px; font-size: 12px; }
+.example { margin: 0; padding: var(--panel-pad); min-width: 0; }
+h3 { margin: 0 0 var(--gap-xs); } figcaption p { min-height: 5em; color: var(--ink-2); line-height: 1.6; }
+.example-board { width: 100%; max-width: 420px; margin: var(--gap-xs) auto; }
+.example-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--gap-xs); margin-top: var(--gap-s); font-size: 12px; }
 </style>

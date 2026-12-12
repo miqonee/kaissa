@@ -122,7 +122,7 @@ function submit() {
         <!-- Режим распределения команд -->
         <div v-if="!isFreeForAll(selectedMode)" class="form-row">
           <label class="field-label">{{ i18n.t.createModal.teamBalanceLabel }}</label>
-          <div class="tc-grid">
+          <div class="tc-grid team-grid">
             <button
               type="button"
               class="tc-btn"
@@ -182,7 +182,6 @@ function submit() {
 
 <style scoped>
 .create-modal {
-  width: min(760px, calc(100vw - 32px));
   max-width: 760px;
   max-height: 92dvh;
   display: flex;
@@ -190,44 +189,38 @@ function submit() {
   overflow: hidden;
 }
 
-.create-modal :deep(.modal-body),
 .modal-body {
   overflow-y: auto;
-  flex: 1;
   min-height: 0;
-  padding: 14px 20px;
+  padding-block: var(--gap-m);
 }
 
-.create-modal :deep(.modal-foot),
-.modal-foot {
-  flex-shrink: 0;
-  padding: 12px 20px;
-  background: var(--surface-2);
-}
-
-.form-row {
-  margin-bottom: 12px;
-}
-.form-row:last-child {
-  margin-bottom: 0;
-}
-
-.setup-preset { margin: 0 0 12px; font-size: 12px; }
+.setup-preset { margin: 0 0 var(--gap-m); font-size: 12px; }
 
 .tc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--gap-xs);
 }
 
+.team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
 .tc-btn {
-  padding: 6px 8px;
-  border-radius: var(--r-s);
-  border: 1px solid var(--line-2);
+  min-height: var(--control-size);
+  padding: var(--gap-xxs) var(--gap-xs);
   background: var(--surface-inset);
   color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 500;
+  white-space: normal;
+}
+
+@media (max-width: 740px) {
+  .tc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 380px) {
+  .tc-grid:not(.team-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tc-btn { padding-inline: var(--gap-xxs); font-size: 12px; }
+  .modal-foot > button { flex: 1 0 auto; padding-inline: var(--gap-xs); }
 }
 
 .tc-btn:hover {
@@ -243,14 +236,13 @@ function submit() {
 }
 
 .private-row {
-  margin-top: 10px;
-  padding-top: 10px;
+  padding-top: var(--gap-m);
   border-top: 1px solid var(--line);
 }
 
 .checkbox-label {
   display: flex;
-  gap: 10px;
+  gap: var(--gap-xs);
   align-items: flex-start;
   cursor: pointer;
   font-size: 13px;
@@ -259,7 +251,9 @@ function submit() {
 .checkbox-label input {
   width: 16px;
   height: 16px;
-  margin-top: 2px;
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -271,7 +265,7 @@ function submit() {
 
 .checkbox-label small {
   display: block;
-  font-size: 11.5px;
-  line-height: 1.35;
+  font-size: 12px;
+  line-height: 1.5;
 }
 </style>

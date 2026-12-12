@@ -36,11 +36,12 @@ const id = useId();
   align-items: center;
   justify-content: space-between;
   text-align: start;
+  white-space: normal;
   gap: 12px;
   min-height: 44px;
   border: 1px solid var(--line);
   border-radius: var(--r-s);
-  padding: 6px 10px;
+  padding: 6px var(--gap-s);
   color: var(--ink);
   background: var(--surface);
 }
@@ -57,7 +58,7 @@ const id = useId();
   color: var(--ink-2);
   background: var(--surface-inset);
   border: 1px solid var(--line-2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 .switch-track::after {
   content: '';

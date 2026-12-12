@@ -1550,7 +1550,7 @@ function resultHeadline(): string {
 }
 
 .game-topbar {
-  padding: 6px 14px;
+  padding: var(--gap-xs) var(--gap-s);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1631,7 +1631,7 @@ function resultHeadline(): string {
 .game-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 14px;
+  gap: var(--section-gap);
   align-items: start;
   width: 100%;
 }
@@ -1660,7 +1660,7 @@ function resultHeadline(): string {
 /* 1×1: the grid follows the board size instead of leaving empty gutters
    around a board capped at viewport height minus 400 px. */
 .game-page.crazyhouse .team-board-wrapper.with-reserve { max-width: 100%; margin: 0; }
-.game-page.crazyhouse .team-players-bar { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 6px; border: 0; border-radius: 4px; }
+.game-page.crazyhouse .team-players-bar { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 6px; border: 0; border-radius: var(--r-s); }
 @media (min-width: 1025px) {
   .game-page.crazyhouse { max-width: calc(max(440px, 100dvh - 250px) + 274px); margin-inline: auto; }
   .game-page.crazyhouse .game-layout { grid-template-columns: minmax(0, 1fr) 260px; }
@@ -1792,7 +1792,7 @@ function resultHeadline(): string {
 .member-pill.active-turn {
   border-color: var(--accent);
   background: var(--accent-soft);
-  box-shadow: 0 0 0 1.5px var(--accent-2);
+  box-shadow: inset 0 0 0 1px var(--accent-2);
 }
 
 .member-role {
@@ -1931,6 +1931,7 @@ function resultHeadline(): string {
 
 /* ================= САЙДБАР ================= */
 .game-sidebar {
+  --panel-pad: var(--gap-s);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1946,7 +1947,7 @@ function resultHeadline(): string {
 }
 
 .queue-head {
-  padding: 5px 10px;
+  padding: var(--gap-xs) var(--panel-pad);
   min-height: 26px;
   display: flex;
   align-items: center;
@@ -1962,7 +1963,7 @@ function resultHeadline(): string {
 }
 
 .queue-body {
-  padding: 5px 8px;
+  padding: var(--gap-xs) var(--panel-pad);
   display: flex;
   flex-direction: column;
 }
@@ -1970,7 +1971,7 @@ function resultHeadline(): string {
 .queue-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--gap-xxs);
   margin: 0;
 }
 
@@ -2005,7 +2006,7 @@ function resultHeadline(): string {
 .queue-color-tag {
   display: inline-flex;
   align-items: center;
-  gap: 3.5px;
+  gap: var(--gap-xxs);
   padding: 1px 5px;
   border-radius: var(--r-xs);
   font-size: 10px;
@@ -2130,6 +2131,7 @@ function resultHeadline(): string {
 
 .opening-badges {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
@@ -2209,7 +2211,7 @@ function resultHeadline(): string {
   display: flex;
   height: 5px;
   width: 100%;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   overflow: hidden;
   background: var(--surface-3);
 }
@@ -2244,7 +2246,7 @@ function resultHeadline(): string {
   font-size: 10.5px;
   font-weight: 700;
   padding: 0 5px;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
 }
 
 .material-badge.mat-w {
@@ -2259,7 +2261,7 @@ function resultHeadline(): string {
 }
 
 .opening-body {
-  padding: 12px;
+  padding: var(--panel-pad);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2444,7 +2446,7 @@ function resultHeadline(): string {
 .promotion-column {
   background: var(--surface);
   border: 2px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--r-s);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
   overflow: hidden;
 }
@@ -2506,7 +2508,7 @@ function resultHeadline(): string {
   font-size: 12px;
   font-weight: 700;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .rating-delta.plus {
@@ -2661,7 +2663,7 @@ function resultHeadline(): string {
 }
 @media (max-width: 640px) {
   .team-players-bar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); height: 34px; min-height: 34px; gap: 3px; }
-  .member-pill.compact { padding-inline: 0; border: 0; background: transparent; }
+  .member-pill.compact { padding-inline: var(--gap-xxs); border: 0; background: transparent; }
   .clock-display.center { min-width: 48px; padding-inline: 3px; }
   .side-clock-group { gap: 2px; }
   .member-role, .slot-num, .turn-chip, .member-rating, .member-pill .badge { display: none; }

@@ -117,10 +117,19 @@ watch(mode, load, { immediate: true });
   </section>
 </template>
 <style scoped>
-.rating-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px; }
-.rating-tabs button { flex: 1 1 auto; }
+.rating-tabs {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--gap-xs);
+  padding: var(--panel-pad);
+}
+.rating-tabs button {
+  min-height: var(--control-size);
+  padding-inline: var(--gap-xs);
+  white-space: normal;
+}
 h1 { font-size: 22px; }
-.leaderboard-panel .rating-rules { padding: 0 16px 16px; }
+.leaderboard-panel .rating-rules { padding-top: 0; }
 .rating-rules p { margin: 0; font-size: 14px; color: var(--ink-2); }
 .table-wrap { overflow-x: auto; }
 table { min-width: 560px; }
@@ -128,5 +137,10 @@ td { text-align: right; font-variant-numeric: tabular-nums; }
 td:nth-child(2) { text-align: left; overflow-wrap: anywhere; min-width: 140px; }
 .rating-cell { white-space: nowrap; }
 .provisional { margin-left: 4px; color: var(--ink-3); cursor: help; }
-@media (max-width: 560px) { .rating-tabs { display: grid; grid-template-columns: 1fr 1fr; } .rating-tabs button:first-child { grid-column: 1 / -1; } }
+@media (max-width: 1180px) {
+  .rating-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .rating-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>

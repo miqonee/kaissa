@@ -54,6 +54,6 @@ details[open] .disclosure { transform: rotate(180deg); }
 .position p { margin: 0; }
 .position p span, .variation { color: var(--ink-2); }
 .position-eval { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
-.eval-bar { height: 4px; overflow: hidden; background: #302c26; border: 1px solid var(--line-2); border-radius: 4px; }
+.eval-bar { height: 4px; overflow: hidden; background: #302c26; border: 1px solid var(--line-2); border-radius: var(--r-pill); }
 .eval-bar i { display: block; height: 100%; background: #fff9ec; }
 </style>

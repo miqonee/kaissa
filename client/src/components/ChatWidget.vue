@@ -249,7 +249,7 @@ defineExpose({ toggleOpen });
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--surface, #1c2128);
   border: 1px solid var(--line-2, rgba(255, 255, 255, 0.14));
   color: var(--ink, #f0f4f8);
@@ -268,7 +268,7 @@ defineExpose({ toggleOpen });
   font-size: 11px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .chat-drawer {
@@ -282,7 +282,7 @@ defineExpose({ toggleOpen });
   background: var(--surface, rgba(20, 24, 31, 0.96));
   backdrop-filter: blur(12px);
   border: 1px solid var(--line-2, rgba(255, 255, 255, 0.15));
-  border-radius: 12px;
+  border-radius: var(--r-m);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
   overflow: hidden;
   z-index: 65;
@@ -292,7 +292,7 @@ defineExpose({ toggleOpen });
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px;
+  padding: var(--gap-xs) var(--gap-s);
   border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.1));
 }
 
@@ -306,7 +306,7 @@ defineExpose({ toggleOpen });
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-s);
   background: transparent;
   border: 1px solid transparent;
   color: var(--ink-3, #9ca3af);
@@ -335,7 +335,7 @@ defineExpose({ toggleOpen });
 .drawer-log {
   flex: 1;
   overflow-y: auto;
-  padding: 10px 12px;
+  padding: var(--gap-s);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -355,7 +355,7 @@ defineExpose({ toggleOpen });
 .drawer-input-row {
   display: flex;
   gap: 6px;
-  padding: 8px 10px;
+  padding: var(--gap-xs) var(--gap-s);
   border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
 }
 

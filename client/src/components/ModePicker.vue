@@ -189,11 +189,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .mode-picker { min-width: 0; width: 100%; }
-.mode-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: var(--control-size); padding: 0 12px; background: var(--surface-inset); border-color: var(--line-2); text-align: left; }
+.mode-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-s); width: 100%; height: var(--control-size); padding: 0 var(--gap-s); background: var(--surface-inset); border-color: var(--line-2); text-align: left; }
 .mode-trigger > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mode-trigger > svg { flex: none; color: var(--ink-2); }
 .mode-popup { position: fixed; z-index: 1200; display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: var(--r-m); background: var(--surface); box-shadow: var(--shadow-l); }
-.mode-menu-head { display: flex; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); flex: none; }
+.mode-menu-head { display: flex; align-items: center; gap: var(--gap-xs); padding: var(--gap-xs); border-bottom: 1px solid var(--line); flex: none; }
 .mode-menu-head input { width: 100%; min-width: 0; font-size: 13px; height: 36px; }
 .mode-close { flex: none; min-width: 36px; height: 36px; padding: 0; justify-content: center; }
 .mode-menu-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); min-height: 0; overflow: hidden; }
@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
 .mode-option small { font-size: 10px; line-height: 1.4; color: var(--ink-2); }
 .mode-option svg { flex: none; }
 .mode-info { display: none; }
-.mode-detail { min-width: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--surface-inset); border-left: 1px solid var(--line); }
+.mode-detail { min-width: 0; overflow-y: auto; padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--gap-xs); background: var(--surface-inset); border-left: 1px solid var(--line); }
 .mode-detail h3 { margin: 0; font-size: 15px; }
 .mode-players, .mode-summary { font-size: 11px; color: var(--ink-2); margin: 0; line-height: 1.5; }
 .mode-detail > a { font-size: 12px; align-self: flex-start; }

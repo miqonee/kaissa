@@ -15,10 +15,10 @@
 .breadcrumbs {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap-xs);
   font-size: 13px;
   color: var(--ink-3);
-  margin-bottom: -12px;
+  margin-bottom: calc(-1 * var(--gap-xs));
   flex-wrap: wrap;
 }
 
@@ -60,6 +60,15 @@
   flex-wrap: wrap;
 }
 
+.article-hero > .badge { align-self: flex-start; }
+
+.content-page .button,
+.content-page .cta-buttons button {
+  min-height: var(--control-size);
+  white-space: normal;
+  text-align: center;
+}
+
 .article-hero h1 {
   font-size: 32px;
   line-height: 1.22;
@@ -86,32 +95,35 @@
 .article-content {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: var(--gap-xl);
+}
+
+@media (max-width: 640px) {
+  .content-page, .article-content { gap: var(--gap-l); }
+  .article-hero { gap: var(--gap-s); padding-bottom: var(--gap-m); }
 }
 
 .article-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--section-gap);
 }
 
 .article-section h2 {
   font-size: 23px;
   line-height: 1.3;
   color: var(--ink);
-  padding-bottom: 8px;
+  padding-bottom: var(--gap-xs);
   border-bottom: 1px solid var(--line);
-  margin-top: 8px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--gap-xs);
 }
 
 .article-section h3 {
   font-size: 17px;
   font-weight: 600;
   color: var(--ink);
-  margin-top: 8px;
   font-family: var(--font-ui);
 }
 
@@ -125,10 +137,10 @@
 .article-section ul,
 .article-section ol {
   margin: 0;
-  padding-left: 24px;
+  padding-left: var(--gap-l);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--gap-xs);
   font-size: 15px;
   line-height: 1.6;
   color: var(--ink);
@@ -144,7 +156,7 @@
   background: var(--surface-2);
   border-left: 4px solid var(--accent);
   border-radius: 0 var(--r-s) var(--r-s) 0;
-  padding: 16px 20px;
+  padding: var(--panel-pad);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -155,8 +167,7 @@
 .diagrams-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 20px;
-  margin: 8px 0;
+  gap: var(--section-gap);
 }
 
 @media (max-width: 700px) {
@@ -172,10 +183,10 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-m);
-  padding: 18px;
+  padding: var(--panel-pad);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--gap-s);
   box-shadow: var(--shadow-s);
 }
 
@@ -183,7 +194,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--gap-xs);
 }
 
 .diagram-title {
@@ -205,7 +216,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--gap-xs);
   padding: 6px 12px;
   background: var(--surface-2);
   border-radius: var(--r-s);
@@ -244,7 +255,7 @@
 .diagram-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--gap-xs);
   justify-content: center;
 }
 
@@ -261,12 +272,12 @@
 .faq-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--gap-xs);
 }
 
 .faq-item {
   border: 1px solid var(--line);
-  border-radius: var(--r-s);
+  border-radius: var(--r-m);
   background: var(--surface);
   overflow: hidden;
   transition: border-color var(--t-fast);
@@ -277,7 +288,8 @@
 }
 
 .faq-question {
-  padding: 14px 18px;
+  padding: var(--gap-s) var(--panel-pad);
+  gap: var(--gap-s);
   font-weight: 600;
   font-size: 15px;
   color: var(--ink);
@@ -311,7 +323,7 @@
 }
 
 .faq-answer {
-  padding: 0 18px 16px;
+  padding: 0 var(--panel-pad) var(--panel-pad);
   font-size: 14.5px;
   line-height: 1.6;
   color: var(--ink-2);
@@ -327,10 +339,10 @@
   background: linear-gradient(135deg, var(--surface) 0%, color-mix(in srgb, var(--felt) 14%, var(--surface)) 100%);
   border: 1px solid color-mix(in srgb, var(--felt) 35%, var(--line));
   border-radius: var(--r-m);
-  padding: 28px 24px;
+  padding: var(--modal-pad);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--section-gap);
   align-items: center;
   text-align: center;
   box-shadow: var(--shadow-s);
@@ -355,7 +367,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--gap-s);
   flex-wrap: wrap;
   width: 100%;
 }
@@ -365,24 +377,24 @@
 .related-section {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--gap-s);
 }
 
 .related-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
+  gap: var(--section-gap);
 }
 
 .related-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-s);
-  padding: 16px 18px;
+  border-radius: var(--r-m);
+  padding: var(--panel-pad);
   text-decoration: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--gap-xs);
   transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 

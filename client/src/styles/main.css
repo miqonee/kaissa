@@ -123,8 +123,7 @@ button.small,
 .button.small {
   padding: 4px 10px;
   font-size: 12px;
-  border-radius: var(--r-xs);
-  gap: 4px;
+  gap: var(--gap-xxs);
 }
 
 button.big,
@@ -157,7 +156,7 @@ select,
 textarea {
   font-family: var(--font-ui);
   font-size: 14px;
-  padding: 8px 11px;
+  padding: var(--gap-xs) var(--gap-s);
   border: 1px solid var(--line-2);
   border-radius: var(--r-s);
   background: var(--surface-inset);
@@ -179,12 +178,19 @@ textarea::placeholder {
   color: var(--ink-3);
 }
 
+.form-row > input,
+.form-row > select,
+.modal-foot > button,
+.modal-foot > .button {
+  min-height: var(--control-size);
+}
+
 .field-label {
   display: block;
   font-size: 12.5px;
   font-weight: 500;
   color: var(--ink-2);
-  margin-bottom: 5px;
+  margin-bottom: var(--gap-xxs);
 }
 
 .form-row {
@@ -214,7 +220,7 @@ textarea::placeholder {
 }
 
 .panel .panel-head {
-  padding: 12px var(--gap-m);
+  padding: var(--gap-s) var(--panel-pad);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -236,7 +242,7 @@ textarea::placeholder {
 }
 
 .panel .panel-body {
-  padding: var(--gap-m);
+  padding: var(--panel-pad);
 }
 
 .panel .panel-body.tight {
@@ -308,12 +314,12 @@ td strong.player-name {
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--gap-xxs);
   border: 1px solid var(--line-2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: 11.5px;
   font-weight: 500;
-  padding: 2px 9px;
+  padding: 2px var(--gap-xs);
   color: var(--ink-2);
   background: var(--surface-inset);
   white-space: nowrap;
@@ -444,7 +450,7 @@ td strong.player-name {
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  padding: 16px;
+  padding: var(--page-gutter);
 }
 
 .modal {
@@ -461,7 +467,7 @@ td strong.player-name {
 }
 
 .modal-head {
-  padding: 14px 22px;
+  padding: var(--gap-s) var(--modal-pad);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -479,7 +485,10 @@ td strong.player-name {
   border: none;
   color: var(--ink-3);
   cursor: pointer;
-  padding: 6px;
+  padding: 0;
+  width: var(--control-small);
+  height: var(--control-small);
+  flex: none;
   border-radius: var(--r-s);
   display: inline-flex;
   align-items: center;
@@ -493,19 +502,25 @@ td strong.player-name {
 }
 
 .modal-body {
-  padding: var(--gap-l);
+  padding: var(--modal-pad);
 }
 
 .modal-body.flush {
   padding: 0;
 }
 
+.modal .button,
+.modal-foot > button {
+  white-space: normal;
+  text-align: center;
+}
+
 .modal-foot {
-  padding: 14px 22px;
+  padding: var(--gap-s) var(--modal-pad);
   border-top: 1px solid var(--line);
   display: flex;
   justify-content: flex-end;
-  gap: var(--gap-s);
+  gap: var(--gap-xs);
   background: var(--surface-2);
   flex-wrap: wrap;
   flex-shrink: 0;
@@ -598,7 +613,7 @@ td strong.player-name {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   padding: 0 4px;
   line-height: 1.2;
 }

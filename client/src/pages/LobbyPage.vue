@@ -462,12 +462,10 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
                 :class="{ 'is-ready': p.ready, 'is-me': p.userId === me?.id }"
               >
                 <div class="slot-idx mono">{{ i + 1 }}</div>
-                <div class="slot-avatar">
-                  <span class="dot" :class="{ on: p.online }" :title="p.online ? (i18n.locale === 'en' ? 'Online' : 'В сети') : (i18n.locale === 'en' ? 'Offline' : 'Не в сети')"></span>
-                </div>
                 <div class="slot-info">
                   <div class="slot-name-row">
                     <span class="slot-name">{{ p.username }}</span>
+                    <span class="dot" :class="{ on: p.online }" :title="p.online ? (i18n.locale === 'en' ? 'Online' : 'В сети') : (i18n.locale === 'en' ? 'Offline' : 'Не в сети')"></span>
                     <span v-if="p.host" class="host-crown" :title="i18n.locale === 'en' ? 'Table creator' : 'Создатель стола'">
                       <AppIcon name="crown" :size="12" /> {{ i18n.locale === 'en' ? 'Host' : 'Хост' }}
                     </span>
@@ -492,7 +490,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
                       {{ lobby.mode === 'bughouse' ? (i18n.locale === 'en' ? 'Team 2' : 'Команда 2') : (i18n.locale === 'en' ? 'Black' : 'Чёрные') }} ({{ team2Count }}/{{ capacity / 2 }})
                     </button>
                   </div>
-                  <span class="slot-rating mono dim">{{ p.isGuest ? (i18n.locale === 'en' ? 'Guest · training games' : 'Гость · тренировочные партии') : p.isBot ? (i18n.locale === 'en' ? `Bot strength: ${p.rating}` : `Уровень бота: ${p.rating}`) : `Elo · ${modeLabel(lobby.mode)}: ${p.rating}` }}</span>
+                  <span class="slot-rating dim">{{ p.isGuest ? (i18n.locale === 'en' ? 'Guest · training games' : 'Гость · тренировочные партии') : p.isBot ? (i18n.locale === 'en' ? `Bot strength: ${p.rating}` : `Уровень бота: ${p.rating}`) : `Elo · ${modeLabel(lobby.mode)}: ${p.rating}` }}</span>
                 </div>
 
                 <div class="slot-status">
@@ -661,7 +659,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
         <!-- Чат лобби -->
         <section class="panel chat-panel">
           <div class="panel-head">
-            <h3>{{ i18n.t.lobby.chatTitle }}</h3>
+            <h2>{{ i18n.t.lobby.chatTitle }}</h2>
             <span class="hint">{{ chat.length }} {{ i18n.locale === 'en' ? 'messages' : 'сообщений' }}</span>
           </div>
           <div class="panel-body chat-body">
@@ -699,29 +697,25 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .lobby-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--section-gap);
 }
 
 .lobby-hero {
-  padding: 22px 28px;
+  padding: var(--panel-pad);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
+  gap: var(--gap-m);
   flex-wrap: wrap;
   border-color: color-mix(in srgb, var(--accent-2) 30%, var(--line));
 }
 
-.hero-title-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
-}
+.hero-left { flex: 1 1 300px; min-width: 0; }
 
 .hero-title-row h1 {
   font-size: 24px;
+  overflow-wrap: anywhere;
+  margin-bottom: var(--gap-xxs);
 }
 
 .hero-desc {
@@ -735,7 +729,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   grid-template-areas: "actions code";
   grid-template-columns: auto auto;
   align-items: center;
-  gap: 16px;
+  gap: var(--gap-m);
   min-width: 0;
 }
 .code-main {
@@ -743,17 +737,19 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: var(--gap-xxs);
 }
 @media (max-width: 640px) {
   .code-box {
     grid-template-areas: "code" "actions";
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: var(--gap-xs);
     width: 100%;
   }
-  .code-main { align-items: flex-start; }
+  .code-main { align-items: stretch; }
+  .code-display { justify-content: center; }
   .code-box .code-actions { flex-direction: row; flex-wrap: wrap; }
+  .code-actions button { flex: 1 0 auto; }
 }
 
 .code-label {
@@ -767,19 +763,18 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .code-display {
   background: var(--surface-inset);
   border: 2px dashed var(--accent-2);
-  padding: 8px 18px;
-  border-radius: var(--r-m);
+  padding: var(--gap-xs) var(--gap-m);
+  border-radius: var(--r-s);
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 10px;
-  transition: all 0.15s;
+  gap: var(--gap-xs);
+  transition: background var(--t-fast), border-color var(--t-fast);
 }
 
 .code-display:hover {
   background: color-mix(in srgb, var(--accent-2) 12%, var(--surface-inset));
   border-color: var(--accent);
-  transform: scale(1.02);
 }
 
 .code-text {
@@ -799,52 +794,49 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: var(--gap-xxs);
 }
+
+.code-actions button { min-height: var(--control-small); }
 
 /* Сетка страницы: панели равной высоты */
 .lobby-layout {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--section-gap);
   align-items: stretch;
 }
-@media (max-width: 900px) {
-  .lobby-layout {
-    grid-template-columns: 1fr;
-  }
-}
 
-.players-panel,
-.chat-panel {
+.lobby-primary,
+.lobby-secondary {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  gap: var(--section-gap);
+  min-width: 0;
 }
 
-.players-panel > .panel-body,
-.chat-panel > .panel-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
+.lobby-page .panel-head { min-height: 48px; }
+.mode-panel,
+.time-control-panel,
+.start-bar { padding: var(--panel-pad); }
 
 /* Слоты */
 .slots {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-xs);
 }
 
 .slot-card {
-  display: flex;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
+  gap: var(--gap-s);
+  padding: var(--gap-s);
   border: 1px solid var(--line);
-  border-radius: var(--r-m);
+  border-radius: var(--r-s);
   background: var(--surface-inset);
-  transition: all 0.15s;
+  transition: border-color var(--t-fast), background var(--t-fast);
 }
 
 .slot-card.is-ready {
@@ -853,31 +845,36 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 }
 
 .slot-card.is-me {
-  box-shadow: inset 0 0 0 1.5px var(--accent-2);
+  border-color: var(--accent-2);
 }
 
 .slot-idx {
   font-size: 16px;
   font-weight: 700;
   color: var(--ink-3);
-  width: 20px;
+  text-align: center;
 }
 
 .slot-info {
-  flex: 1;
   min-width: 0;
+  display: grid;
+  gap: var(--gap-xxs);
 }
 
 .slot-name-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap-xs);
 }
 
 .slot-name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
+
+.slot-rating { font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .host-crown {
   display: inline-flex;
@@ -894,8 +891,10 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .slot-status {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--gap-xs);
+  max-width: 190px;
 }
 
 .ready-badge {
@@ -903,8 +902,8 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 4px 12px;
-  border-radius: 999px;
+  padding: var(--gap-xxs) var(--gap-xs);
+  border-radius: var(--r-pill);
   font-size: 12px;
   font-weight: 600;
   border: 1px solid;
@@ -931,13 +930,9 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   opacity: 0.75;
 }
 
-.add-bot-slot-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  font-size: 11.5px;
-  border-radius: var(--r-xs);
+.slot-card .add-bot-slot-btn {
+  min-height: var(--control-small);
+  padding-inline: var(--gap-xs);
   border: 1px dashed var(--line-2);
   color: var(--ink-2);
   background: var(--surface);
@@ -945,34 +940,37 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   transition: all 0.15s ease;
 }
 
-.add-bot-slot-btn:hover {
+.slot-card .add-bot-slot-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
   background: var(--surface-2);
 }
 
 .lobby-tools {
-  margin-top: 16px;
+  margin-top: var(--gap-m);
   display: flex;
-  gap: 10px;
+  gap: var(--gap-xs);
 }
 
 /* Чат */
 .chat-panel {
   display: flex;
   flex-direction: column;
+  height: 280px;
+  min-height: 0;
 }
 
 .chat-body {
   flex: 1;
-  height: auto;
-  min-height: 320px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .chat-log {
   flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1000,24 +998,18 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 
 .empty-chat {
   margin: auto;
+  text-align: center;
   font-size: 13px;
 }
 
 .chat-input-row {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--gap-xs);
+  margin-top: var(--gap-s);
+  min-height: var(--control-size);
 }
 
-/* Старт-бар */
-.start-bar {
-  padding: 16px 24px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
+.chat-input-row input { min-width: 0; flex: 1; }
 
 .start-info p {
   margin: 0;
@@ -1034,21 +1026,8 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   font-weight: 600;
 }
 
-.start-btns {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .ready-toggle-btn {
-  padding: 9px 18px;
-  font-size: 14px;
   font-weight: 600;
-  border-color: var(--line-2);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
 }
 
 .ready-toggle-btn.active {
@@ -1088,11 +1067,9 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   justify-content: space-between;
   align-items: center;
   background: color-mix(in srgb, var(--accent) 10%, var(--surface-inset));
-  border: 1px solid var(--accent-2);
-  border-radius: var(--r-m);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: var(--gap-s) var(--panel-pad);
+  gap: var(--gap-s);
 }
 
 .countdown-chip {
@@ -1122,42 +1099,37 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
   color: var(--accent-2);
   border: 1px solid var(--accent-2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 2px 8px;
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
 }
 
-.team-mode-selector {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
+.team-mode-selector,
 .tc-selector {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-xs) var(--gap-s);
 }
 
-.team-mode-pills, .team-picker, .tc-pills {
-  display: inline-flex;
+.team-mode-selector { margin-bottom: var(--gap-s); }
+
+.team-mode-pills,
+.team-picker,
+.tc-pills {
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--gap-xs);
 }
 
 .pill {
-  padding: 3px 9px;
-  border-radius: 999px;
+  min-height: var(--control-small);
+  padding: var(--gap-xxs) var(--gap-xs);
   border: 1px solid var(--line);
   background: var(--surface-inset);
-  cursor: pointer;
   font-size: 12px;
-  transition: all 0.15s;
 }
 
 .pill.active {
@@ -1166,62 +1138,27 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   border-color: var(--accent-2);
 }
 
-.toast {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--surface-2);
-  color: var(--ink);
-  border: 1px solid var(--accent-2);
-  border-radius: var(--r-m);
-  padding: 12px 20px;
-  box-shadow: var(--shadow-l);
-  z-index: 2000;
-  font-size: 14px;
-}
-</style>
-
-<style scoped>
-.lobby-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; gap: 20px; }
-.lobby-primary, .lobby-secondary { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.mode-panel, .time-control-panel { padding: 16px 20px; }
-.mode-panel .tc-selector, .time-control-panel { margin-bottom: 0; }
-.mode-selector select { flex: 1; min-width: 0; }
-.players-panel { height: auto; }
 .lobby-mode-preview { min-width: 0; overflow: hidden; }
-.lobby-mode-preview > .panel-head { height: 52px; min-height: 52px; }
+.lobby-mode-preview > .panel-head { flex-wrap: nowrap; }
 .lobby-mode-preview > .panel-head h2 { font-size: 16px; white-space: nowrap; }
 .lobby-mode-preview > .panel-head .hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.preview-frame { height: 252px; display: flex; align-items: center; justify-content: center; padding: 8px 16px; background: var(--surface-inset); border-bottom: 1px solid var(--line); }
+.preview-frame { height: 252px; display: flex; align-items: center; justify-content: center; padding: var(--gap-xs) var(--panel-pad); background: var(--surface-inset); border-bottom: 1px solid var(--line); }
 .preview-frame :deep(.mode-preview) { max-width: 440px; }
 .preview-frame :deep(.multi-board-wrap:not(.double)) { width: min(100%, 225px); height: auto; aspect-ratio: 1; }
 .preview-frame :deep(.standard-boards svg) { max-height: 220px; }
 .preview-frame :deep(.bughouse .standard-boards svg) { max-width: 195px; }
-.preview-description { padding: 10px 16px; min-height: 98px; }
+.preview-description { padding: var(--gap-s) var(--panel-pad); }
 .preview-description strong { font-size: 12px; }
 .preview-description p { margin: 4px 0 0; font-size: 12px; line-height: 1.35; color: var(--ink-2); }
-.chat-panel { height: 280px; min-height: 0; overflow: hidden; }
-.chat-panel > .chat-body { min-height: 0; overflow: hidden; }
-.chat-log { min-height: 0; overscroll-behavior: contain; }
-.chat-input-row { flex: none; }
-.chat-input-row input { min-width: 0; flex: 1; }
-.start-section { overflow: hidden; }
-.start-section .auto-lobby-banner { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
-.start-bar { padding: 16px 20px; }
-.start-btns { flex-wrap: wrap; gap: 8px; }
 .start-info .countdown-live-hint { margin-bottom: 6px; }
-.slot-name { overflow-wrap: anywhere; }
-.slot-name-row { flex-wrap: wrap; }
-.slot-status { flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }
 @media (width > 900px) {
   .lobby-primary .start-section { margin-top: auto; }
-  .preview-description { height: 98px; overflow-y: auto; overscroll-behavior: contain; }
+  .preview-description { min-height: 98px; }
   /* Messages scroll inside the chat rather than determining the height of both columns. */
   .lobby-secondary .chat-panel { flex: 1 0 0; height: auto; min-height: 220px; contain: size; }
 }
 @media (max-width: 900px) {
-  .lobby-layout { display: flex; flex-direction: column; gap: 16px; }
+  .lobby-layout { display: flex; flex-direction: column; }
   .lobby-primary, .lobby-secondary { display: contents; }
   .lobby-layout > *, .lobby-primary > *, .lobby-secondary > * { min-width: 0; width: 100%; }
   .mode-panel { order: 1; }
@@ -1231,47 +1168,46 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   .start-section { order: 5; }
   .chat-panel { order: 6; }
 }
-@media (max-width: 480px) {
-  .lobby-page { gap: 14px; }
-  .lobby-hero { padding: 16px; gap: 16px; }
-  .hero-title-row h1 { font-size: 21px; }
-  .code-actions { flex-wrap: wrap; }
-  .mode-panel, .time-control-panel, .start-bar { padding: 14px; }
-  .preview-frame { height: auto; min-height: clamp(208px, 62vw, 252px); padding: 8px 10px; }
-  .preview-description { padding: 10px 14px; }
-  .slot-card { padding: 10px; gap: 7px; flex-wrap: wrap; }
-  .slot-idx { width: 14px; }
-  .slot-info { flex: 1; min-width: 130px; }
-  .slot-status { max-width: 100%; margin-left: auto; gap: 6px; }
-  .slot-name { font-size: 14px; }
-  .start-btns { width: 100%; }
-  .start-btns > button { flex: 1; }
-  .chat-panel { height: 270px; }
-  .auto-lobby-banner { align-items: flex-start; padding: 12px 14px; }
+@media (max-width: 640px) {
+  .hero-title-row h1 { font-size: 20px; }
+  .preview-frame { height: auto; min-height: clamp(208px, 62vw, 252px); }
+  .team-mode-pills, .tc-pills { width: 100%; }
+  .team-mode-pills .pill, .tc-pills .pill { flex: 1 0 auto; }
+  .auto-lobby-banner { align-items: flex-start; }
   .pause-btn { flex: none; }
 }
-.setting-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+
+@media (max-width: 480px) {
+  .tc-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tc-pills .current-time-control { grid-column: 1 / -1; }
+  .tc-pills .pill:last-child { grid-column: span 2; }
+  .slot-card { padding: var(--gap-xs); gap: var(--gap-xs); }
+  .slot-card:not(.empty-slot) { grid-template-columns: 16px minmax(0, 1fr); }
+  .slot-status { grid-column: 2; justify-content: flex-start; max-width: none; }
+  .slot-card:not(.empty-slot) .slot-idx { align-self: start; }
+  .team-mode-pills .pill { padding-inline: var(--gap-xxs); }
+  .empty-slot .slot-name { font-size: 13px; }
+}
+
+.setting-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-s); margin-bottom: var(--gap-xs); }
 .setting-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .mode-rules { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-3); text-decoration: none; }
 .mode-rules:hover { color: var(--accent); text-decoration: underline; }
-.lobby-shuffle { display: grid; gap: 5px; margin-top: 9px; }
+.lobby-shuffle { display: grid; gap: var(--gap-xxs); margin-top: var(--gap-xs); }
 .lobby-shuffle small { font-size: 11.5px; line-height: 1.4; }
 .mode-select-wrap { position: relative; min-width: 0; }
-.mode-select-wrap select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; min-height: 42px; padding: 9px 40px 9px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-inset); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-overflow: ellipsis; }
+.mode-select-wrap select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; min-height: var(--control-size); padding: var(--gap-xs) 40px var(--gap-xs) var(--gap-s); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-inset); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-overflow: ellipsis; }
 .mode-select-wrap select:hover:not(:disabled) { border-color: var(--line-2); background: var(--surface-2); }
 .mode-select-wrap select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mode-select-wrap.disabled select { cursor: default; opacity: .65; }
 .mode-chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
-.time-control-panel { flex-direction: column; align-items: flex-start; gap: 10px; }
-.time-control-panel .tc-pills { min-width: 0; }
 .time-control-panel.is-readonly { flex-direction: row; align-items: center; justify-content: space-between; min-height: 60px; }
-.current-time-control { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--surface-inset); color: var(--ink); font-size: 13px; }
-@media (width > 900px) { .time-control-panel { flex-flow: row wrap; align-items: center; gap: 8px 12px; } }
+.current-time-control { display: inline-flex; align-items: center; min-height: var(--control-small); padding: var(--gap-xxs) var(--gap-xs); border-radius: var(--r-s); border: 1px solid var(--line); background: var(--surface-inset); color: var(--ink); font-size: 13px; }
 .start-section { border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); }
 .start-section.phase-ready { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
 .start-section.phase-error { border-color: var(--danger, #ef4444); }
-.start-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.start-heading-row { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+.start-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-s); }
+.start-heading-row { display: flex; align-items: center; gap: var(--gap-xs); margin-bottom: var(--gap-xs); }
 .phase-ready .start-heading-row { margin-bottom: 0; }
 .phase-ready .start-heading-row h2 { font-size: 14px; color: var(--ok); }
 .start-heading-row h2 { font-size: 16px; font-weight: 650; line-height: 1.3; margin: 0; }
@@ -1281,14 +1217,14 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .phase-error .start-state-icon { color: var(--danger, #ef4444); }
 .start-info p { font-size: 12px; line-height: 1.5; }
 .start-info .start-detail { color: var(--ink-2); }
-.start-btns { display: flex; align-items: stretch; gap: 8px; width: 100%; }
-.start-btns > button { min-height: 42px; border-radius: var(--r-s); display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; }
-.start-btns .ready-toggle-btn { flex: 1; padding: 9px 12px; white-space: normal; background: var(--surface); }
+.start-btns { display: flex; align-items: stretch; flex-wrap: wrap; gap: var(--gap-xs); width: 100%; }
+.start-btns > button { min-height: var(--control-size); gap: var(--gap-xs); font-size: 13px; white-space: normal; }
+.start-btns .ready-toggle-btn { flex: 1; padding: var(--gap-xs) var(--gap-s); white-space: normal; background: var(--surface); }
 .start-btns .ready-toggle-btn.active { background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
-.start-btns .start-game-btn, .start-btns .cancel-start-btn { flex: 1.35; padding: 9px 16px; font-weight: 650; }
+.start-btns .start-game-btn, .start-btns .cancel-start-btn { flex: 1.35; padding: var(--gap-xs) var(--gap-m); font-weight: 650; }
 .start-btns .ready-prominent { background: var(--accent); color: var(--surface); border-color: var(--accent); }
 .start-game-btn:disabled { opacity: .45; cursor: not-allowed; }
 .start-btns > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 480px) { .start-heading-row h2 { font-size: 15px; } .start-btns > button { padding-inline: 9px; } }
+@media (max-width: 480px) { .start-heading-row h2 { font-size: 15px; } .start-btns > button { padding-inline: var(--gap-xs); } }
 @media (prefers-reduced-motion: reduce) { .countdown-live-hint { animation: none; } }
 </style>

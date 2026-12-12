@@ -22,7 +22,8 @@ usePageSeo({ path: '/rules/double' });
 </template>
 
 <style scoped>
-.double-preview { max-width: 850px; margin: 24px auto; padding: 20px; border-radius: var(--r-m); background: var(--surface-inset); border: 1px solid var(--line); }
-figcaption, .source-link { color: var(--ink-2); font-size: 12px; line-height: 1.6; margin-top: 14px; }
-.double-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 24px 0; }
+.double-preview { max-width: 850px; margin: 0 auto; padding: var(--panel-pad); border-radius: var(--r-m); background: var(--surface-inset); border: 1px solid var(--line); }
+figcaption, .source-link { color: var(--ink-2); font-size: 12px; line-height: 1.6; margin: 0; }
+figcaption { margin-top: var(--gap-s); }
+.double-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--section-gap); }
 </style>

@@ -883,7 +883,7 @@ onBeforeUnmount(() => {
   z-index: 5;
   width: 184px;
   padding: 7px 10px;
-  border-radius: 10px;
+  border-radius: var(--r-m);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -978,7 +978,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
   font-weight: 700;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: rgba(251, 191, 36, 0.2);
   color: #fbbf24;
 }
@@ -1006,7 +1006,7 @@ onBeforeUnmount(() => {
 .you-tag {
   font-size: 10px;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: rgba(59, 130, 246, 0.22);
   color: #93c5fd;
 }
@@ -1027,7 +1027,7 @@ onBeforeUnmount(() => {
 .seat-status-tag {
   font-size: 11px;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -1039,9 +1039,10 @@ onBeforeUnmount(() => {
 
 .modal-actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: var(--gap-xs);
   justify-content: flex-end;
-  margin-top: 12px;
+  margin-top: var(--gap-s);
 }
 
 @media (max-width: 768px) {
@@ -1088,10 +1089,10 @@ onBeforeUnmount(() => {
 .board-stage.double .seat-card { overflow: visible; }
 .board-stage.double .seat-card:has(.seat-actions[open]) { z-index: 30; }
 .seat-actions { position: static; flex: none; }
-.seat-actions summary { cursor: pointer; list-style: none; min-width: 32px; min-height: 28px; display: grid; place-items: center; border-radius: 6px; font-size: 20px; line-height: 1; }
+.seat-actions summary { cursor: pointer; list-style: none; min-width: 32px; min-height: 28px; display: grid; place-items: center; border-radius: var(--r-s); font-size: 20px; line-height: 1; }
 .seat-actions summary::-webkit-details-marker { display: none; }
 .seat-actions summary:hover, .seat-actions summary:focus-visible { background: var(--surface-2); outline: 2px solid var(--accent); }
-.seat-actions-menu { position: absolute; right: 4px; top: 100%; width: max-content; max-width: calc(100% - 8px); box-sizing: border-box; z-index: 20; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px #0003; white-space: normal; }
+.seat-actions-menu { position: absolute; right: 4px; top: 100%; width: max-content; max-width: calc(100% - 8px); box-sizing: border-box; z-index: 20; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-s); box-shadow: 0 4px 16px #0003; white-space: normal; }
 /* A player's own team sits below the board: open towards the board, not
    outside the viewport (also important in the clipped landscape shell). */
 .double .pos-bottom-left .seat-actions-menu,

@@ -44,18 +44,23 @@ const i18n = useI18n();
   </aside>
 </template>
 <style scoped>
-.guest-notice.compact { margin:0 0 10px; padding:8px 12px; border-color:var(--line); }
+.guest-notice.compact {
+  margin: 0 0 var(--section-gap);
+  padding-block: var(--gap-xs);
+  border-color: var(--line);
+}
+.guest-notice .button { min-height: var(--control-small); }
 .compact strong { font-size:13px; font-weight:500; color:var(--ink-2); }
 .guest-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 18px;
+  gap: var(--gap-xs);
+  padding: var(--panel-pad);
   border: 1px solid var(--accent);
-  border-radius: 8px;
-  margin: 12px 0;
+  border-radius: var(--r-m);
+  margin: var(--section-gap) 0;
   background: var(--bg);
 }
 p {

@@ -168,22 +168,24 @@ h1 {
   font-size: 22px;
 }
 .history-controls {
-  padding: 16px;
+  padding: var(--panel-pad);
 }
 .scope-tabs {
   display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: var(--gap-xs);
+  margin-bottom: var(--gap-m);
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--gap-s);
 }
 .filters label {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  min-width: 0;
+  gap: var(--gap-xxs);
   font-size: 13px;
   flex: 1 1 150px;
 }
@@ -191,15 +193,20 @@ h1 {
 .filters input {
   width: 100%;
   min-width: 0;
+  min-height: var(--control-size);
 }
 .match-list {
   display: grid;
-  gap: 14px;
-  padding: 0 16px 16px;
+  gap: var(--section-gap);
+  padding: 0 var(--panel-pad) var(--panel-pad);
 }
-.history-controls details { margin-top: 12px; }
+.match-list:empty { padding: 0; }
+.history-controls details { margin-top: var(--gap-s); }
 .history-controls summary { cursor: pointer; color: var(--ink-2); padding: 6px 0; }
-.history-controls details .filters { margin-top: 8px; }
-.filter-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.filters input, .filters select { min-width: 0; min-height: 40px; }
+.history-controls details .filters { margin-top: var(--gap-xs); }
+.filter-actions { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-top: var(--gap-m); }
+.history-controls button { min-height: var(--control-size); }
+@media (max-width: 640px) {
+  .history-controls button { flex: 1; padding-inline: var(--gap-xs); white-space: normal; }
+}
 </style>

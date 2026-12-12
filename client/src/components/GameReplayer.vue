@@ -492,9 +492,9 @@ watch(movesList, (list, _, cleanup) => {
 .rp-speed { height: 26px; font: 500 12px/1 var(--font-mono); padding: 0 7px; border: 1px solid transparent; border-radius: var(--r-xs); background: transparent; color: var(--ink-2); }
 .rp-speed.active { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
 input.rp-range { width: 100%; min-width: 0; margin: 0; padding: 0; height: 28px; appearance: none; background: transparent; border: 0; cursor: pointer; }
-.rp-range::-webkit-slider-runnable-track { height: 4px; border-radius: 9px; background: linear-gradient(to right, var(--accent-2) var(--progress), var(--line) var(--progress)); }
-.rp-range::-moz-range-track { height: 4px; border-radius: 9px; background: var(--line); }
-.rp-range::-moz-range-progress { height: 4px; border-radius: 9px; background: var(--accent-2); }
+.rp-range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--r-pill); background: linear-gradient(to right, var(--accent-2) var(--progress), var(--line) var(--progress)); }
+.rp-range::-moz-range-track { height: 4px; border-radius: var(--r-pill); background: var(--line); }
+.rp-range::-moz-range-progress { height: 4px; border-radius: var(--r-pill); background: var(--accent-2); }
 .rp-range::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .rp-range::-moz-range-thumb { width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .rp-range:focus-visible, .rp-speed:focus-visible, .rp-move:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

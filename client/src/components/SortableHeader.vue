@@ -14,7 +14,7 @@ defineEmits<{ sort: [] }>();
 </template>
 
 <style scoped>
-.sort-button { display: inline-flex; align-items: center; justify-content: inherit; gap: 5px; width: 100%; min-height: 32px; padding: 0; border: 0; border-radius: 3px; background: transparent; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; }
+.sort-button { display: inline-flex; align-items: center; justify-content: inherit; gap: 5px; width: 100%; min-height: 32px; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; }
 .sort-button:hover { color: var(--ink); background: transparent; }
 .sort-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .sort-arrow { opacity: .6; font-size: 13px; }

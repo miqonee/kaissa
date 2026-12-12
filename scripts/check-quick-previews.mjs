@@ -9,13 +9,47 @@ await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.KAISSA_CHROMIUM_PATH ? { executablePath: process.env.KAISSA_CHROMIUM_PATH } : {}) });
 const modes = ['team', 'double', 'bughouse', 'crazyhouse', 'crazyhouse-team', 'three-player', 'four-player'];
 const errors = [], writes = [];
+async function checkHomeAlignment(page) {
+  const offsets = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const header = box('.topbar-inner');
+    const play = box('.play-panel');
+    const heading = box('.open-tables-head');
+    const panel = box('.tables-panel');
+    const tables = box('.tables-body');
+    const create = box('.table-create-actions button');
+    const join = box('.quick-join');
+    const empty = document.querySelector('.empty-tables')?.getBoundingClientRect();
+    const live = box('.live-col .panel-head');
+    const modes = box('.mode-options');
+    const action = box('.quick-action');
+    return {
+      left: play.left - header.left,
+      right: play.right - header.right,
+      footer: box('.footer-bottom-inner').left - header.left,
+      columns: live.left > heading.left ? live.top - heading.top : 0,
+      horizontalModes: modes.width ? modes.height - action.height : 0,
+      headerInsets: box('#open-lobbies-heading').left - heading.left - (heading.right - join.right),
+      joinHeight: join.height - action.height,
+      createHeight: create.height - action.height,
+      createCenter: (create.left + create.right - tables.left - tables.right) / 2,
+      emptyHeight: empty && live.left > heading.left ? panel.height - panel.width * 5 / 8 : 0,
+      emptyCenter: empty ? (empty.top - tables.top) - (tables.bottom - create.bottom) : 0,
+    };
+  });
+  assert(Object.values(offsets).every(offset => Math.abs(offset) <= 1), JSON.stringify(offsets));
+}
 try {
   for (const touch of [false, true]) {
     const context = await browser.newContext({ hasTouch: touch, isMobile: touch });
-    await context.route('**/api/**', route => {
+    // Restrict fixtures to the API so Vite can serve /src/api/*.ts modules.
+    await context.route(`${base}/api/**`, route => {
       const request = route.request();
-      if (request.method() !== 'GET') writes.push(request.url());
       const path = new URL(request.url()).pathname;
+      // The home page records a visit on mount, independently of the preview.
+      if (path === '/api/geography/visit' && request.method() === 'POST') return route.fulfill({ status: 204 });
+      if (request.method() !== 'GET') writes.push(request.url());
       const body = path === '/api/lobbies' ? { lobbies: modes.map(mode => ({ id: mode, mode, isAuto: true, players: [], timeControl: { kind: 'none' } })) } : path === '/api/auth/me' ? { user: null } : {};
       return route.fulfill({ json: body });
     });
@@ -26,6 +60,7 @@ try {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`${base}/?lang=${locale}`);
         await page.locator('.quick-action:not(:disabled)').waitFor();
+        await checkHomeAlignment(page);
         for (const theme of ['light', 'dark']) {
           await page.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), theme);
           for (const mode of modes) {
@@ -63,7 +98,7 @@ try {
       await page.locator('.quick-rules').focus(); await page.keyboard.press('Tab');
       await page.locator('.quick-mode-preview').waitFor();
       await page.keyboard.press('ArrowRight');
-      assert.equal(await page.locator('.mode-choice.selected input').inputValue(), 'double');
+      assert.equal(await page.locator('.mode-choice.selected input').inputValue(), await page.locator('.mode-choice input').nth(1).inputValue());
       await page.keyboard.press('Escape'); await page.locator('.quick-mode-preview').waitFor({ state: 'hidden' });
       // Repeated hover can be entered without flickering; resize hides stale radio anchors.
       await page.locator('.mode-choice:has(input[value="bughouse"])').hover();
@@ -75,5 +110,5 @@ try {
   }
   assert.deepEqual(writes, [], 'Preview must not start/join a game');
   assert.deepEqual(errors, []);
-  console.log('PASS: 7 modes, RU/EN, light/dark, mouse/touch, 320–1440px; keyboard, dismissal, resize, geometry; no API writes.');
+  console.log('PASS: 7 modes, RU/EN, light/dark, mouse/touch, 320–1440px; keyboard, dismissal, resize, alignment, geometry; no game writes.');
 } finally { await browser.close(); }

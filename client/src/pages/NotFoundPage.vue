@@ -54,11 +54,11 @@ usePageSeo({
 .not-found-card {
   max-width: 480px;
   width: 100%;
-  padding: 48px 32px;
+  padding: var(--gap-xl) var(--modal-pad);
   text-align: center;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-m);
 }
 
 .error-code {

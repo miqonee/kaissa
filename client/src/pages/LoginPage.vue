@@ -88,22 +88,22 @@ async function playAsGuest() {
 .login-wrap {
   display: flex;
   justify-content: center;
-  padding-top: 8vh;
+  padding-block: clamp(var(--gap-m), 6vh, 64px);
 }
 
 .login-panel {
-  width: 380px;
-  padding: 28px;
+  width: min(100%, 380px);
+  padding: var(--modal-pad);
 }
 
 .login-head {
   text-align: center;
-  margin-bottom: 22px;
+  margin-bottom: var(--gap-l);
 }
 
 .login-head p {
   color: var(--ink-3);
-  margin: 6px 0 0;
+  margin: var(--gap-xs) 0 0;
   font-size: 14px;
 }
 
@@ -111,8 +111,12 @@ async function playAsGuest() {
   text-align: center;
   font-size: 13px;
   color: var(--ink-2);
-  margin: 16px 0 0;
+  margin: var(--gap-m) 0 0;
 }
 
-.block { width: 100%; }
+.block { min-height: var(--control-size); white-space: normal; }
+.login-panel > .block { margin-top: var(--gap-xs); }
+@media (max-width: 640px) {
+  .login-wrap { padding-block: 0; }
+}
 </style>

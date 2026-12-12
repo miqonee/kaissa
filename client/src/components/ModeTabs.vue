@@ -27,13 +27,18 @@ const i18n = useI18n();
 .mode-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 14px 16px;
+  gap: var(--gap-xs);
+  padding: var(--panel-pad);
 }
 .mode-tabs button {
   flex: 1 1 auto;
-  height: var(--control-size);
-  padding: 0 12px;
+  min-height: var(--control-size);
+  padding: var(--gap-xxs) var(--gap-xs);
+  white-space: normal;
   font-size: 13px;
+}
+@media (max-width: 640px) {
+  .mode-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mode-tabs button:first-child { grid-column: 1 / -1; }
 }
 </style>

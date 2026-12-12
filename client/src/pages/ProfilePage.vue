@@ -261,15 +261,16 @@ const sparkPath = computed(() => {
 <style scoped>
 .profile {
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--section-gap);
 }
-.guest-rating-profile { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+.guest-rating-profile { border: 1px solid var(--line); border-radius: var(--r-s); padding: var(--gap-s); }
 .guest-rating-profile p { margin:4px 0; }
 .profile-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--gap-s);
+  padding: var(--panel-pad);
   flex-wrap: wrap;
 }
 .profile-head h1 {
@@ -278,14 +279,14 @@ const sparkPath = computed(() => {
 .profile-settings {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--gap-s);
+  padding: var(--panel-pad);
 }
 .settings-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--gap-s);
   flex-wrap: wrap;
 }
 .settings-label {
@@ -295,20 +296,24 @@ const sparkPath = computed(() => {
 .anim-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--gap-xs);
 }
 .anim-tabs button {
-  height: 32px;
-  padding: 0 10px;
+  min-height: var(--control-small);
+  padding: var(--gap-xxs) var(--gap-xs);
+  white-space: normal;
   font-size: 13px;
 }
-.profile-stats {
-  padding: 16px;
+.panel .profile-stats {
+  padding-top: 0;
+  display: grid;
+  gap: var(--gap-m);
 }
+.profile-stats > p { margin: 0; }
 .rating-heading {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: var(--gap-m);
 }
 .rating-number {
   font-size: 40px;
@@ -316,8 +321,7 @@ const sparkPath = computed(() => {
 .stat-groups {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 20px;
-  margin: 20px 0;
+  gap: var(--gap-m);
 }
 .stat-groups h2 {
   font-size: 16px;
@@ -332,11 +336,10 @@ const sparkPath = computed(() => {
 .spark {
   width: 100%;
   height: 140px;
-  margin-top: 16px;
 }
 .match-list {
-  padding: 16px;
+  padding: var(--panel-pad);
   display: grid;
-  gap: 14px;
+  gap: var(--section-gap);
 }
 </style>

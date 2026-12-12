@@ -15,34 +15,54 @@
   --font-ui: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
-  /* ---- Общая высота навигации, выбора режима и игровых действий ---- */
-  --control-size: 40px;
-  --header-control-size: var(--control-size);
-  --header-control-radius: 8px;
-  --header-control-padding: 12px;
-  --header-control-gap: 8px;
-  --header-control-font-size: 13px;
-
-  /* ---- Радиусы ---- */
+  /* Доски и мелкие метки → элементы управления → панели → диалоги */
   --r-xs: 4px;
-  --r-s: 7px;
-  --r-m: 11px;
+  --r-s: 8px;
+  --r-m: 12px;
   --r-l: 16px;
+  --r-pill: 999px;
 
   /* ---- Отступы ---- */
-  --gap-xs: 6px;
-  --gap-s: 10px;
+  --gap-xxs: 4px;
+  --gap-xs: 8px;
+  --gap-s: 12px;
   --gap-m: 16px;
   --gap-l: 24px;
-  --gap-xl: 36px;
+  --gap-xl: 32px;
+
+  --page-gutter: var(--gap-m);
+  --section-gap: var(--gap-m);
+  --panel-pad: var(--gap-m);
+  --modal-pad: var(--gap-l);
+
+  /* ---- Навигация, выбор режима и игровые действия ---- */
+  --control-size: 40px;
+  --control-small: 32px;
+  --header-control-size: var(--control-size);
+  --header-control-radius: var(--r-s);
+  --header-control-padding: var(--gap-s);
+  --header-control-gap: var(--gap-xs);
+  --header-control-font-size: 13px;
 
   /* ---- Скорости ---- */
   --t-fast: 0.12s ease;
   --t-med: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+@media (max-width: 640px) {
+  :root {
+    --page-gutter: var(--gap-s);
+    --section-gap: var(--gap-s);
+    --panel-pad: var(--gap-s);
+    --modal-pad: var(--gap-m);
+  }
+}
+
 @media (pointer: coarse) {
-  :root { --control-size: 44px; }
+  :root {
+    --control-size: 44px;
+    --control-small: 36px;
+  }
 }
 
 /* ============================================================

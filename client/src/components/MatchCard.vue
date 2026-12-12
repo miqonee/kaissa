@@ -211,17 +211,18 @@ const date = computed(() =>
   </article>
 </template>
 <style scoped>
-.match-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.match-actions { display: flex; flex-wrap: wrap; gap: var(--gap-xs); }
 .match-card {
   border: 1px solid var(--line, var(--ink-3));
-  border-radius: 10px;
-  padding: 18px;
+  min-width: 0;
+  border-radius: var(--r-s);
+  padding: var(--panel-pad);
   background: var(--bg);
 }
 header,
 footer {
   display: flex;
-  gap: 12px;
+  gap: var(--gap-s);
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
@@ -229,20 +230,20 @@ footer {
 .badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--gap-xs);
 }
 .teams {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin: 16px 0;
+  gap: var(--gap-s);
+  margin: var(--gap-m) 0;
 }
 .teams section {
   min-width: 0;
-  padding: 12px;
+  padding: var(--gap-s);
   background: var(--panel, transparent);
   border: 1px solid var(--line, var(--ink-3));
-  border-radius: 8px;
+  border-radius: var(--r-xs);
 }
 .teams section.yours {
   border-color: var(--accent);
@@ -258,7 +259,7 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--gap-xs);
 }
 .player-identity a {
   overflow-wrap: anywhere;
@@ -283,9 +284,6 @@ footer p {
 @media (max-width: 600px) {
   .teams {
     grid-template-columns: 1fr;
-  }
-  .match-card {
-    padding: 12px;
   }
 }
 </style>

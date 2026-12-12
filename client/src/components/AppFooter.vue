@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import site from '../content/site.json';
 import AppIcon from './AppIcon.vue';
+import BrandMark from './BrandMark.vue';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 
@@ -14,12 +15,7 @@ const i18n = useI18n();
     <div v-if="!auth.user" class="footer-inner">
       <div class="footer-brand-col">
         <router-link :to="i18n.localizedPage('/')" class="footer-brand">
-          <svg class="brand-logo" width="22" height="22" viewBox="0 0 180 180" fill="none" aria-hidden="true">
-            <rect class="logo-felt" x="24" y="42" width="46" height="46" rx="12" />
-            <rect class="logo-gold" x="86" y="36" width="46" height="46" rx="12" />
-            <rect class="logo-gold" x="24" y="98" width="46" height="46" rx="12" />
-            <rect class="logo-felt" x="80" y="98" width="46" height="46" rx="12" />
-          </svg>
+          <BrandMark :size="22" :animated="false" />
           <span>{{ i18n.t.nav.brand }}</span>
         </router-link>
         <p class="footer-desc">
@@ -74,66 +70,50 @@ const i18n = useI18n();
   border-top: 1px solid var(--line);
   color: var(--ink-2);
 }
-.footer-inner {
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 16px var(--gap-m);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  border-bottom: 1px solid var(--line);
+.footer-inner,
+.footer-bottom {
+  padding: var(--gap-s) var(--page-gutter);
 }
-@media (max-width: 600px) {
-  .footer-inner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 14px var(--gap-m);
-  }
+.footer-brand-col,
+.footer-bottom-inner {
+  max-width: var(--site-width);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-xs) var(--gap-m);
 }
 .footer-brand-col {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
+  padding-bottom: var(--gap-s);
+  border-bottom: 1px solid var(--line);
 }
+.footer-inner { padding-bottom: 0; }
 .footer-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap-xs);
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
   color: var(--ink);
   text-decoration: none;
 }
-.footer-brand .logo-felt { fill: var(--felt); }
-.footer-brand .logo-gold { fill: var(--accent-2); }
-[data-theme='dark'] .footer-brand .logo-felt { fill: var(--felt-2); }
 .footer-desc {
   font-size: 13px;
   color: var(--ink-3);
   margin: 0;
 }
 .footer-bottom {
-  padding: 12px var(--gap-m);
   font-size: 12.5px;
   color: var(--ink-3);
 }
 .footer-bottom-inner {
-  max-width: 1240px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
 }
 .footer-left {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap-xs);
 }
 .footer-copy {
   color: var(--ink-2);
@@ -145,8 +125,7 @@ const i18n = useI18n();
 .footer-bottom-nav {
   display: inline-flex;
   align-items: center;
-  row-gap: 8px;
-  column-gap: 4px;
+  gap: var(--gap-xs) var(--gap-xxs);
   flex-wrap: wrap;
 }
 .footer-link {
@@ -161,5 +140,9 @@ const i18n = useI18n();
 .footer-sep {
   color: var(--line-2);
   user-select: none;
+}
+@media (max-width: 640px) {
+  .footer-bottom-nav { gap: var(--gap-xs) var(--gap-m); }
+  .footer-bottom-nav .footer-sep { display: none; }
 }
 </style>

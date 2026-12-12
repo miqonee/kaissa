@@ -57,7 +57,13 @@ beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/game/:id', component: GamePage }, { path: '/', component: { render: () => null } }] });
+  const placeholder = { render: () => null };
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/game/:id', component: GamePage },
+    { path: '/', component: placeholder },
+    { path: '/login', name: 'login', component: placeholder },
+    { path: '/players/:name', component: placeholder },
+  ] });
   await router.push('/game/1'); await router.isReady();
   root = document.createElement('div'); document.body.appendChild(root);
   app = createApp({ render: () => h(GamePage) }); app.use(createPinia()).use(router);
@@ -66,6 +72,41 @@ beforeEach(async () => {
   wire.handlers.get('game:state')!(state()); await nextTick();
 });
 afterEach(() => { app?.unmount(); root?.remove(); vi.unstubAllGlobals(); });
+
+describe('finished game actions', () => {
+  it('offers guest players one way to save their account and return to the game', async () => {
+    useAuthStore().user!.isGuest = true;
+    wire.handlers.get('game:state')!({ ...state(), status: 'finished', result: '1-0' });
+    await nextTick();
+
+    const modal = root.querySelector('.result-modal')!;
+    const links = modal.querySelectorAll<HTMLAnchorElement>('a[href^="/login"]');
+    expect(links).toHaveLength(1);
+    expect(links[0].closest('.guest-notice')).not.toBeNull();
+    const params = new URL(links[0].href).searchParams;
+    expect(params.get('claim')).toBe('1');
+    expect(params.get('redirect')).toBe('/game/1');
+    expect(modal.querySelector('.analysis-box')).toBeNull();
+  });
+
+  it('keeps archive sign-in for spectators and analysis for signed-in players', async () => {
+    const auth = useAuthStore();
+    const player = auth.user;
+    auth.user = null;
+    wire.handlers.get('game:state')!({ ...state(), status: 'finished', result: '1-0' });
+    await nextTick();
+
+    const modal = root.querySelector('.result-modal')!;
+    const link = modal.querySelector<HTMLAnchorElement>('a[href^="/login"]')!;
+    expect(new URL(link.href).searchParams.get('redirect')).toBe('/history');
+    expect(modal.querySelector('.guest-notice')).toBeNull();
+
+    auth.user = player;
+    await nextTick();
+    expect(modal.querySelector('a[href^="/login"]')).toBeNull();
+    expect(modal.querySelector('.analysis-box')).not.toBeNull();
+  });
+});
 
 describe('confirmed move feedback', () => {
   it('keeps desktop one-board chat open and folds it for two boards', async () => {

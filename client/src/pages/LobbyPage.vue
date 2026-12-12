@@ -822,6 +822,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 
 /* Слоты */
 .slots {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-xs);
@@ -891,11 +892,11 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .slot-status {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--gap-xs);
-  max-width: 190px;
 }
+
+.slot-status button { flex: none; }
 
 .ready-badge {
   display: inline-flex;
@@ -1100,7 +1101,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   color: var(--accent-2);
   border: 1px solid var(--accent-2);
   border-radius: var(--r-pill);
-  padding: 2px 8px;
+  padding: 3px var(--gap-xs);
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
@@ -1181,11 +1182,19 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
   .tc-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tc-pills .current-time-control { grid-column: 1 / -1; }
   .tc-pills .pill:last-child { grid-column: span 2; }
-  .slot-card { padding: var(--gap-xs); gap: var(--gap-xs); }
-  .slot-card:not(.empty-slot) { grid-template-columns: 16px minmax(0, 1fr); }
-  .slot-status { grid-column: 2; justify-content: flex-start; max-width: none; }
-  .slot-card:not(.empty-slot) .slot-idx { align-self: start; }
   .team-mode-pills .pill { padding-inline: var(--gap-xxs); }
+}
+
+@container (max-width: 450px) {
+  .slot-card { padding: var(--gap-xs); gap: var(--gap-xs); }
+  .slot-status { gap: var(--gap-xxs); }
+  .bot-badge, .ready-badge { padding-inline: var(--gap-xxs); }
+}
+
+@container (max-width: 420px) {
+  .slot-card:not(.empty-slot) { grid-template-columns: 16px minmax(0, 1fr); }
+  .slot-status { grid-column: 1 / -1; }
+  .slot-card:not(.empty-slot) .slot-idx { align-self: start; }
   .empty-slot .slot-name { font-size: 13px; }
 }
 

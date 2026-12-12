@@ -1399,11 +1399,10 @@ function resultHeadline(): string {
           </div>
 
           <MatchCard :game="{ ...state, id: state.gameId, startedAt: new Date(state.startedAt).toISOString(), endedAt: null }" :viewer-id="auth.user?.id" compact />
-          <GuestNotice v-if="isParticipant" />
-
-          <router-link v-if="!canViewArchive" class="button" :to="archiveLogin">{{ i18n.locale === 'en' ? 'Sign in or save account to view replays' : 'Войдите или сохраните аккаунт для просмотра архива' }}</router-link>
+          <GuestNotice v-if="auth.user?.isGuest && isParticipant" />
+          <router-link v-else-if="!canViewArchive" class="button" :to="archiveLogin">{{ i18n.locale === 'en' ? 'Sign in or save account to view replays' : 'Войдите или сохраните аккаунт для просмотра архива' }}</router-link>
           <!-- Блок анализа партии -->
-          <div v-if="canViewArchive" class="analysis-box">
+          <div v-else class="analysis-box">
             <div class="analysis-text">
               <h4>{{ i18n.locale === 'en' ? 'Game Analysis' : 'Анализ партии' }}</h4>
               <p class="dim small-hint">
@@ -2482,6 +2481,8 @@ function resultHeadline(): string {
 .result-modal {
   max-width: 600px;
 }
+
+.result-modal .guest-notice { margin-bottom: 0; }
 
 .headline-box {
   text-align: center;

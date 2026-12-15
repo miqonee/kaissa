@@ -82,6 +82,37 @@ export interface PublicUser {
   botLevel?: number | null;
 }
 
+export const FEEDBACK_KINDS = ['feedback', 'idea', 'bug'] as const;
+export type FeedbackKind = typeof FEEDBACK_KINDS[number];
+export const FEEDBACK_TEXT_LIMIT = 2000;
+
+export interface FeedbackThread {
+  id: number;
+  kind: FeedbackKind;
+  preview: string;
+  lastPostedAt: string;
+  waiting: boolean;
+  unread?: boolean; // Only visible to the player, never a read receipt for admins.
+  revision: number;
+  owner?: { username: string }; // Only returned in the admin inbox.
+}
+export interface FeedbackList {
+  threads: FeedbackThread[];
+  next: string | null;
+}
+/** Activity needed by the home shortcut; never includes conversation text. */
+export interface FeedbackStatus {
+  unread: boolean;
+  waiting: boolean;
+  unreadThreadId?: number | null;
+  waitingThreadId?: number | null;
+}
+export interface FeedbackDetail {
+  thread: FeedbackThread;
+  messages: { seq: number; fromAdmin: boolean; text: string; createdAt: string }[];
+  before: number | null;
+}
+
 /** Строка списка пользователей в админке */
 export interface AdminUserRow {
   isGuest?: boolean;

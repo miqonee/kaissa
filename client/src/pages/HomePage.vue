@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import seoPages from '../content/seo-pages.json';
 import HomeLiveGames from '../components/HomeLiveGames.vue';
+import HomeFeedback from '../components/HomeFeedback.vue';
 import QuickPlayPanel from '../components/QuickPlayPanel.vue';
 import { trackGoal } from '../utils/analytics';
 import { lobbyCapacity, GAME_MODES, supportsShuffledStart, shuffledStartLabel, modeLabel as sharedModeLabel } from 'shared';
@@ -18,10 +19,11 @@ import { usePageSeo } from '../composables/useSeo';
 
 const i18n = useI18n();
 
-usePageSeo({ canonical: '/' });
-
 const router = useRouter();
 const route = useRoute();
+const privateHome = route.name === 'feedback-home';
+usePageSeo({ canonical: '/', noindex: privateHome });
+const homeTitle = ref<HTMLHeadingElement>();
 const auth = useAuthStore();
 const quickMode = ref<GameMode>('team');
 
@@ -44,7 +46,7 @@ const autoLobbies = computed(() => lobbies.value.filter((l) => l.isAuto).sort((a
 const userLobbies = computed(() => lobbies.value.filter(l => !l.isAuto));
 
 onMounted(async () => {
-  void import('../utils/geographyVisit').then(({ recordLobbyVisit }) => recordLobbyVisit()).catch(() => {});
+  if (!privateHome) void import('../utils/geographyVisit').then(({ recordLobbyVisit }) => recordLobbyVisit()).catch(() => {});
   await loadLobbies(); handleCtaAction(route.query.action);
 });
 onBeforeUnmount(() => clearTimeout(toastTimer));
@@ -160,7 +162,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
   <div class="home">
     <section class="home-banner" :aria-label="i18n.t.home.quickStartChip">
       <div class="banner-intro">
-        <h1>{{ seoPages['/'][i18n.locale].heading }}</h1>
+        <h1 ref="homeTitle" tabindex="-1">{{ seoPages['/'][i18n.locale].heading }}</h1>
         <p class="dim">{{ seoPages['/'][i18n.locale].intro }}</p>
       </div>
     </section>
@@ -285,6 +287,9 @@ function lobbyRosterTitle(l: LobbySummary): string {
       <HomeLiveGames class="ym-disable-clickmap" :games="liveGames" :live-loaded="liveLoaded" />
     </div>
 
+    <HomeFeedback v-if="auth.user && !auth.user.isGuest && !auth.user.isBot" :key="auth.user.id"
+      :player-id="auth.user.id" :private-home="privateHome" :fallback-focus="homeTitle" />
+
     <!-- Модальное окно создания стола -->
     <CreateLobbyModal
       v-if="showCreateModal"
@@ -307,6 +312,15 @@ function lobbyRosterTitle(l: LobbySummary): string {
 </template>
 
 <style scoped>
+/* The base overflow-x:hidden would make body a second scroll container and
+   strand the sticky dock below the fold. Only the dock's routes opt out. */
+:global(body:has(main.page > .home > .feedback-dock.present)) { overflow-x: visible; }
+:global(html:has(main.page > .home > .feedback-dock.present)) { scroll-padding-block-end: 4.5rem; }
+:global(main.page:has(> .home > .feedback-dock.present)) {
+  display: flex;
+  flex-direction: column;
+}
+.home:has(> .feedback-dock.present) { flex: 1; }
 .home {
   display: flex;
   flex-direction: column;

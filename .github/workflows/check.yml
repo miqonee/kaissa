@@ -52,6 +52,7 @@ jobs:
           node scripts/smoke-game-regressions.mjs
           node scripts/smoke-double.mjs
           node --import tsx scripts/smoke-maintenance.mjs
+          node scripts/smoke-feedback.mjs
       - name: Shuffled starts and guest rating integration
         run: |
           export KAISSA_TEST_BASE_URL=http://127.0.0.1:4418 PORT=4418

@@ -60,7 +60,9 @@ const connLabel = computed(() => {
         </router-link>
 
         <nav :aria-label="i18n.locale === 'en' ? 'Main navigation' : 'Основная навигация'">
-          <router-link :to="i18n.localizedPage('/')" class="header-control header-nav-link">{{ i18n.t.nav.lobbies }}</router-link>
+          <router-link :to="i18n.localizedPage('/')" class="header-control header-nav-link"
+            :class="{ 'router-link-active': $route.name === 'feedback-home' }"
+            :aria-current="$route.name === 'feedback-home' ? 'page' : undefined">{{ i18n.t.nav.lobbies }}</router-link>
           <router-link :to="i18n.localizedPage('/leaderboard')" class="header-control header-nav-link">{{ i18n.t.nav.leaderboard }}</router-link>
           <router-link v-if="auth.user && !auth.user.isGuest" to="/history" class="header-control header-nav-link">{{ i18n.t.nav.history }}</router-link>
           <router-link

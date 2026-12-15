@@ -32,6 +32,16 @@ export const router = createRouter({
       meta: { title: (to: any) => `Партия #${to.params.id} | Каисса` },
     },
     {
+      path: '/feedback/home',
+      name: 'feedback-home',
+      component: () => import('./pages/HomePage.vue'),
+    },
+    {
+      path: '/feedback',
+      name: 'feedback',
+      component: () => import('./pages/FeedbackPage.vue'),
+    },
+    {
       path: '/history',
       name: 'history',
       component: () => import('./pages/HistoryPage.vue'),
@@ -137,7 +147,7 @@ router.beforeEach(async (to, from) => {
   }
   i18n.setLocale(to.query.lang === 'en' ? 'en' : 'ru', false);
   const auth = useAuthStore();
-  const needsSession = ['lobby', 'history', 'admin', 'login'].includes(String(to.name));
+  const needsSession = ['lobby', 'history', 'admin', 'login', 'feedback', 'feedback-home'].includes(String(to.name));
   if (!auth.checked) {
     if (needsSession) await auth.check();
     else void auth.check();
@@ -146,6 +156,7 @@ router.beforeEach(async (to, from) => {
     try { await auth.ensureGuest(); }
     catch { return { name: 'login', query: { redirect: to.fullPath, guestError: '1' } }; }
   }
+  if ((to.name === 'feedback' || to.name === 'feedback-home') && (!auth.user || auth.user.isGuest || auth.user.isBot)) return i18n.localizedPage('/');
   if (to.name === 'history' && (!auth.user || auth.user.isGuest)) return { name: 'login', query: { redirect: to.fullPath, ...(auth.user?.isGuest ? { claim: '1' } : {}) } };
   const requiresAuth = to.name === 'lobby' || to.name === 'admin';
   if (requiresAuth && !auth.user) {

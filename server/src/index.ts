@@ -9,6 +9,7 @@ import { prisma } from './prisma.js';
 import { register, login, logout, me, guest, claim } from './auth/auth.js';
 import { requireAuth } from './auth/auth.js';
 import { adminRouter, promoteConfiguredAdmins } from './admin/adminRouter.js';
+import { feedbackRouter } from './feedback/router.js';
 import { lobbyRouter } from './lobby/lobbyRouter.js';
 import { gamesRouter, usersRouter } from './users/usersRouter.js';
 import { registerSocketHandlers } from './socket/router.js';
@@ -90,6 +91,7 @@ async function main(): Promise<void> {
   app.use('/api/lobbies', lobbyRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/games', gamesRouter);
+  app.use('/api/feedback', feedbackRouter(false));
   app.use('/api/admin', requireAuth, adminRouter);
 
   if (geographyEnabled) {

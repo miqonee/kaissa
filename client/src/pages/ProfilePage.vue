@@ -15,6 +15,7 @@ import { useI18n } from "../stores/i18n";
 import { usePageSeo } from "../composables/useSeo";
 import { isMuted, toggleSound } from "../audio/sounds";
 import { useSettingsStore, type AnimationMode, type AutoQueenMode } from "../stores/settings";
+import FeedbackLink from "../components/FeedbackLink.vue";
 import ModeTabs from "../components/ModeTabs.vue";
 import MatchCard from "../components/MatchCard.vue";
 import GameReplayModal from "../components/GameReplayModal.vue";
@@ -105,6 +106,8 @@ const sparkPath = computed(() => {
       ><span v-if="profile?.user.isBot" class="badge">{{
         en ? "Bot" : "Бот"
       }}</span>
+      <FeedbackLink v-if="auth.user && !auth.user.isGuest && !auth.user.isBot && auth.user.id === profile?.user.id"
+        :key="auth.user.id" :player-id="auth.user.id" class="profile-feedback" />
     </header>
     <section class="panel">
       <ModeTabs v-model="mode" />
@@ -273,6 +276,7 @@ const sparkPath = computed(() => {
   padding: var(--panel-pad);
   flex-wrap: wrap;
 }
+.profile-feedback { margin-inline-start: auto; }
 .profile-head h1 {
   overflow-wrap: anywhere;
 }

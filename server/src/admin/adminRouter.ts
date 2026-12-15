@@ -16,6 +16,7 @@ import { parseActivityPeriod, readActivity } from './activityStats.js';
 import { readAccountCounts } from './accountCounts.js';
 import { adminReadViews } from './readViews.js';
 import { asyncRoute } from '../http/asyncRoute.js';
+import { feedbackRouter } from '../feedback/router.js';
 import { readGeography } from '../geo/geography.js';
 
 // ============================================================
@@ -26,6 +27,7 @@ import { readGeography } from '../geo/geography.js';
 export const adminRouter = Router();
 
 adminRouter.use(requireAdmin);
+adminRouter.use('/feedback', feedbackRouter(true));
 adminRouter.use(adminReadViews);
 
 adminRouter.get('/geography', asyncRoute(async (req, res) => {

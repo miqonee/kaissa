@@ -28,6 +28,8 @@ model User {
   ratingHistory  RatingHistory[]
   moves          GameMove[]
   modeRatings    ModeRating[]
+  feedback       FeedbackThread[]
+  feedbackPosts  FeedbackMessage[]
 
   @@index([rating])
   @@index([isBot])
@@ -153,4 +155,42 @@ model GeographyDay {
   starts  Int      @default(0)
 
   @@id([day, country])
+}
+
+enum FeedbackKind {
+  feedback
+  idea
+  bug
+}
+
+model FeedbackThread {
+  id           Int               @id @default(autoincrement())
+  ownerId      Int
+  owner        User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind         FeedbackKind
+  preview      String            @db.VarChar(100)
+  lastPostedAt DateTime          @default(now())
+  waiting      Boolean           @default(true)
+  unread       Boolean           @default(false)
+  revision     Int               @default(1)
+  messages     FeedbackMessage[]
+
+  @@index([ownerId, lastPostedAt, id])
+  @@index([ownerId, unread])
+  @@index([waiting, lastPostedAt, id])
+  @@index([lastPostedAt, id])
+}
+
+model FeedbackMessage {
+  threadId  Int
+  thread    FeedbackThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  seq       Int
+  authorId  Int?
+  author    User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  fromAdmin Boolean
+  text      String         @db.VarChar(2000)
+  createdAt DateTime       @default(now())
+
+  @@id([threadId, seq])
+  @@index([authorId])
 }

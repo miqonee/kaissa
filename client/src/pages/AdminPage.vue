@@ -13,6 +13,8 @@ import { usePageSeo } from '../composables/useSeo';
 
 const i18n = useI18n();
 const AdminGeography = defineAsyncComponent(() => import('../components/AdminGeography.vue'));
+const FeedbackInbox = defineAsyncComponent(() => import('../components/FeedbackInbox.vue'));
+const feedbackRefresh = ref(0);
 const geoRefresh = ref(0);
 
 usePageSeo({
@@ -98,7 +100,7 @@ const worstPair = computed(() => {
   return p && p.totalGames >= 5 ? p : null;
 });
 
-type Tab = 'overview' | 'games' | 'users' | 'bots' | 'geography';
+type Tab = 'overview' | 'games' | 'users' | 'bots' | 'geography' | 'feedback';
 const tab = ref<Tab>('overview');
 const en = computed(() => i18n.locale === 'en');
 const txt = (ru: string, english: string) => en.value ? english : ru;
@@ -142,6 +144,7 @@ const tabs = computed(() => [
   { id: 'users' as Tab, label: txt('Игроки и гости', 'Players & guests') },
   { id: 'geography' as Tab, label: txt('География', 'Geography') },
   { id: 'bots' as Tab, label: txt('Боты', 'Bots') },
+  { id: 'feedback' as Tab, label: txt('Обращения', 'Feedback') },
 ]);
 const updatedAt = ref<Date | null>(null);
 const period = ref<AdminActivityPeriod>('30');
@@ -234,7 +237,8 @@ async function loadData() {
   finally { if (version === metricsVersion) loading.value = false; }
 }
 function refresh() {
-  if (tab.value === 'geography') geoRefresh.value++;
+  if (tab.value === 'feedback') feedbackRefresh.value++;
+  else if (tab.value === 'geography') geoRefresh.value++;
   else if (tab.value === 'users') void loadUsers(userPage.value);
   else if (tab.value === 'games') void loadGames(gamePage.value);
   else void loadData();
@@ -362,7 +366,8 @@ function inspectActive() {
 </script>
 
 <template>
-  <div class="admin-page">
+  <router-link v-if="tab === 'feedback' && (!auth.user?.isAdmin || auth.user.isGuest || auth.user.isBot)" :to="i18n.localizedPage('/')">{{ i18n.t.nav.lobbies }}</router-link>
+  <div v-else class="admin-page">
     <header class="admin-header">
       <div><p class="eyebrow">KAISSA / {{ txt('УПРАВЛЕНИЕ', 'OPERATIONS') }}</p><h1>{{ txt('Панель клуба', 'Club dashboard') }}</h1><p class="hint">{{ txt('Состояние платформы, партии и участники. Опасные действия отделены от просмотра.', 'Platform health, matches and members. Sensitive actions are separate from browsing.') }}</p></div>
       <button class="small ghost" :disabled="loading || userLoading || gameLoading" @click="refresh"><AppIcon name="refresh" :size="14" /> {{ txt('Обновить', 'Refresh') }}</button>
@@ -475,6 +480,7 @@ function inspectActive() {
       </article>
     </section>
 
+    <FeedbackInbox v-else-if="tab === 'feedback' && auth.user?.isAdmin" :key="auth.user.id" :player-id="auth.user.id" admin :refresh="feedbackRefresh" />
     <AdminGeography v-else-if="tab === 'geography'" :refresh="geoRefresh" />
 
     <section v-else class="admin-section" aria-labelledby="bots-title">

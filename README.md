@@ -27,7 +27,7 @@ Want a different opening? The [shuffled setup](https://duochess.ru/play/shuffled
 - Choose a mode and press **Play**, create a table, or join a friend by code. You don’t need an email or password to play. Quick Bughouse and Crazyhouse start without clocks; you can choose a time control when you create a table.
 - **Save account** keeps your player ID and games. The guest session lasts 30 days from issue. Save it before clearing cookies or switching browsers: signing in to a different existing account does not merge histories.
 - Registration unlocks the game archive, replays and PGN export. The Bughouse replay follows both boards and their pockets in move order.
-- Each mode has its own public rating, starting at 1200. Guests normally play practice games. A standard four-player free-for-all with four guests can award a separate guest rating if everyone moves and the finishing places are recorded. Saving the account keeps that rating; it does not enter the public ladder.
+- Each mode has its own public rating, starting at 1200. A resignation ending the match before 10 plies (individual moves across all boards) keeps the result but does not change public Elo. Guests normally play practice games. A standard four-player free-for-all with four guests can award a separate guest rating if everyone moves and the finishing places are recorded. Saving the account keeps that rating; it does not enter the public ladder.
 
 ## Run with Docker
 

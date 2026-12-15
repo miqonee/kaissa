@@ -147,6 +147,7 @@ if (process.argv.includes('--archive-socket')) {
       if (mode === 'team') assert.equal(archived.moves[0], 'e4');
       else assert(archived.multi.snapshot.castling.every(r => r.every(r => !r)));
     }
+    assert.equal((await watchSaved(fixture.earlyResignId)).ratingKind, 'early-resign');
     const guest = await watchSaved(fixture.guestId);
     assert.deepEqual(guest.participants.map(p => p.guestRatingAfter).sort((a, b) => b - a), [1216, 1205, 1195, 1184]);
     // The test process restarted; retrieve the same historical snapshot without
@@ -262,7 +263,18 @@ try {
   const { leaderboard } = await http('/api/users/leaderboard?mode=four-player');
   const promoted = leaderboard.find(p => p.userId === claimed.user.id);
   assert(promoted && !promoted.hasRating && promoted.ratedGames === 0, 'Guest points did not enter official Elo');
-  if (fixturePath) writeFileSync(fixturePath, JSON.stringify({ guestId: normal.id, layouts, returningGuest: { id: normal.id, cookie: returning.cookie, uid: returning.user.id, expected } }), { mode: 0o600 });
+  // The final FFA resignation ends the match via last-standing, not reason=resign.
+  const third = await http('/api/auth/register', { status: 201, body: { username: testName + '_third', password } });
+  const ffa = await start([viewer, claimed, third], 'three-player');
+  assert.equal(ffa.state.ratingKind, 'rated');
+  await playOneTurnEach(ffa, 3);
+  const early = await endByResign(ffa, viewer, 2);
+  assert.equal(early.game.reason, 'last-standing');
+  assert.equal(early.game.ratingKind, 'early-resign');
+  assert.equal(early.ended.ratingKind, 'early-resign');
+  assert(early.game.participants.every(p => p.ratingAfter === p.ratingBefore && p.place != null));
+  console.log('OK: final early FFA resignation keeps last-standing and placements without public Elo');
+  if (fixturePath) writeFileSync(fixturePath, JSON.stringify({ guestId: normal.id, earlyResignId: ffa.id, layouts, returningGuest: { id: normal.id, cookie: returning.cookie, uid: returning.user.id, expected } }), { mode: 0o600 });
   console.log('OK: shuffled 2v2/FFA3/FFA4 across lobby, moves, reconnect, archive and PGN; all-guest standard FFA4 points survive claim without affecting ranked Elo');
 } finally {
   for (const s of sockets) s.disconnect();

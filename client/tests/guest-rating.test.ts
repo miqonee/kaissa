@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, type App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -73,6 +73,18 @@ async function mount({ match = game, guest = true, saveGuestRating = true } = {}
   app.mount(el);
   return el;
 }
+it('shows early resignation without public accusations or a fabricated Elo change', async () => {
+  const match: GameSummary = { ...game, ratingKind: 'early-resign',
+    participants: game.participants.map(({ guestRatingBefore, guestRatingAfter, ...p }) => ({ ...p, isGuest: false })),
+  };
+  const el = await mount({ match, guest: false });
+  expect(el.textContent).toContain('Ранняя сдача · без рейтинга');
+  expect(el.textContent).not.toMatch(/Подозрительная|1200 →/);
+  useI18n().setLocale('en', false);
+  await vi.waitFor(() => expect(el.textContent).toContain('Early resignation · unrated'));
+  expect(el.textContent).not.toMatch(/Suspicious|1200 →/);
+});
+
 describe('Guest Elo standings and claim', () => {
   it('shows real positive and negative changes for all guests and a claim link back to the game', async () => {
     const el = await mount();

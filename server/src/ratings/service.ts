@@ -88,7 +88,7 @@ export async function loadPlayerRatings<
   });
 }
 
-type GuestRatingGame = {
+type RatingGame = {
   id: number;
   mode: GameMode;
   ratingKind: RatingKind;
@@ -104,7 +104,7 @@ interface RatingSettlement {
   guestAfter?: number;
 }
 
-export function isGuestRatingMatch(game: GuestRatingGame, result: GameResult, reason: EndReason): boolean {
+export function isGuestRatingMatch(game: RatingGame, result: GameResult, reason: EndReason): boolean {
   return game.id > 0
     && game.mode === "four-player"
     && game.ratingKind === "guest"
@@ -118,23 +118,33 @@ export function isGuestRatingMatch(game: GuestRatingGame, result: GameResult, re
       && Number.isInteger(p.place) && p.place! >= 1 && p.place! <= 4);
 }
 
+const MIN_RATED_RESIGN_PLIES = 10;
+
 /** One transaction owns the result, all counters and all rating history rows. */
 export async function saveGameResult(
-  game: GuestRatingGame,
+  game: RatingGame,
   result: GameResult,
   reason: EndReason,
   endBoardIndex?: number,
-): Promise<RatingSettlement[]> {
+  trigger?: "resign",
+): Promise<{ ratingKind: RatingKind; ratings: RatingSettlement[] } | null> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await prisma.$transaction(
         async (tx) => {
           const isMulti = isFreeForAll(game.mode);
           const won = result === "1-0" ? 1 : result === "0-1" ? 2 : null;
+          // A resignation may end FFA as "last-standing". Count only saved moves,
+          // across both boards, never client counters or earlier eliminations.
+          const earlyResign = game.ratingKind === "rated"
+            && (reason === "resign" || trigger === "resign")
+            && await tx.gameMove.count({ where: { gameId: game.id }, take: MIN_RATED_RESIGN_PLIES }) < MIN_RATED_RESIGN_PLIES;
+          const settledKind = earlyResign ? "early-resign" : game.ratingKind;
           const changed = await tx.game.updateMany({
             where: { id: game.id, status: "active" },
             data: {
               status: "finished",
+              ratingKind: settledKind,
               result,
               reason,
               endBoardIndex,
@@ -142,17 +152,23 @@ export async function saveGameResult(
             },
           });
           if (!changed.count) {
-            const rows = await tx.gameParticipant.findMany({
-              where: { gameId: game.id },
+            const saved = await tx.game.findUnique({
+              where: { id: game.id },
+              select: { status: true, ratingKind: true, participants: true },
             });
-            return rows.map((p) => ({
-              uid: p.userId,
-              before: p.ratingBefore,
-              after: p.ratingAfter ?? p.ratingBefore,
-              ...(p.guestRatingBefore != null && p.guestRatingAfter != null
-                ? { guestBefore: p.guestRatingBefore, guestAfter: p.guestRatingAfter }
-                : {}),
-            }));
+            // A deleted/cancelled game cannot be settled by retrying.
+            if (saved?.status !== "finished") return null;
+            return {
+              ratingKind: (saved.ratingKind as RatingKind | null) ?? game.ratingKind,
+              ratings: saved.participants.map((p) => ({
+                uid: p.userId,
+                before: p.ratingBefore,
+                after: p.ratingAfter ?? p.ratingBefore,
+                ...(p.guestRatingBefore != null && p.guestRatingAfter != null
+                  ? { guestBefore: p.guestRatingBefore, guestAfter: p.guestRatingAfter }
+                  : {}),
+              })),
+            };
           }
           // A game cut short before everyone actually plays is not a placement match.
           let guestRatings: Map<number, { guestBefore: number; guestAfter: number }> | undefined;
@@ -193,7 +209,7 @@ export async function saveGameResult(
                 create: key,
                 update: {},
               });
-              const rated = game.ratingKind === "rated";
+              const rated = settledKind === "rated";
               const win = isMulti ? (p.place === 1 ? 1 : 0) : (won === p.team ? 1 : 0);
               const loss = isMulti ? (p.place !== 1 ? 1 : 0) : (won !== null && won !== p.team ? 1 : 0);
               const draw = isMulti ? 0 : (won === null ? 1 : 0);
@@ -264,7 +280,7 @@ export async function saveGameResult(
             });
             ratings.push({ uid: p.uid, before, after, ...guestChange });
           }
-          return ratings;
+          return { ratingKind: settledKind, ratings };
         },
         { isolationLevel: "Serializable" },
       );

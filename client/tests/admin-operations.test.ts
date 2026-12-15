@@ -76,6 +76,21 @@ describe('Admin operations overview', () => {
       expect(matches[1]).not.toContain(awarded);
     });
   });
+  it('explains the early-resignation review signal in both languages', async () => {
+    await mount();
+    get.mockResolvedValueOnce({ total: 1, page: 1, totalPages: 1, games: [{
+      id: 7, mode: 'team', status: 'finished', result: '1-0', reason: 'resign', ratingKind: 'early-resign',
+      noClock: true, startedAt: '2026-12-01T00:00:00Z', moves: 5, participants: [],
+      diagnostics: { disconnectedUserIds: [], warnings: ['early_resign'] },
+    }] });
+    root.querySelector<HTMLButtonElement>('[data-tab="games"]')!.click();
+    await vi.waitFor(() => expect(root.textContent).toContain('Подозрительная игра · без рейтинга'));
+    button('Диагностика').click();
+    await vi.waitFor(() => expect(root.textContent).toContain('не доказательство нарушения'));
+    useI18n().setLocale('en', false);
+    await vi.waitFor(() => expect(root.textContent).toContain('Suspicious game · unrated'));
+    expect(root.textContent).toContain('not proof of misconduct');
+  });
   it('opens active match diagnosis and shows actual recorded ply, not a fabricated timestamp', async () => {
     await mount();
     button('Активны', root.querySelector<HTMLElement>('.activity-legend')!).click();

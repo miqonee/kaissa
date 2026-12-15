@@ -115,7 +115,7 @@ interface ActiveGame {
   startLayout: StartLayout;
   shuffledRank: string | null;
   endBoardIndex?: number;
-  pendingFinish?: { result: GameResult; reason: EndReason; board?: number };
+  pendingFinish?: { result: GameResult; reason: EndReason; board?: number; trigger?: 'resign' };
   instance: number;
   botEpoch: number;
   pacing?: { board: Board; credits: number; paused: boolean };
@@ -860,7 +860,7 @@ export class GamesManager {
 
   private async resignNow(gameId: number, uid: number): Promise<void> {
     const g = this.games.get(gameId);
-    if (!g || g.status !== 'active') return;
+    if (!g || g.status !== 'active' || g.pendingFinish) return;
     const p = g.participants.find((x) => x.uid === uid);
     if (!p) return;
     if (g.engine instanceof MultiChess) {
@@ -873,7 +873,7 @@ export class GamesManager {
       this.syncMultiParticipants(g);
       this.systemMessage(g, g.mode === 'double' ? `${p.username} сдался. Команда проиграла` : `${p.username} сдался и выбыл из партии`);
       if (outcome.over) {
-        await this.finish(g, g.mode === 'double' ? g.engine.teamResult() : 'ffa', (outcome.endReason ?? 'resign') as EndReason, 0);
+        await this.finish(g, g.mode === 'double' ? g.engine.teamResult() : 'ffa', (outcome.endReason ?? 'resign') as EndReason, 0, 'resign');
       } else {
         const remainingHumans = g.participants.filter(
           (hp) => !hp.isBot && hp.seat !== undefined && g.engine instanceof MultiChess && g.engine.seatStatus(hp.seat) === 'active' && !g.disconnected.has(hp.uid),
@@ -891,10 +891,10 @@ export class GamesManager {
     await this.finish(g, p.team === 1 ? '0-1' : '1-0', 'resign', p.boardIndex);
   }
 
-  private async finish(g: ActiveGame, result: GameResult, reason: EndReason, board?: number): Promise<void> {
+  private async finish(g: ActiveGame, result: GameResult, reason: EndReason, board?: number, trigger?: 'resign'): Promise<void> {
     if (g.status !== 'active') return;
     if (!g.pendingFinish) {
-      g.pendingFinish = { result, reason, board };
+      g.pendingFinish = { result, reason, board, trigger };
       this.cancelBotTimers(g.id);
       g.clocks = g.clocks.map(c => ({ ...c, ...clockSnapshot(c, Date.now()), active: null }));
       if (g.multiClock) {
@@ -908,9 +908,14 @@ export class GamesManager {
     result = pending.result; reason = pending.reason;
     if (!g.isDemo) {
       try {
-        const ratings = await saveGameResult(g, result, reason, pending.board);
+        const settlement = await saveGameResult(g, result, reason, pending.board, pending.trigger);
+        if (!settlement) {
+          g.pendingFinish = undefined;
+          return this.abortUnrated(g, undefined, false);
+        }
+        g.ratingKind = settlement.ratingKind;
         for (const p of g.participants) {
-          const rating = ratings.find(r => r.uid === p.uid);
+          const rating = settlement.ratings.find(r => r.uid === p.uid);
           if (rating) {
             p.ratingBefore = rating.before; p.ratingAfter = rating.after;
             p.guestRatingBefore = rating.guestBefore; p.guestRatingAfter = rating.guestAfter;
@@ -1030,13 +1035,13 @@ export class GamesManager {
     setTimeout(() => { if (this.games.get(g.id) === g) this.games.delete(g.id); }, g.isDemo ? 10_000 : 60_000);
   }
 
-  async abortUnrated(g: ActiveGame, message?: string): Promise<void> {
+  async abortUnrated(g: ActiveGame, message?: string, persist = true): Promise<void> {
     if (g.pendingFinish) return;
     if (g.status !== 'active') return;
     this.cancelBotTimers(g.id);
     g.status = 'abandoned';
     g.reason = 'abandoned';
-    if (!g.isDemo) {
+    if (persist && !g.isDemo) {
       await prisma.game.update({
         where: { id: g.id },
         data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date() },

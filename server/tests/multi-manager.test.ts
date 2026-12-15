@@ -9,11 +9,14 @@ vi.mock('../src/ratings/service.js', async (importOriginal) => ({
       where: { id: game.id },
       data: { status: 'finished', result, reason },
     });
-    return game.participants.map((p: { uid: number; ratingBefore: number }) => ({
-      uid: p.uid,
-      before: p.ratingBefore,
-      after: p.ratingBefore,
-    }));
+    return {
+      ratingKind: game.ratingKind,
+      ratings: game.participants.map((p: { uid: number; ratingBefore: number }) => ({
+        uid: p.uid,
+        before: p.ratingBefore,
+        after: p.ratingBefore,
+      })),
+    };
   }),
 }));
 
@@ -74,11 +77,34 @@ describe('GamesManager multiplayer FFA modes', () => {
     // Player 2 resigns -> game continues for the remaining 3 players, turn advances to Player 3
     await m.resign(id, 2);
     expect(g.status).toBe('active');
+    expect(g.ratingKind).toBe('rated');
     expect((g.engine as MultiChess).seatStatus(1)).toBe('resigned');
     expect(m.toGameState(g).turnUserIds).toEqual([3]);
     // Resigned player is no longer blocked by activeGameOf and can join a new table
     expect(m.activeGameOf(2)).toBeNull();
     expect(m.activeGameOf(3)).toBe(id);
+  });
+
+  it('keeps the original FFA result and resignation trigger while retrying a failed settlement', async () => {
+    const { saveGameResult } = await import('../src/ratings/service.js');
+    const m = new GamesManager();
+    const id = await m.createGame({
+      mode: 'three-player', timeControl: { kind: 'none', baseMin: 0, incSec: 0 },
+      team1: [], team2: [], seats: [player(1), player(2), player(3)],
+    });
+    const game = m.getActive(id)!;
+    await m.resign(id, 2);
+    expect(saveGameResult).not.toHaveBeenCalled();
+    vi.mocked(saveGameResult).mockRejectedValueOnce(new Error('Database offline'));
+    await m.resign(id, 3);
+    expect(game.pendingFinish).toMatchObject({ reason: 'last-standing', trigger: 'resign' });
+    const standings = game.participants.map(p => [p.outcome, p.place]);
+    await m.resign(id, 1);
+    expect(game.participants.map(p => [p.outcome, p.place])).toEqual(standings);
+    expect(saveGameResult).toHaveBeenCalledTimes(1);
+    await m.checkFlags();
+    expect(saveGameResult).toHaveBeenLastCalledWith(game, 'ffa', 'last-standing', 0, 'resign');
+    expect(game.status).toBe('finished');
   });
 
   it('enforces 5-minute per-turn limit when timeControl is none and eliminates AFK player after 5 minutes', async () => {

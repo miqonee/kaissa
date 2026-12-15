@@ -494,7 +494,8 @@ export type AuthResponse = { user: PublicUser } | { error: string };
 
 export const START_RATING = 1200;
 export const PROVISIONAL_GAMES = 10;
-export type RatingKind = 'rated' | 'bots' | 'guest' | 'shuffled';
+export const UNRATED_KINDS = ['bots', 'guest', 'shuffled', 'early-resign'] as const;
+export type RatingKind = 'rated' | typeof UNRATED_KINDS[number];
 export interface ModeRating {
   carriedRating?: number | null;
   carriedWins?: number;

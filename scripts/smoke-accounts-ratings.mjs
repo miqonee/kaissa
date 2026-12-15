@@ -215,6 +215,21 @@ try {
     "team",
   );
   assert.equal(prepared[0].rating, 1216);
+  const early = await game("team");
+  const attempts = await Promise.all([
+    saveGameResult(early, "1-0", "resign", 0),
+    saveGameResult(early, "1-0", "resign", 0),
+  ]);
+  assert(attempts.every((attempt) => attempt.ratingKind === "early-resign"));
+  // A stale retry must return the committed verdict, not reclassify the match.
+  assert.equal((await saveGameResult(early, "1-0", "checkmate", 0)).ratingKind, "early-resign");
+  const unchanged = await db.modeRating.findUniqueOrThrow({
+    where: { userId_mode: { userId: users[0].id, mode: "team" } },
+  });
+  assert.deepEqual([unchanged.rating, unchanged.wins, unchanged.trainingWins], [1216, 1, 1]);
+  assert.equal(await db.ratingHistory.count({ where: { gameId: early.id } }), 0);
+  console.log("OK: concurrent early resignation settles once; retries preserve the unrated verdict");
+
   const training = await game("bughouse", "bots");
   await saveGameResult(training, "0-1", "resign", 1);
   const practice = await db.modeRating.findUniqueOrThrow({

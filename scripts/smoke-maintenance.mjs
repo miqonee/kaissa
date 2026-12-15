@@ -129,8 +129,9 @@ try {
   games.push(next);
   const auditCount = await db.dataPatch.count();
   const nextResult = { id: next.id, mode: 'team', ratingKind: 'rated', participants };
-  await saveGameResult(nextResult, '1-0', 'resign');
-  await saveGameResult(nextResult, '1-0', 'resign');
+  // A short non-resignation still settles normally, even on retry.
+  await saveGameResult(nextResult, '1-0', 'timeout');
+  await saveGameResult(nextResult, '1-0', 'timeout');
   const continued = await db.modeRating.findUniqueOrThrow({ where: { userId_mode: { userId: carried.id, mode: 'team' } } });
   assert.equal(continued.rating, 1370 + eloDelta(1370, 1200, 1));
   assert.deepEqual([continued.carriedRating, continued.carriedWins, continued.carriedLosses, continued.wins], [1300, 7, 7, 1]);

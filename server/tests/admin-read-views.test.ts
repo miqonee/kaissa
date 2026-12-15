@@ -208,6 +208,18 @@ describe('Read-only admin views', () => {
     expect(active.pacing).toEqual({ paused: true, credits: 0 });
     expect([...active.disconnected]).toEqual([5]);
   });
+  it('flags only settled early resignations, not older results with identical move counts', async () => {
+    const game = {
+      mode: 'team', status: 'finished', result: '1-0', reason: 'resign', baseMin: 0, incSec: 0, noClock: true,
+      startedAt: new Date(0), endedAt: new Date(1), _count: { moves: 0 }, moves: [], participants: [],
+    };
+    db.game.count.mockResolvedValue(2);
+    db.game.findMany.mockResolvedValue([{ ...game, id: 2, ratingKind: 'early-resign' }, { ...game, id: 1, ratingKind: 'rated' }]);
+    expect(await (await get('/games')).json()).toMatchObject({ games: [
+      { id: 2, diagnostics: { warnings: ['early_resign'] } },
+      { id: 1, diagnostics: { warnings: [] } },
+    ] });
+  });
   it('reports only complete historical guest awards without returning individual Elo', async () => {
     const players = [1, 2, 3, 4].map(id => ({
       team: id, wasGuest: true, guestRatingBefore: 1200 as number | null, guestRatingAfter: (id === 4 ? 1200 : 1210) as number | null,

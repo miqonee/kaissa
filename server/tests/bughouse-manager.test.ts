@@ -5,7 +5,10 @@ vi.mock('../src/ratings/service.js', async importOriginal => ({
   saveGameResult: vi.fn(async (game, result, reason) => {
     const { prisma } = await import('../src/prisma.js');
     await prisma.game.update({ where: { id: game.id }, data: { status: 'finished', result, reason } });
-    return game.participants.map((p: {uid:number; ratingBefore:number}) => ({uid:p.uid, before:p.ratingBefore, after:p.ratingBefore}));
+    return {
+      ratingKind: game.ratingKind,
+      ratings: game.participants.map((p: {uid:number; ratingBefore:number}) => ({uid:p.uid, before:p.ratingBefore, after:p.ratingBefore})),
+    };
   }),
 }));
 import { BughouseGame, type AnyMove } from 'shared/bughouse';
@@ -193,6 +196,17 @@ describe('Human-paced bughouse', () => {
 });
 
 describe('Result persistence failures', () => {
+  it('releases the table without retrying if the match was deleted during play', async () => {
+    const { saveGameResult } = await import('../src/ratings/service.js');
+    const manager = new GamesManager(); const id = await manager.createGame(setups);
+    vi.mocked(saveGameResult).mockResolvedValueOnce(null);
+    await manager.resign(id, 1);
+    await manager.checkFlags();
+    expect(manager.getActive(id)).toMatchObject({ status: 'abandoned', result: '*', pendingFinish: undefined });
+    expect(manager.activeGameOf(2)).toBeNull();
+    expect(saveGameResult).toHaveBeenCalledTimes(1);
+    expect(prisma.game.update).not.toHaveBeenCalled();
+  });
   it('freezes play and retries the same result without abandoning the game', async () => {
     const { saveGameResult } = await import('../src/ratings/service.js');
     const manager = new GamesManager(); const id = await manager.createGame(setups);

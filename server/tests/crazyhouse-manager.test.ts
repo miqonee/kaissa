@@ -5,7 +5,10 @@ vi.mock('../src/ratings/service.js', async importOriginal => ({
   saveGameResult: vi.fn(async (game, result, reason) => {
     const { prisma } = await import('../src/prisma.js');
     await prisma.game.update({ where: { id: game.id }, data: { status: 'finished', result, reason } });
-    return game.participants.map((p: {uid:number; ratingBefore:number}) => ({uid:p.uid, before:p.ratingBefore, after:p.ratingBefore}));
+    return {
+      ratingKind: game.ratingKind,
+      ratings: game.participants.map((p: {uid:number; ratingBefore:number}) => ({uid:p.uid, before:p.ratingBefore, after:p.ratingBefore})),
+    };
   }),
 }));
 import { CrazyhouseGame } from 'shared/crazyhouse';

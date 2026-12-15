@@ -44,14 +44,36 @@ try {
       const partner=state.participants.find(p=>p.team===1&&p.boardIndex===1);const index=state.participants.indexOf(partner);assert.equal(state.pockets[index].p,1);
       await move(1,'e2','e4');await move(1,'-','e6','p');assert.equal(state.pockets[index].p,0);
     }
+    // Nine legal plies in team mode; ten across the two Bughouse boards.
+    if (mode === 'team' || mode === 'bughouse') {
+      const board = mode === 'bughouse' ? 1 : 0;
+      await move(0, 'd8', 'd5');
+      await move(board, 'a2', 'a3'); await move(board, 'a7', 'a6');
+      await move(0, 'b2', 'b3'); await move(0, 'b7', 'b6');
+      if (mode === 'team') await move(0, 'c2', 'c3');
+    }
     // Spectators must never be auto-seated or redirected by rematch notifications.
     const viewer=await connect(cookie(users[4]));const viewed=event(viewer,'game:state',s=>s.gameId===gameId);viewer.emit('game:watch',gameId);await viewed;
     let viewerRematches=0;viewer.on('game:rematch',()=>viewerRematches++);
     const ended=event(sockets[0],'game:end',s=>s.gameId===gameId);sockets[0].emit('game:resign',gameId);const result=await ended;assert.equal(result.status,'finished');
+    const plies = { team: 9, bughouse: 10, crazyhouse: 5, 'crazyhouse-team': 5 }[mode];
+    const rated = plies >= 10;
+    assert.equal(result.reason, 'resign');
+    assert.equal(result.ratingKind, rated ? 'rated' : 'early-resign');
+    assert.equal(await db.ratingHistory.count({ where: { gameId } }), rated ? count : 0);
+    for (const participant of result.participants) {
+      assert.equal(participant.ratingBefore !== participant.ratingAfter, rated);
+    }
     const invited=event(sockets[1],'game:rematch',s=>s.gameId===gameId);
     const rematch=await api(`/api/games/${gameId}/rematch`,{},cookie(players[0]));assert.equal(rematch.status,200);await invited;
-    const spectatorBarrier=event(viewer,'game:state',s=>s.gameId===gameId);viewer.emit('game:watch',gameId);await spectatorBarrier;assert.equal(viewerRematches,0);
-    const archive=await api(`/api/games/${gameId}`,undefined,cookie(players[0]));assert.equal(archive.body.game.status,'finished');assert(archive.body.moves.length>=3);
+    const spectatorBarrier=event(viewer,'game:state',s=>s.gameId===gameId);viewer.emit('game:watch',gameId);const finalState = await spectatorBarrier;assert.equal(viewerRematches,0);
+    const archive=await api(`/api/games/${gameId}`,undefined,cookie(players[0]));assert.equal(archive.body.game.status,'finished');assert.equal(archive.body.moves.length, plies);
+    assert.equal(archive.body.game.ratingKind, result.ratingKind);
+    assert.equal(finalState.ratingKind, result.ratingKind);
+    for (const kind of ['rated', 'training']) {
+      const filtered = await api(`/api/games/archive?gameId=${gameId}&kind=${kind}`, undefined, cookie(players[0]));
+      assert.equal(filtered.body.games.length, rated === (kind === 'rated') ? 1 : 0);
+    }
     for(const s of [...sockets,viewer])s.disconnect();
     console.log(`OK: ${mode}: ready/start, turns, illegal move rejection, reserves, result, replay data, participant-only rematch (game ${gameId})`);
   }

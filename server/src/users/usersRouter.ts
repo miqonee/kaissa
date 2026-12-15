@@ -1,6 +1,6 @@
 import { leaderboard } from '../ratings/leaderboard.js';
 import { archiveFilters } from './archiveFilters.js';
-import { GAME_MODES, isMultiplayer, normalizedResult, SEAT_COLORS, type GameMode, type MultiMode } from 'shared';
+import { GAME_MODES, UNRATED_KINDS, isMultiplayer, normalizedResult, SEAT_COLORS, type GameMode, type MultiMode } from 'shared';
 import type { Prisma } from '@prisma/client';
 import { asyncRoute } from '../http/asyncRoute.js';
 import { Router } from 'express';
@@ -62,7 +62,7 @@ async function listGames(req: import('express').Request, res: import('express').
   const q = String(req.query.player ?? '').trim().slice(0, 30);
   if (q && !exactPlayer) and.push({ participants: { some: { user: { username: { contains: q, mode: 'insensitive' } } } } });
   if (req.query.kind === 'rated') and.push({ ratingKind: 'rated' });
-  if (req.query.kind === 'training') and.push({ ratingKind: { in: ['bots', 'guest', 'shuffled'] } });
+  if (req.query.kind === 'training') and.push({ ratingKind: { in: [...UNRATED_KINDS] } });
   if (req.query.opponents === 'humans') for (const team of [1, 2]) and.push({ participants: { some: { team, user: { isBot: false } } } });
   if (req.query.opponents === 'bots') and.push({ OR: [1, 2].map(team => ({ participants: { none: { team, user: { isBot: false } } } })) });
   if (req.query.result === 'draw') and.push({ status: 'finished', OR: [{ result: '1/2-1/2' }, { result: '*', reason: { in: ['stalemate', 'material', 'repetition', 'fifty'] } }] });

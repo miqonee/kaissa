@@ -155,6 +155,7 @@ adminReadViews.get('/games', asyncRoute(async (req, res) => {
     if (paused && participants.some(p => p.isBot)) warnings.push('paused_with_bots');
     if (offlineUserIds.length) warnings.push('offline_participant');
     if (pendingResult) warnings.push('result_pending');
+    if (g.ratingKind === 'early-resign') warnings.push('early_resign');
     return {
       id: g.id, mode: g.mode, status: g.status, result: g.result, reason: g.reason, ratingKind: g.ratingKind, guestEloAwarded,
       baseMin: g.baseMin, incSec: g.incSec, noClock: g.noClock,

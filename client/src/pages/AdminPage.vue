@@ -259,6 +259,7 @@ function gameRatingLabel(game: AdminGameRow) {
   if (game.guestEloAwarded) return txt('Гостевой Elo начислен', 'Guest Elo awarded');
   return ({
     shuffled: txt('Случайная расстановка · без рейтинга', 'Shuffled setup · unrated'),
+    'early-resign': txt('Подозрительная игра · без рейтинга', 'Suspicious game · unrated'),
     rated: txt('Рейтинговая', 'Rated'),
     guest: txt('Тренировка · с гостем', 'Training · with guest'),
     bots: txt('Тренировка · с ботами', 'Training · with bots'),
@@ -271,6 +272,7 @@ const warningLabel = (warning: string) => ({
   paused_with_bots: txt('Пауза темпа игры ботов', 'Bot pacing is paused'),
   offline_participant: txt('Есть отключённый участник', 'A participant is offline'),
   result_pending: txt('Результат ожидает сохранения', 'Result pending'),
+  early_resign: txt('Сдача до 10 полуходов. Это повод проверить партию, а не доказательство нарушения.', 'Resignation before 10 plies. This is a review signal, not proof of misconduct.'),
 }[warning] ?? warning);
 
 async function deleteUser(u: AdminUserRow) {

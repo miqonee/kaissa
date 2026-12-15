@@ -73,7 +73,7 @@ model Game {
   shuffledRank   String?
   id             Int       @id @default(autoincrement())
   rulesVersion   Int?
-  ratingKind     String?   // null: historical common rating; rated | bots | guest
+  ratingKind     String?   // null: historical common rating; rated | bots | guest | shuffled | early-resign
   // Fail closed for historical games and any creation path without verified visibility.
   analyticsPublic Boolean   @default(false)
   endBoardIndex  Int?

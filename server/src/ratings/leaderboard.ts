@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { PROVISIONAL_GAMES, type GameMode, type LeaderboardRow } from 'shared';
+import { PROVISIONAL_GAMES, UNRATED_KINDS, type GameMode, type LeaderboardRow } from 'shared';
 import { prisma } from '../prisma.js';
 
 type StoredRow = Omit<LeaderboardRow, 'provisional' | 'unarchivedGames'> & {
@@ -19,7 +19,7 @@ export async function leaderboard(mode: GameMode | 'all'): Promise<LeaderboardRo
       COALESCE(MAX(r.draws + r."trainingDraws" + r."carriedDraws"), 0)::int AS "modeDraws",
       COALESCE(BOOL_OR(r."carriedRating" IS NOT NULL), false) AS "hasCarriedRating",
       GREATEST(COALESCE(MAX(r.wins + r.losses + r.draws), 0), COUNT(g.id) FILTER (WHERE g."ratingKind" = 'rated'))::int AS "ratedGames",
-      COUNT(g.id) FILTER (WHERE g."ratingKind" IN ('bots', 'guest', 'shuffled'))::int AS "trainingGames",
+      COUNT(g.id) FILTER (WHERE g."ratingKind" IN (${Prisma.join(UNRATED_KINDS)}))::int AS "trainingGames",
       COUNT(g.id) FILTER (WHERE g."ratingKind" IS NULL)::int AS "legacyGames",
       COUNT(g.id) FILTER (WHERE (g.result = '1-0' AND p.team = 1) OR (g.result = '0-1' AND p.team = 2) OR (g.result = 'ffa' AND p.place = 1))::int AS wins,
       COUNT(g.id) FILTER (WHERE (g.result = '1-0' AND p.team = 2) OR (g.result = '0-1' AND p.team = 1) OR (g.result = 'ffa' AND p.place > 1))::int AS losses,

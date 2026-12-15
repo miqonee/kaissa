@@ -8,6 +8,7 @@ import { trackPublicGameView } from '../utils/analytics';
 import { getSocket } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
+import { SITE_NAME, usePageSeo } from '../composables/useSeo';
 import ArchivedGuestResult from '../components/ArchivedGuestResult.vue';
 import GamePage from './GamePage.vue';
 import MultiGamePage from './MultiGamePage.vue';
@@ -21,6 +22,11 @@ const initialState = ref<GameState | null>(null);
 const receipt = ref<GuestMatchReceipt | null>(null);
 const failed = ref(false);
 const invalid = ref(false);
+// Loading, errors and a personal receipt have no game child to update <head>.
+usePageSeo({
+  active: () => !detectedMode.value || (receipt.value != null && receipt.value.ownerId === auth.user?.id),
+  title: () => `${i18n.locale === 'en' ? 'Match' : 'Партия'} | ${SITE_NAME}`,
+});
 let generation = 0;
 let trackedGameId: number | null = null;
 // A finished socket state may be reconstructed from the registered archive.

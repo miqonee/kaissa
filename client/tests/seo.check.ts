@@ -17,7 +17,7 @@ import { ref, computed, createApp } from 'vue';
 
 console.log('=== 1. Проверка базовых констант и домена ===');
 assert(BASE_CANONICAL_DOMAIN === 'https://duochess.ru', `BASE_CANONICAL_DOMAIN must be https://duochess.ru`);
-assert(DEFAULT_OG_IMAGE === 'https://duochess.ru/og-image.png', `DEFAULT_OG_IMAGE invalid: ${DEFAULT_OG_IMAGE}`);
+assert(DEFAULT_OG_IMAGE === 'https://duochess.ru/og-image-v2.png', `DEFAULT_OG_IMAGE invalid: ${DEFAULT_OG_IMAGE}`);
 assert(SITE_NAME === 'DuoChess', `SITE_NAME must be DuoChess`);
 assert(typeof DEFAULT_TITLE === 'string' && DEFAULT_TITLE.includes('DuoChess'), 'DEFAULT_TITLE must include DuoChess');
 assert(typeof DEFAULT_DESCRIPTION === 'string' && DEFAULT_DESCRIPTION.length > 20, 'DEFAULT_DESCRIPTION must be valid');
@@ -57,7 +57,7 @@ for (const [input, expected] of canonicalCases) {
 }
 
 console.log('=== 3. Проверка toAbsoluteUrl ===');
-assert(toAbsoluteUrl() === 'https://duochess.ru/og-image.png', 'fallback to default og-image');
+assert(toAbsoluteUrl() === DEFAULT_OG_IMAGE, 'fallback to default og-image');
 assert(toAbsoluteUrl('/custom.png') === 'https://duochess.ru/custom.png', 'resolves relative to https://duochess.ru');
 
 console.log('=== 4. Проверка реактивной работы composable usePageSeo ===');
@@ -175,10 +175,11 @@ app.runWithContext(() => {
     gameSeo.title.value === 'Партия #101 (Багхаус): Алиса / Боб vs Чарли / Дима | Каисса',
     `Dynamic game title incorrect: ${gameSeo.title.value}`,
   );
-  assert(
-    gameSeo.ogDescription.value.includes('Алиса / Боб против Чарли / Дима'),
-    `Dynamic game ogDescription incorrect: ${gameSeo.ogDescription.value}`,
-  );
+  assert.equal(gameSeo.ogTitle.value, DEFAULT_TITLE, 'Shared game title stays generic');
+  assert.equal(gameSeo.ogDescription.value, DEFAULT_DESCRIPTION, 'Shared game description stays generic');
+  assert.equal(gameSeo.ogUrl.value, 'https://duochess.ru/', 'Shared metadata must not include the game ID');
+  assert.equal(gameSeo.ogImage.value, DEFAULT_OG_IMAGE);
+  assert.equal(gameSeo.twitterImage.value, DEFAULT_OG_IMAGE);
 });
 
 console.log('OK: Все тесты seo.check успешно пройдены!');

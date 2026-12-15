@@ -17,6 +17,8 @@ const site = JSON.parse(
   fs.readFileSync(path.join(clientDir, "src/content/site.json"), "utf8"),
 );
 const domain = "https://duochess.ru";
+const socialImage = site.socialImage;
+const socialImageUrl = domain + socialImage.path;
 const escape = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -104,7 +106,7 @@ function schemaFor(page, route, locale) {
       browserRequirements: "Requires JavaScript",
       offers: { "@type": "Offer", price: "0", priceCurrency: "RUB" },
       inLanguage: locale,
-      image: `${domain}/og-image.png`,
+      image: socialImageUrl,
       author: publisher,
     });
   else
@@ -128,7 +130,10 @@ function schemaFor(page, route, locale) {
     });
   return result;
 }
-function render(page, route, locale) {
+const schemaTag = /<script\s+(?:id="kaissa-schema"\s+)?type="application\/ld\+json">.*?<\/script>/s;
+const homepageNoscript = /<!-- Семантический контент для поисковых ботов и пользователей без JS -->\s*<noscript>[\s\S]*?<\/noscript>/;
+
+function render(page, route, locale, spaShell = false) {
   const url = canonical(route, locale);
   let html = baseHtml
     .replace(/<html lang="[^"]*"/, `<html lang="${locale}"`)
@@ -147,7 +152,7 @@ function render(page, route, locale) {
   setMeta(
     "name",
     "robots",
-    ["/login", "/history"].includes(route) ? "noindex, follow" : "index, follow",
+    spaShell || ["/login", "/history"].includes(route) ? "noindex, follow" : "index, follow",
   );
   setMeta(
     "name",
@@ -161,8 +166,13 @@ function render(page, route, locale) {
     setMeta(attr, `${prefix}:title`, page.title);
     setMeta(attr, `${prefix}:description`, page.description);
   }
-  setMeta("property", "og:image:alt", site.socialImageAlt[locale]);
-  setMeta("name", "twitter:image:alt", site.socialImageAlt[locale]);
+  setMeta("property", "og:image", socialImageUrl);
+  setMeta("property", "og:image:type", socialImage.type);
+  setMeta("property", "og:image:width", socialImage.width);
+  setMeta("property", "og:image:height", socialImage.height);
+  setMeta("property", "og:image:alt", socialImage.alt[locale]);
+  setMeta("name", "twitter:image", socialImageUrl);
+  setMeta("name", "twitter:image:alt", socialImage.alt[locale]);
   setMeta("property", "og:url", url);
   setMeta("property", "og:locale", locale === "en" ? "en_US" : "ru_RU");
   setMeta(
@@ -171,6 +181,17 @@ function render(page, route, locale) {
     locale === "en" ? "ru_RU" : "en_US",
   );
   setMeta("property", "og:site_name", site.name);
+  // A direct lobby/game link must reveal no session data and must not look
+  // like an indexable home page to crawlers that do not execute JavaScript.
+  if (spaShell) {
+    return html
+      .replace(/<link\s+rel="canonical"[^>]*>\s*/i, "")
+      .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"[^>]*>\s*/gi, "")
+      .replace(schemaTag, "")
+      .replace(homepageNoscript, locale === "en"
+        ? "<noscript><p>Enable JavaScript to open this page.</p></noscript>"
+        : "<noscript><p>Включите JavaScript, чтобы открыть эту страницу.</p></noscript>");
+  }
   html = html.replace(
     /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
     `<link rel="canonical" href="${url}" />`,
@@ -184,13 +205,13 @@ function render(page, route, locale) {
       `<link rel="alternate" hreflang="${lang}" href="${canonical(route, lang === "en" ? "en" : "ru")}" />`,
     );
   html = html.replace(
-    /<script\s+(?:id="kaissa-schema"\s+)?type="application\/ld\+json">.*?<\/script>/s,
+    schemaTag,
     `<script id="kaissa-schema" type="application/ld+json">${JSON.stringify(schemaFor(page, route, locale)).replace(/</g, "\\u003c")}</script>`,
   );
   // Publish readable content as the initial app document, not only inside noscript.
   // Vue replaces this shell on mount; no hydration-specific markup is required.
   html = html.replace('<div id="app"></div>', `<div id="app"><!--kaissa-prerender-start--><div class="app-shell">${content(page, route, locale).replace('<main>', '<main class="page">')}</div><!--kaissa-prerender-end--></div>`);
-  html = html.replace(/<!-- Семантический контент для поисковых ботов и пользователей без JS -->\s*<noscript>[\s\S]*?<\/noscript>/, '');
+  html = html.replace(homepageNoscript, "");
   return html;
 }
 const routes = [...Object.keys(pages), "/rules/crazyhouse"];
@@ -206,6 +227,10 @@ for (const route of routes)
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, render(page, route, locale));
   }
+for (const locale of ["ru", "en"]) {
+  const filename = `spa-shell${locale === "en" ? ".en" : ""}.html`;
+  fs.writeFileSync(path.join(distDir, filename), render(pages["/"][locale], "/", locale, true));
+}
 console.log(
   `[prerender] Rendered ${routes.length} routes in RU and EN (${routes.length * 2} HTML pages).`,
 );

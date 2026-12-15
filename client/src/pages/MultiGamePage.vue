@@ -418,7 +418,6 @@ usePageSeo({
   ogTitle: pageTitle,
   ogDescription: pageOgDescription,
   canonical: computed(() => `/game/${route.params.id}`),
-  ogImage: 'https://duochess.ru/og-image.png',
   twitterCard: 'summary_large_image',
 });
 

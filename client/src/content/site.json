@@ -13,8 +13,14 @@
     "ru": "Исходный код на GitHub",
     "en": "Source code on GitHub"
   },
-  "socialImageAlt": {
-    "ru": "Командные шахматы на DuoChess",
-    "en": "Team chess on DuoChess"
+  "socialImage": {
+    "path": "/og-image-v2.png",
+    "type": "image/png",
+    "width": 1200,
+    "height": 630,
+    "alt": {
+      "ru": "Два шахматных коня на клетках и надпись DuoChess",
+      "en": "Two chess knights on squares, with the name DuoChess"
+    }
   }
 }

@@ -17,6 +17,9 @@ const crazyhouse = JSON.parse(
     "utf8",
   ),
 );
+const { socialImage } = JSON.parse(readFileSync(new URL("../client/src/content/site.json", import.meta.url), "utf8"));
+const imageUrl = "https://duochess.ru" + socialImage.path;
+const headers = { "User-Agent": "TelegramBot" };
 const escape = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -28,7 +31,7 @@ const escape = (s) =>
 for (const route of [...Object.keys(pages), "/rules/crazyhouse"])
   for (const locale of ["ru", "en"]) {
     const pathname = route + (locale === "en" ? "?lang=en" : "");
-    const r = await fetch(base + pathname);
+    const r = await fetch(base + pathname, { headers });
     const html = await r.text();
     assert.equal(r.status, 200, pathname);
     assert(r.headers.get("content-type")?.includes("text/html"));
@@ -39,6 +42,9 @@ for (const route of [...Object.keys(pages), "/rules/crazyhouse"])
       pathname + " title",
     );
     assert(html.includes(`<html lang="${locale}"`), pathname + " lang");
+    assert(html.includes(`property="og:image" content="${imageUrl}"`), pathname + " OG image");
+    assert(html.includes(`name="twitter:image" content="${imageUrl}"`), pathname + " Twitter image");
+    assert(html.includes(`property="og:image:alt" content="${escape(socialImage.alt[locale])}"`), pathname + " localized image alt");
     assert(
       html.includes(`rel="canonical" href="https://duochess.ru${pathname}"`),
       pathname + " canonical",
@@ -54,21 +60,31 @@ for (const route of [...Object.keys(pages), "/rules/crazyhouse"])
       pathname + " robots",
     );
   }
-for (const route of [
-  "/login?claim=1",
-  "/admin",
-  "/lobby/QA1234",
-  "/game/-1",
-  "/replay/1",
-]) {
-  const r = await fetch(base + route);
-  assert.equal(r.status, 200, route);
-  assert.equal(r.headers.get("x-robots-tag"), "noindex, follow", route);
-  await r.arrayBuffer();
-}
+const login = await fetch(base + "/login?claim=1", { headers });
+assert.equal(login.status, 200);
+assert.equal(login.headers.get("x-robots-tag"), "noindex, follow");
+await login.arrayBuffer();
+for (const route of ["/admin", "/lobby/OG_PRIVATE_FIXTURE", "/game/92730450", "/replay/92730450"])
+  for (const locale of ["ru", "en"]) {
+    const suffix = locale === "en" ? "?lang=en" : "";
+    const pathname = route + suffix;
+    const r = await fetch(base + pathname, { headers });
+    assert.equal(r.status, 200, pathname);
+    assert.equal(r.headers.get("x-robots-tag"), "noindex, follow", pathname);
+    const html = await r.text();
+    assert(html.includes(`<html lang="${locale}"`), pathname + " localized no-JS shell");
+    assert(html.includes('name="robots" content="noindex, follow"'), pathname + " HTML noindex");
+    assert(html.includes(`property="og:url" content="https://duochess.ru/${suffix}"`), pathname + " neutral brand URL");
+    assert(html.includes(`property="og:image" content="${imageUrl}"`), pathname + " share image");
+    assert(html.includes(`property="og:image:alt" content="${escape(socialImage.alt[locale])}"`), pathname + " localized alt");
+    assert(!html.includes("OG_PRIVATE_FIXTURE") && !html.includes("92730450"), pathname + " no private share data");
+    assert(!/rel="canonical"|hreflang=|application\/ld\+json/.test(html), pathname + " no indexing metadata");
+  }
 for (const notFoundRoute of [
   "/not-a-real-page-for-seo-test",
   "/not-a-real-dir-for-seo-test/",
+  "/spa-shell.html",
+  "/spa-shell.en.html",
   "/assets/",
   "/pieces/",
   "/board/",
@@ -104,11 +120,16 @@ for (const [iconPath, mime] of [
   ["/favicon.svg", "image/svg+xml"],
   ["/favicon-120x120.png", "image/png"],
   ["/og-image.png", "image/png"],
+  [socialImage.path, socialImage.type],
 ]) {
-  const iconRes = await fetch(base + iconPath);
+  const iconRes = await fetch(base + iconPath, { headers, redirect: "manual" });
   assert.equal(iconRes.status, 200, iconPath);
   assert(iconRes.headers.get("content-type")?.includes(mime), `${iconPath} content-type`);
-  await iconRes.arrayBuffer();
+  const body = Buffer.from(await iconRes.arrayBuffer());
+  if (iconPath === socialImage.path) {
+    assert.equal(body.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.deepEqual([body.readUInt32BE(16), body.readUInt32BE(20)], [socialImage.width, socialImage.height]);
+  }
 }
 // Existing profiles must replace the app body as well as the homepage metadata.
 const leaderboard = await (await fetch(base + '/api/users/leaderboard?mode=all')).json();
@@ -122,6 +143,8 @@ if (profile) for (const locale of ['ru', 'en']) {
   assert(html.includes(`<h1>${escape(profile.username)} — `), path + ' profile body');
   assert(!html.includes(pages['/'][locale].heading), path + ' no homepage body');
   assert(html.includes(`rel="canonical" href="https://duochess.ru${path}"`), path + ' canonical');
+  assert(html.includes(`property="og:image" content="${imageUrl}"`), path + " share image");
+  assert(html.includes(`property="og:image:alt" content="${escape(socialImage.alt[locale])}"`), path + " localized image alt");
 }
 console.log(
   `OK: Nginx serves ${(Object.keys(pages).length + 1) * 2} localized public pages, correct canonical/robots headers, transient noindex routes, real 404 (including trailing slash and asset dirs), query-preserving redirect, sitemap, robots, favicons and OG image`,

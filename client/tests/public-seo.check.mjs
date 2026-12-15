@@ -7,6 +7,9 @@ const content = JSON.parse(
     "utf8",
   ),
 );
+const crazyhouse = JSON.parse(readFileSync(new URL("../src/content/crazyhouse.json", import.meta.url), "utf8"));
+const { socialImage } = JSON.parse(readFileSync(new URL("../src/content/site.json", import.meta.url), "utf8"));
+const imageUrl = new URL(socialImage.path, "https://duochess.ru").href;
 const escape = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -15,7 +18,7 @@ const escape = (value) =>
         c
       ],
   );
-for (const [route, variants] of Object.entries(content))
+for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse", crazyhouse]])
   for (const locale of ["ru", "en"]) {
     const file =
       route === "/"
@@ -85,8 +88,15 @@ for (const [route, variants] of Object.entries(content))
       for (const field of ["title", "description"]) {
         assert(html.includes(`${attr}="${prefix}:${field}" content="${escape(variants[locale][field])}"`), `${file}: ${prefix}:${field}`);
       }
-      assert(html.includes(`${attr}="${prefix}:image:alt" content="${locale === "en" ? "Team chess on DuoChess" : "Командные шахматы на DuoChess"}"`), `${file}: localized image alt`);
+      const [image] = html.matchAll(new RegExp(`<meta ${attr}="${prefix}:image" content="([^"]*)"`, "g"));
+      assert.equal(image?.[1], imageUrl, `${file}: absolute share image URL`);
+      assert.equal((html.match(new RegExp(`${attr}="${prefix}:image"`, "g")) ?? []).length, 1, `${file}: single share image`);
+      assert(html.includes(`${attr}="${prefix}:image:alt" content="${escape(socialImage.alt[locale])}"`), `${file}: localized image alt`);
     }
+    for (const key of ["type", "width", "height"]) {
+      assert(html.includes(`property="og:image:${key}" content="${socialImage[key]}"`), `${file}: share image ${key}`);
+    }
+    assert(html.includes(`property="og:locale" content="${locale === "en" ? "en_US" : "ru_RU"}"`), `${file}: OG locale`);
     assert(html.includes('property="og:site_name" content="DuoChess"'), `${file}: brand`);
     for (const lang of ["ru", "x-default"]) {
       assert(html.includes(`hreflang="${lang}" href="https://duochess.ru${route}"`), `${file}: ${lang} alternate`);
@@ -141,6 +151,7 @@ for (const [route, variants] of Object.entries(content))
       assert.equal(json[0]["@type"], "WebSite");
       assert.equal(json[0].name, "DuoChess");
       assert.deepEqual(json[0].alternateName, ["Каисса", "Kaissa"]);
+      assert.equal(json.find((entry) => entry["@type"] === "WebApplication")?.image, imageUrl, `${file}: schema image`);
     }
     assert.equal(json[0].url, url);
     assert.equal(json[0].inLanguage, locale);
@@ -159,17 +170,22 @@ for (const asset of [
   "favicon-512x512.png",
   "apple-touch-icon.png",
   "404.html",
+  "og-image.png", // Keep the previous image available for already cached shares.
 ]) {
   assert(
     existsSync(new URL("../dist/" + asset, import.meta.url)),
     `dist/${asset} exists`,
   );
 }
+const image = readFileSync(new URL("../dist" + socialImage.path, import.meta.url));
+assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "Share image is a real PNG");
+assert.deepEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [socialImage.width, socialImage.height], "Share image dimensions agree with metadata");
+assert(image.length < 350_000, "Share image stays under 350 kB");
 const html404 = readFileSync(new URL("../dist/404.html", import.meta.url), "utf8");
 assert(html404.includes('name="robots" content="noindex, follow"'), "404.html robots meta");
 assert(html404.includes('href="/favicon-120x120.png"'), "404.html favicon 120x120");
 assert(html404.includes('href="/rules/multiplayer"'), "404.html multiplayer link");
 
 console.log(
-  "OK: all public RU/EN HTML pages have matching metadata, favicons before scripts, canonical, alternates, structured data and content; 404.html and favicon assets verified",
+  "OK: all public RU/EN HTML pages have matching metadata, favicons before scripts, canonical, alternates, structured data and content; 404.html, favicons and both social image assets verified",
 );

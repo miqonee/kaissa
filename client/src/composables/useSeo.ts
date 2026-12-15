@@ -7,7 +7,8 @@ import site from '../content/site.json' with { type: 'json' };
 
 export const SITE_NAME = site.name;
 export const BASE_CANONICAL_DOMAIN = 'https://duochess.ru';
-export const DEFAULT_OG_IMAGE = `${BASE_CANONICAL_DOMAIN}/og-image.png`;
+const socialImage = site.socialImage;
+export const DEFAULT_OG_IMAGE = `${BASE_CANONICAL_DOMAIN}${socialImage.path}`;
 export const DEFAULT_TITLE = publicPages['/'].ru.title;
 export const DEFAULT_TITLE_EN = publicPages['/'].en.title;
 export const DEFAULT_DESCRIPTION =
@@ -78,6 +79,7 @@ export function toAbsoluteUrl(pathOrUrl?: string): string {
 }
 
 export interface PageSeoOptions {
+  active?: MaybeRefOrGetter<boolean>;
   title?: MaybeRefOrGetter<string | undefined>;
   description?: MaybeRefOrGetter<string | undefined>;
   keywords?: MaybeRefOrGetter<string | string[] | undefined>;
@@ -127,6 +129,7 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
   const pagePath = computed(() => toValue(options.path) ?? toValue(options.canonical) ?? route?.path ?? (typeof window !== 'undefined' ? window.location.pathname : '/'));
   const content = computed(() => publicPages[pagePath.value as keyof typeof publicPages]?.[locale.value]);
 
+  const home = computed(() => publicPages['/'][locale.value]);
   const resolvedTitle = computed(() => {
     const val = toValue(options.title);
     if (val?.trim()) return val.trim();
@@ -167,23 +170,30 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
   });
 
   const resolvedCanonical = computed(() => canonicalBase.value + (locale.value === 'en' ? '?lang=en' : ''));
+  const matchLink = computed(() => /^\/(?:lobby|game|replay)(?:\/|$)/.test(canonicalBase.value.slice(BASE_CANONICAL_DOMAIN.length)));
 
+  // Social crawlers must not get lobby names, player names, scores or IDs.
+  // Keep the browser tab title and the actual game UI unchanged.
   const resolvedOgTitle = computed(() => {
+    if (matchLink.value) return home.value.title;
     const val = toValue(options.ogTitle);
     return val?.trim() || resolvedTitle.value;
   });
 
   const resolvedOgDescription = computed(() => {
+    if (matchLink.value) return home.value.description;
     const val = toValue(options.ogDescription);
     return val?.trim() || resolvedDescription.value;
   });
 
   const resolvedOgImage = computed(() => {
+    if (matchLink.value) return DEFAULT_OG_IMAGE;
     const val = toValue(options.ogImage);
     return toAbsoluteUrl(val);
   });
 
   const resolvedOgUrl = computed(() => {
+    if (matchLink.value) return `${BASE_CANONICAL_DOMAIN}/${locale.value === 'en' ? '?lang=en' : ''}`;
     const val = toValue(options.ogUrl);
     if (val) {
       return createCanonicalUrl(val);
@@ -192,28 +202,32 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
   });
 
   const resolvedTwitterCard = computed(() => {
+    if (matchLink.value) return 'summary_large_image';
     const val = toValue(options.twitterCard);
     return val || 'summary_large_image';
   });
 
   const resolvedTwitterTitle = computed(() => {
+    if (matchLink.value) return resolvedOgTitle.value;
     const val = toValue(options.twitterTitle);
     return val?.trim() || resolvedOgTitle.value;
   });
 
   const resolvedTwitterDescription = computed(() => {
+    if (matchLink.value) return resolvedOgDescription.value;
     const val = toValue(options.twitterDescription);
     return val?.trim() || resolvedOgDescription.value;
   });
 
   const resolvedTwitterImage = computed(() => {
+    if (matchLink.value) return DEFAULT_OG_IMAGE;
     const val = toValue(options.twitterImage);
     return val ? toAbsoluteUrl(val) : resolvedOgImage.value;
   });
 
   const isNoindex = computed(() => {
     const privatePath = /^\/(?:login|admin|lobby|game|replay|history)(?:\/|$)/.test(pagePath.value);
-    return Boolean(toValue(options.noindex) || privatePath);
+    return Boolean(toValue(options.noindex) || privatePath || matchLink.value);
   });
 
   const resolvedRobots = computed(() => {
@@ -268,8 +282,9 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
 
   if (typeof window !== 'undefined') {
     watchEffect(() => {
+      if (toValue(options.active) === false) return;
       document.title = resolvedTitle.value;
-      setMetaTag('name', 'description', resolvedDescription.value);
+      setMetaTag('name', 'description', matchLink.value ? home.value.description : resolvedDescription.value);
       setMetaTag('name', 'keywords', resolvedKeywords.value);
       const canonicalUrl = resolvedCanonical.value;
       setCanonicalTag(isNoindex.value ? null : canonicalUrl);
@@ -287,7 +302,11 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('property', 'og:title', resolvedOgTitle.value);
       setMetaTag('property', 'og:description', resolvedOgDescription.value);
       setMetaTag('property', 'og:image', resolvedOgImage.value);
-      setMetaTag('property', 'og:image:alt', resolvedOgImage.value === DEFAULT_OG_IMAGE ? site.socialImageAlt[locale.value] : null);
+      const isDefaultImage = resolvedOgImage.value === DEFAULT_OG_IMAGE;
+      setMetaTag('property', 'og:image:type', isDefaultImage ? socialImage.type : null);
+      setMetaTag('property', 'og:image:width', isDefaultImage ? String(socialImage.width) : null);
+      setMetaTag('property', 'og:image:height', isDefaultImage ? String(socialImage.height) : null);
+      setMetaTag('property', 'og:image:alt', isDefaultImage ? socialImage.alt[locale.value] : null);
       setMetaTag('property', 'og:url', resolvedOgUrl.value);
       setMetaTag('property', 'og:site_name', SITE_NAME);
       setMetaTag('property', 'og:type', 'website');
@@ -298,7 +317,7 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('name', 'twitter:title', resolvedTwitterTitle.value);
       setMetaTag('name', 'twitter:description', resolvedTwitterDescription.value);
       setMetaTag('name', 'twitter:image', resolvedTwitterImage.value);
-      setMetaTag('name', 'twitter:image:alt', resolvedTwitterImage.value === DEFAULT_OG_IMAGE ? site.socialImageAlt[locale.value] : null);
+      setMetaTag('name', 'twitter:image:alt', resolvedTwitterImage.value === DEFAULT_OG_IMAGE ? socialImage.alt[locale.value] : null);
       setMetaTag('name', 'robots', resolvedRobots.value);
 
       let schema = document.getElementById('kaissa-schema');

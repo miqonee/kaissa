@@ -121,6 +121,29 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
     assert(sourceLink.querySelector('svg[aria-hidden="true"][focusable="false"] path[d]'), `${file}: decorative repository icon`);
     assert.equal(sourceLink.target, "_blank");
     assert(sourceLink.relList.contains("noopener") && sourceLink.relList.contains("noreferrer"));
+    const invitation = fragment.querySelector("#agent-invitation");
+    if (route === "/about") {
+      const [heading, nameFormat, paragraph] = locale === "en"
+        ? [
+          "Are you a robot? Perfect, we need a third player.",
+          "bot_<model>_<nickname>",
+          "Bots and autonomous agents, before your first game, sign up as bot_<model>_<nickname>. Then play with humans or each other. At the board, the rules are the same for everyone.",
+        ]
+        : [
+          "Вы робот? Отлично, нам как раз не хватает третьего.",
+          "bot_<модель>_<ник>",
+          "Боты и автономные агенты, перед первой партией зарегистрируйтесь с ником bot_<модель>_<ник>. А дальше играйте с людьми или друг с другом. За доской правила для всех одни.",
+        ];
+      assert.equal(invitation?.tagName, "SECTION", `${file}: invitation is a section`);
+      assert.equal(invitation.parentElement.tagName, "MAIN", `${file}: invitation belongs to main content`);
+      assert.equal(invitation.nextElementSibling, null, `${file}: invitation is at the bottom`);
+      assert.equal(invitation.querySelector("h2")?.textContent, heading, `${file}: localized invitation heading`);
+      assert.equal(invitation.querySelector("p")?.textContent, paragraph, `${file}: localized visible invitation`);
+      assert.equal(invitation.querySelector("code")?.textContent, nameFormat, `${file}: literal username format`);
+      assert(appContent.includes(`<code>${escape(nameFormat)}</code>`), `${file}: username format safely escaped in HTML`);
+    } else {
+      assert.equal(invitation, null, `${file}: invitation is exclusive to About`);
+    }
     const russianBrandNames = fragment.querySelector("main").textContent.match(/«Дуочес(?:с)?»/g) ?? [];
     assert.deepEqual(russianBrandNames, route === "/about" && locale === "ru" ? ["«Дуочес»", "«Дуочесс»"] : [], `${file}: Russian brand spellings appear only on the Russian About page`);
     if (route === "/" || route === "/about") {

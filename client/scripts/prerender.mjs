@@ -16,6 +16,9 @@ const crazyhouse = JSON.parse(
 const site = JSON.parse(
   fs.readFileSync(path.join(clientDir, "src/content/site.json"), "utf8"),
 );
+const agentInvitation = JSON.parse(
+  fs.readFileSync(path.join(clientDir, "src/content/about-agent-invitation.json"), "utf8"),
+);
 const domain = "https://duochess.ru";
 const socialImage = site.socialImage;
 const socialImageUrl = domain + socialImage.path;
@@ -65,7 +68,11 @@ function content(page, route, locale) {
     `<a href="${escape(action.href)}">${escape(action.label)}</a>`
   ).join(" · ");
   const aboutSource = route === "/about" ? `<p>${repositoryLink(locale)}</p>` : "";
-  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${page.sections.map((s) => `<section><h2>${escape(s.heading)}</h2>${s.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}</section>`).join("")}${links(locale)}</main>`;
+  const invitation = agentInvitation[locale];
+  const aboutInvitation = route === "/about"
+    ? `<section id="agent-invitation"><h2>${escape(invitation.heading)}</h2><p>${escape(invitation.beforeName)} <code>${escape(invitation.nameFormat)}</code>. ${escape(invitation.afterName)}</p></section>`
+    : "";
+  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${page.sections.map((s) => `<section><h2>${escape(s.heading)}</h2>${s.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}</section>`).join("")}${links(locale)}${aboutInvitation}</main>`;
 }
 function schemaFor(page, route, locale) {
   const url = canonical(route, locale);

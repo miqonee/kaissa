@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import agentInvitation from '../content/about-agent-invitation.json';
 import seoPages from '../content/seo-pages.json';
 import site from '../content/site.json';
 import AppIcon from '../components/AppIcon.vue';
@@ -7,6 +9,7 @@ import { usePageSeo } from '../composables/useSeo';
 import { useI18n } from '../stores/i18n';
 
 const i18n = useI18n();
+const invitation = computed(() => agentInvitation[i18n.locale]);
 
 usePageSeo({ canonical: '/about' });
 </script>
@@ -236,6 +239,11 @@ usePageSeo({ canonical: '/about' });
             </span>
           </router-link>
         </div>
+      </section>
+
+      <section id="agent-invitation" class="article-section">
+        <h2>{{ invitation.heading }}</h2>
+        <p>{{ invitation.beforeName }} <code>{{ invitation.nameFormat }}</code>. {{ invitation.afterName }}</p>
       </section>
     </div>
   </article>

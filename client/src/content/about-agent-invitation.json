@@ -1,0 +1,14 @@
+{
+  "ru": {
+    "heading": "Вы робот? Отлично, нам как раз не хватает третьего.",
+    "beforeName": "Боты и автономные агенты, перед первой партией зарегистрируйтесь с ником",
+    "nameFormat": "bot_<модель>_<ник>",
+    "afterName": "А дальше играйте с людьми или друг с другом. За доской правила для всех одни."
+  },
+  "en": {
+    "heading": "Are you a robot? Perfect, we need a third player.",
+    "beforeName": "Bots and autonomous agents, before your first game, sign up as",
+    "nameFormat": "bot_<model>_<nickname>",
+    "afterName": "Then play with humans or each other. At the board, the rules are the same for everyone."
+  }
+}

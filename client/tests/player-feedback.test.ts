@@ -17,11 +17,11 @@ let app: App;
 let root: HTMLElement;
 const flush = async () => { for (let i = 0; i < 6; i++) await nextTick(); };
 const field = () => root.querySelector('textarea')!;
-async function mount(admin = false, threads = [thread], open = true) {
+async function mount(admin = false, threads = [thread], open = true, compact = false) {
   api.get.mockResolvedValueOnce({ threads, next: null });
   root = document.createElement('div');
   document.body.append(root);
-  app = createApp({ render: () => h(FeedbackInbox, { playerId: 7, admin }) });
+  app = createApp({ render: () => h(FeedbackInbox, { playerId: 7, admin, compact }) });
   app.use(createPinia()).mount(root);
   await flush();
   expect(accountApi).toHaveBeenCalledWith(7);
@@ -61,6 +61,25 @@ describe('private player feedback', () => {
     expect(root.querySelector('[role=alert]')).not.toBeNull();
     expect(field()).toBeNull();
     expect(root.textContent).not.toContain('Draft');
+  });
+
+  it('keeps the compact editor labelled and focuses the selected topic without opening the keyboard', async () => {
+    await mount(false, [thread], false, true);
+    const write = () => root.querySelector<HTMLButtonElement>('.toolbar .primary')!.click();
+    write();
+    await flush();
+    expect(document.activeElement).toBe(root.querySelector('input[value=feedback]'));
+    expect(field().labels![0]?.textContent?.trim()).toBe('Сообщение');
+    expect(field().getAttribute('aria-describedby')).toBe(root.querySelector('.count')!.id);
+    root.querySelector<HTMLInputElement>('input[value=idea]')!.click();
+    await flush();
+    api.get.mockResolvedValueOnce({ threads: [thread], next: null });
+    root.querySelector<HTMLButtonElement>('.compose-back')!.click();
+    await flush();
+    write();
+    await flush();
+    expect(document.activeElement).toBe(root.querySelector('input[value=idea]'));
+    expect(api.post).not.toHaveBeenCalled();
   });
 
   it('retains the message on topic change and submits it only once while pending', async () => {

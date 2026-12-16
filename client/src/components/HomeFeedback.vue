@@ -39,8 +39,10 @@ const activityLabel = computed(() => ({
   sending: txt('Отправляем…', 'Sending…'),
   intro: '',
 })[activity.value ?? 'intro']);
+const dock = ref<HTMLElement>();
 const panel = ref<HTMLDialogElement>();
 const launcher = ref<HTMLButtonElement>();
+const returnHint = ref<HTMLElement>();
 const open = ref(false);
 const inboxReady = ref(false);
 const startAt = ref<FeedbackTarget>();
@@ -182,7 +184,65 @@ function onEscape(event: KeyboardEvent) {
   panel.value?.close();
 }
 
+// Keep the dock itself fixed. In a short viewport or a scrolled list, the
+// shortcut or hint can move just clear of a Play / Join button. Hit-testing the
+// corner avoids measuring every row (including rows clipped by the list).
+let layoutFrame = 0;
+let observer: ResizeObserver | undefined;
+function positionShortcut() {
+  if (layoutFrame || open.value || (!launcher.value && !returnHint.value)) return;
+  layoutFrame = requestAnimationFrame(() => {
+    layoutFrame = 0;
+    const shortcut = launcher.value ?? returnHint.value;
+    const anchor = dock.value?.getBoundingClientRect();
+    if (!anchor?.height || !shortcut || open.value) return;
+    const gap = 8;
+    const obstacle = (x: number, y: number) => {
+      const half = anchor.width / 2 - gap;
+      // The hint spans several controls, unlike the round shortcut.
+      const columns = returnHint.value ? [x, x - half, x + half] : [x];
+      for (const column of columns) {
+        for (const row of [y - 2, y - anchor.height / 2, y - anchor.height + 2]) {
+          const hit = document.elementsFromPoint(column, row)
+            .find(el => !dock.value?.contains(el) && el.matches('button, a[href], input, select'));
+          if (hit) return hit;
+        }
+      }
+    };
+    let bottom = anchor.bottom;
+    let right = anchor.right;
+    for (let i = 0; i < 3; i++) {
+      const hit = obstacle(right - anchor.width / 2, bottom);
+      if (!hit) break;
+      const target = hit.getBoundingClientRect();
+      // A column of Join buttons can fill the screen. Prefer the free space
+      // immediately beside one rather than climbing past all of them.
+      const group = hit.closest('[data-shortcut-group]')?.getBoundingClientRect();
+      const beside = (group && group.width <= anchor.width * 4 ? group.left : target.left) - gap;
+      if (beside >= anchor.width + gap && target.width <= anchor.width * 2 &&
+          !obstacle(beside - anchor.width / 2, bottom)) {
+        right = beside;
+        break;
+      }
+      if (target.top < anchor.height + gap * 2) break;
+      bottom = target.top - gap;
+    }
+    shortcut.style.right = (anchor.right - right) + 'px';
+    shortcut.style.bottom = (anchor.bottom - bottom) + 'px';
+  });
+}
+function onScroll() {
+  if (hint.value) hideHint();
+  positionShortcut();
+}
 onMounted(() => {
+  if (dock.value && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(positionShortcut);
+    observer.observe(dock.value);
+    if (dock.value.parentElement) observer.observe(dock.value.parentElement);
+  }
+  window.addEventListener('resize', positionShortcut);
+  window.addEventListener('scroll', onScroll, true);
   syncDismissal();
   window.addEventListener('storage', syncDismissal);
   window.addEventListener('focus', visibleAgain);
@@ -203,6 +263,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   live = false;
   clearInterval(pollTimer);
+  observer?.disconnect();
+  cancelAnimationFrame(layoutFrame);
+  window.removeEventListener('resize', positionShortcut);
+  window.removeEventListener('scroll', onScroll, true);
   clearTimeout(hintTimer);
   window.removeEventListener('storage', syncDismissal);
   window.removeEventListener('focus', visibleAgain);
@@ -212,19 +276,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="feedback-dock ym-disable-clickmap" :class="{ present: activity || open || hint }">
+  <div ref="dock" class="feedback-dock ym-disable-clickmap" :class="{ present: activity || open || hint }">
     <button v-if="activity || open" v-show="!open" ref="launcher" type="button" class="feedback-launcher"
       :data-activity="activity" :aria-haspopup="privateHome ? 'dialog' : undefined"
       :aria-expanded="privateHome ? open : undefined" :aria-controls="privateHome ? uid : undefined"
       @click="activate">
-      <span class="launcher-symbol"><AppIcon name="message-square" :size="18" /></span>
+      <AppIcon name="message-text" :size="24" />
+      <span v-if="activityLabel" class="activity-badge" aria-hidden="true">
+        <AppIcon v-if="activity !== 'unread'" :name="activity === 'draft' ? 'pencil' : 'clock'" :size="12" :stroke-width="2.4" />
+      </span>
       <span class="launcher-copy">
         <strong>{{ title }}</strong>
         <span v-if="activityLabel" class="activity-label">{{ activityLabel }}</span>
       </span>
     </button>
     <div role="status">
-      <p v-if="hint" class="return-hint">
+      <p v-if="hint" ref="returnHint" class="return-hint">
         {{ txt('Открыть снова:', 'To reopen:') }}
         <strong>{{ txt('Профиль → Обратная связь', 'Profile → Feedback') }}</strong>
       </p>
@@ -232,7 +299,7 @@ onBeforeUnmount(() => {
     <dialog v-if="privateHome" ref="panel" :id="uid" class="feedback-dock-panel ym-hide-content"
       :aria-labelledby="uid + '-heading'" @close="closed" @keydown.esc="onEscape">
       <header class="dock-header">
-        <AppIcon name="message-square" :size="18" />
+        <AppIcon name="message-text" :size="20" />
         <h2 :id="uid + '-heading'">{{ title }}</h2>
         <button type="button" autofocus class="ghost dock-close" :aria-label="txt('Закрыть', 'Close')" @click="panel?.close()">
           <AppIcon name="close" :size="20" />
@@ -249,48 +316,73 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .feedback-dock {
-  position: sticky;
-  z-index: 12;
-  inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
-  align-self: end;
-  margin-block-start: auto;
-  inline-size: fit-content;
-  max-inline-size: 100%;
+  --edge: clamp(.75rem, 2vw, 1.5rem);
+  --right: max(var(--edge), env(safe-area-inset-right, 0px));
+  --bottom: max(var(--edge), env(safe-area-inset-bottom, 0px));
+  --available-width: calc(100vi - var(--right) - max(var(--edge), env(safe-area-inset-left, 0px)));
+  position: fixed;
+  z-index: 70;
+  inset: auto var(--right) var(--bottom) auto;
+  max-inline-size: var(--available-width);
+  pointer-events: none;
 }
-.feedback-dock:not(.present) { margin-block-start: calc(-1 * var(--section-gap)); }
-.feedback-dock.present { min-block-size: 3rem; }
+.feedback-launcher, .feedback-dock-panel { pointer-events: auto; }
 .feedback-launcher {
   position: relative;
-  justify-content: start;
-  min-block-size: 3rem;
-  max-inline-size: 100%;
-  padding: .3rem .875rem .3rem .375rem;
-  border-radius: var(--r-pill);
-  border-color: var(--line-2);
-  background: var(--surface);
-  box-shadow: var(--shadow-m);
-  white-space: normal;
-  text-align: start;
+  inline-size: 3rem;
+  block-size: 3rem;
+  padding: 0;
+  border-radius: 50%;
+  border-color: var(--felt-2);
+  color: var(--felt-ink);
+  background: var(--felt);
+  box-shadow: 0 0 0 2px var(--surface), var(--shadow-m);
 }
-.launcher-symbol {
+.feedback-launcher:hover { background: var(--felt-2); }
+.feedback-launcher:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.activity-badge {
+  position: absolute;
+  inset: -3px -3px auto auto;
   display: grid;
   place-items: center;
-  flex: none;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
+  padding: 2px;
   border-radius: 50%;
-  background: var(--felt);
-  color: var(--felt-ink);
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--surface);
 }
-.launcher-copy { display: grid; }
-.launcher-copy strong { font-size: .875rem; }
-.activity-label { font-size: .75rem; color: var(--ink-2); }
-[data-activity=unread] .activity-label { color: var(--ok); font-weight: 600; }
+[data-activity=unread] .activity-badge {
+  inline-size: 14px;
+  block-size: 14px;
+  background: var(--accent-2);
+}
+.launcher-copy {
+  position: absolute;
+  inset-inline-end: calc(100% + var(--gap-s));
+  display: grid;
+  padding: var(--gap-xs) var(--gap-s);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .875rem;
+  box-shadow: var(--shadow-m);
+  text-align: start;
+  pointer-events: none;
+  opacity: 0;
+}
+.feedback-launcher:focus-visible .launcher-copy { opacity: 1; }
+@media (hover: hover) {
+  .feedback-launcher:hover .launcher-copy { opacity: 1; }
+}
+.activity-label { color: var(--ink-2); font-size: .8125rem; }
+[data-activity=unread] .activity-label { color: var(--ok); }
 .return-hint {
+  position: relative;
   display: grid;
   gap: .125rem;
   margin: 0;
-  max-inline-size: 20rem;
+  max-inline-size: min(20rem, var(--available-width));
   border: 1px solid var(--line-2);
   border-radius: var(--r-m);
   padding: .625rem .875rem;
@@ -301,12 +393,12 @@ onBeforeUnmount(() => {
 }
 .return-hint strong { color: var(--ink); }
 .feedback-dock-panel {
-  position: absolute;
-  inset: auto 0 0 auto;
-  inline-size: min(27rem, calc(100vi - 2 * var(--page-gutter)));
+  position: fixed;
+  inset: auto var(--right) var(--bottom) auto;
+  inline-size: min(22rem, var(--available-width));
   max-inline-size: none;
-  max-block-size: min(36rem, calc(100vh - 10rem));
-  max-block-size: min(36rem, calc(100dvh - 10rem));
+  max-block-size: min(34rem, calc(100vh - 2 * var(--edge)));
+  max-block-size: min(34rem, calc(100dvh - var(--bottom) - max(var(--edge), env(safe-area-inset-top, 0px))));
   margin: 0;
   padding: 0;
   color: var(--ink);
@@ -317,13 +409,6 @@ onBeforeUnmount(() => {
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-block-start: 3.75rem;
-}
-.feedback-dock-panel:modal {
-  position: fixed;
-  inset: auto max(var(--page-gutter), env(safe-area-inset-right, 0px)) max(.625rem, env(safe-area-inset-bottom, 0px)) auto;
-  max-inline-size: calc(100vi - max(var(--page-gutter), env(safe-area-inset-right, 0px)) - max(var(--page-gutter), env(safe-area-inset-left, 0px)));
-  max-block-size: calc(100vh - 1.25rem);
-  max-block-size: calc(100dvh - max(.625rem, env(safe-area-inset-top, 0px)) - max(.625rem, env(safe-area-inset-bottom, 0px)));
 }
 .feedback-dock-panel::backdrop {
   background: rgb(0 0 0 / .24);
@@ -337,22 +422,9 @@ onBeforeUnmount(() => {
   border-block-end: 1px solid var(--line-2);
   background: var(--surface);
 }
-.dock-header > svg { color: var(--accent-3); }
-.dock-header h2 { margin: 0; font-size: 1rem; }
+.dock-header > svg { color: var(--accent); }
+.dock-header h2 { margin: 0; font-family: var(--font-ui); font-size: 1.0625rem; }
 .dock-close { margin-inline-start: auto; padding: 0; min-inline-size: 3rem; min-block-size: 3rem; }
 .dock-loading { margin: var(--gap-m); }
-.feedback-dock :is(button, a):focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-@media (max-width: 38rem) and (max-height: 45rem) {
-  /* Short phone screens: a touch-sized bubble leaves room for lobby actions. */
-  .feedback-launcher { min-inline-size: 3rem; justify-content: center; padding: 0; }
-  .launcher-copy {
-    position: absolute; overflow: hidden; clip-path: inset(50%);
-    inline-size: 1px; block-size: 1px; white-space: nowrap;
-  }
-  [data-activity=unread] .launcher-symbol::after {
-    content: ""; position: absolute; inset-block-start: 3px; inset-inline-end: 3px;
-    inline-size: 10px; block-size: 10px; border: 2px solid var(--surface);
-    border-radius: 50%; background: var(--ok);
-  }
-}
+.dock-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -5px; box-shadow: none; }
 </style>

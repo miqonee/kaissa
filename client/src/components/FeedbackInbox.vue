@@ -142,6 +142,13 @@ watchPostEffect(onCleanup => {
   onCleanup(() => observer.disconnect());
 });
 
+function focusTitle() {
+  // A compact editor already has a visible title in the dialog header.
+  // Focus its selected topic instead of the visually hidden form heading.
+  if (props.compact && creating.value) field.value?.form?.querySelector<HTMLInputElement>('input:checked')?.focus();
+  else title.value?.focus();
+}
+
 async function load(more = false, focus = false) {
   if (busy.value || creating.value) return;
   loading.value = true;
@@ -155,7 +162,8 @@ async function load(more = false, focus = false) {
   if (focus && !disposed && props.active) {
     await nextTick();
     const target = history.value?.lastElementChild as HTMLElement | undefined;
-    (target ?? title.value)?.focus();
+    if (target) target.focus();
+    else focusTitle();
     target?.scrollIntoView?.({ block: 'nearest' });
   }
 }
@@ -164,7 +172,7 @@ async function open(id: typeof selected.value) {
   if (busy.value) return;
   const returningToList = creating.value && id === null;
   changeView(id);
-  if (id === 'new') { await nextTick(); title.value?.focus(); }
+  if (id === 'new') { await nextTick(); focusTitle(); }
   else {
     await load(false, !returningToList);
     if (returningToList) {
@@ -313,14 +321,15 @@ watch(() => props.refresh, () => load());
       :action="creating ? base : base + '/' + selected + '/messages'" @submit.prevent="send">
       <header v-if="creating" class="compose-head">
         <div>
-          <component :is="compact ? 'h3' : 'h1'" ref="title" tabindex="-1" :id="uid + '-title'">
+          <component :is="compact ? 'h3' : 'h1'" :class="{ 'sr-only': compact }" ref="title" tabindex="-1" :id="uid + '-title'">
             {{ txt('Написать команде', 'Contact the team') }}
           </component>
           <p :id="uid + '-privacy'" class="muted">
-            {{ txt('Переписка видна только вам и команде DuoChess.', 'Only you and the DuoChess team can see this.') }}
+            {{ compact ? txt('Только для вас и команды DuoChess', 'Only you and the DuoChess team can see this')
+              : txt('Переписка видна только вам и команде DuoChess.', 'Only you and the DuoChess team can see this.') }}
           </p>
         </div>
-        <span class="postmark" aria-hidden="true">
+        <span v-if="!compact" class="postmark" aria-hidden="true">
           <svg width="52" height="26" viewBox="0 0 52 26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
             <path d="M1 6 Q9 1 18 6 T35 6 T51 6 M1 13 Q9 8 18 13 T35 13 T51 13 M1 20 Q9 15 18 20 T35 20 T51 20" />
           </svg>
@@ -336,26 +345,29 @@ watch(() => props.refresh, () => load());
           </label>
         </div>
       </fieldset>
-      <div :class="{ letter: creating }">
-        <div v-if="creating" class="message-caption">
+      <div :class="{ letter: creating && !compact }">
+        <div v-if="creating && !compact" class="message-caption">
           <label :for="uid + '-message'">{{ txt('Сообщение', 'Message') }} <span aria-hidden="true">*</span></label>
           <span class="muted count" :id="uid + '-limit'">{{ draft.length }} / {{ FEEDBACK_TEXT_LIMIT }}</span>
         </div>
+        <label v-else-if="compact" class="sr-only" :for="uid + '-message'">
+          {{ creating ? txt('Сообщение', 'Message') : txt('Дополнить обращение', 'Add a message') }}
+        </label>
         <label v-else :for="uid + '-message'">{{ admin ? txt('Ответ игроку', 'Reply to player') : txt('Дополнить обращение', 'Add a message') }}</label>
-        <textarea ref="field" v-model="draft" :id="uid + '-message'" name="text" autocomplete="off" :rows="creating ? 5 : 3"
+        <textarea ref="field" v-model="draft" :id="uid + '-message'" name="text" autocomplete="off" :rows="compact ? (creating ? 4 : 2) : (creating ? 5 : 3)"
           :readonly="sending" :maxlength="FEEDBACK_TEXT_LIMIT" required :aria-invalid="invalid"
           :aria-describedby="uid + (invalid ? '-invalid' : '-limit')"
-          :placeholder="creating ? topicCopy[kind].hint : undefined"
+          :placeholder="creating ? topicCopy[kind].hint : compact ? txt('Дополнить обращение…', 'Add a message…') : undefined"
           @invalid="invalid = true" @input="invalid = false" />
         <p v-if="invalid" :id="uid + '-invalid'" class="error-text">{{ txt('Введите текст сообщения.', 'Enter a message.') }}</p>
       </div>
       <p v-if="creating && error" role="alert" class="error-text compose-error">{{ error }}</p>
       <div class="actions" :class="{ 'compose-actions': creating }">
-        <p v-if="creating" class="muted">
+        <p v-if="creating && !compact" class="muted">
           <AppIcon name="message-square" />
           {{ txt('Ответ появится в этом диалоге.', 'Replies will appear here.') }}
         </p>
-        <span v-else class="muted" :id="uid + '-limit'">{{ draft.length }} / {{ FEEDBACK_TEXT_LIMIT }}</span>
+        <span v-else class="muted count" :id="uid + '-limit'">{{ draft.length }} / {{ FEEDBACK_TEXT_LIMIT }}</span>
         <button type="submit" class="primary" :disabled="busy">
           {{ sending ? txt('Отправка…', 'Sending…') : admin ? txt('Ответить', 'Reply') : txt('Отправить', 'Send') }}
           <AppIcon v-if="creating && !sending" name="arrow-right" />
@@ -518,18 +530,69 @@ textarea:is(:user-invalid, [aria-invalid=true]) { border-color: var(--bad); }
   .postmark img { inline-size: 2.625rem; block-size: 3rem; }
 }
 /* The dock reuses this editor without changing the full conversation page. */
-.feedback-compact:not(.compose-view) { padding: var(--gap-m); }
-.feedback-compact.compose-view { padding-block-start: 0; }
-.feedback-compact h3 { margin: 0; font-size: 1.125rem; }
-.feedback-compact .compose-head h3 { font-size: 1.375rem; }
-.feedback-compact .composer-new {
-  --gutter: 1rem;
-  border: 0; border-radius: 0; box-shadow: none;
+.feedback-compact { padding: var(--gap-m); }
+.feedback-compact.compose-view { padding-block-start: var(--gap-s); }
+.feedback-compact h3 { font-size: 1rem; }
+.feedback-compact .composer {
+  display: grid;
+  gap: var(--gap-s);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  overflow: visible;
 }
-.feedback-compact .compose-head { padding-block-start: var(--gap-s); }
-.feedback-compact .compose-back { margin: 0 var(--gap-s); }
-.feedback-compact .postmark svg { display: none; }
-.feedback-compact .letter textarea { min-block-size: 6rem; scroll-margin-block-start: 0; }
+.feedback-compact .compose-head { padding: 0; }
+.feedback-compact .compose-head p { margin: 0; font-size: .8125rem; color: var(--ink-2); }
+.feedback-compact .compose-back { margin: 0 0 var(--gap-xs); }
+.feedback-compact fieldset { box-shadow: none; }
+.feedback-compact .choices {
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-inset);
+  border-radius: var(--r-m);
+}
+.feedback-compact .choice { flex: 1 1 auto; font-size: .875rem; }
+.feedback-compact .choice span {
+  min-block-size: var(--control-size);
+  border: 1px solid transparent;
+  border-radius: var(--r-s);
+}
+.feedback-compact .choice input:checked + span {
+  color: var(--ink);
+  background: var(--surface-hover);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-s);
+}
+.feedback-compact textarea {
+  field-sizing: content;
+  inline-size: 100%;
+  min-block-size: 4.5rem;
+  max-block-size: max(7rem, 30dvh);
+  margin: 0;
+  padding: var(--gap-s);
+  scroll-margin-block-start: var(--gap-xs);
+  border-radius: var(--r-m);
+}
+.feedback-compact .composer-new textarea { min-block-size: 7rem; }
+.feedback-compact textarea::placeholder { color: var(--ink-2); opacity: 1; }
+.feedback-compact textarea:focus-visible { outline-offset: 1px; }
+.feedback-compact .error-text { margin: var(--gap-xs) 0 0; }
+.feedback-compact .actions {
+  gap: var(--gap-xs);
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+  font-size: .8125rem;
+}
+.feedback-compact .actions button { inline-size: auto; min-block-size: 2.75rem; padding-inline: var(--gap-m); font-size: .9375rem; gap: var(--gap-xs); }
+.feedback-compact .toolbar { margin-block-end: var(--gap-xs); }
+.feedback-compact .toolbar :is(.back, .refresh) { min-inline-size: 2.75rem; padding-inline: var(--gap-xs); }
+.feedback-compact .toolbar :is(.back, .refresh) span { display: none; }
+.feedback-compact .history, .feedback-compact ol { gap: var(--gap-xs); }
+.feedback-compact .history { margin-block-end: var(--gap-s); }
+.feedback-compact .post { padding: var(--gap-xs) var(--gap-s); }
+.feedback-compact .post p { margin-block-start: var(--gap-xxs); font-size: .9375rem; }
 .feedback-compact .thread {
   grid-template-columns: minmax(0, 1fr) auto; gap: var(--gap-xs);
 }
@@ -554,6 +617,6 @@ textarea:is(:user-invalid, [aria-invalid=true]) { border-color: var(--bad); }
   .back span { display: none; }
 }
 @media (pointer: coarse) {
-  .feedback button, .choice { min-block-size: 48px; }
+  .feedback button, .choice, .feedback-compact .choice span, .feedback-compact .actions button { min-block-size: 48px; }
 }
 </style>

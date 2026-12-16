@@ -225,7 +225,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
                   </div>
                 </div>
 
-                <div class="lobby-card-meta">
+                <div class="lobby-card-meta" data-shortcut-group>
                   <span class="seats-indicator" :title="`${l.players.length}/${lobbyCapacity(l.mode)}`">
                     <span
                       v-for="s in lobbyCapacity(l.mode)"
@@ -312,15 +312,13 @@ function lobbyRosterTitle(l: LobbySummary): string {
 </template>
 
 <style scoped>
-/* The base overflow-x:hidden would make body a second scroll container and
-   strand the sticky dock below the fold. Only the dock's routes opt out. */
-:global(body:has(main.page > .home > .feedback-dock.present)) { overflow-x: visible; }
-:global(html:has(main.page > .home > .feedback-dock.present)) { scroll-padding-block-end: 4.5rem; }
-:global(main.page:has(> .home > .feedback-dock.present)) {
-  display: flex;
-  flex-direction: column;
+/* The floating shortcut must leave keyboard targets and the final footer link reachable. */
+:global(html:has(.feedback-dock.present)) { scroll-padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 88rem) {
+  :global(.app-shell:has(.feedback-dock) .footer-bottom) {
+    padding-inline-end: calc(5rem + env(safe-area-inset-right, 0px));
+  }
 }
-.home:has(> .feedback-dock.present) { flex: 1; }
 .home {
   display: flex;
   flex-direction: column;

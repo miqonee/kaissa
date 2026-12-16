@@ -26,6 +26,8 @@ export type IconName =
   | 'chevron-up'
   | 'chevron-down'
   | 'message-square'
+  | 'message-text'
+  | 'pencil'
   | 'book-open'
   | 'external'
   | 'download'
@@ -85,6 +87,8 @@ export const ICON_PATHS: Record<IconName, string[]> = {
   'chevron-right': ['M9 18l6-6-6-6'],
   'chevron-up': ['M18 15l-6-6-6 6'],
   'chevron-down': ['M6 9l6 6 6-6'],
+  'message-text': ['M20.5 14a4 4 0 0 1-4 4H9L4 21v-5A4 4 0 0 1 3 13V7a4 4 0 0 1 4-4h9.5a4 4 0 0 1 4 4z', 'M7.5 8.5h9M7.5 12.5h6'],
+  pencil: ['M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1z', 'm14 6 4 4'],
   'message-square': ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
   'book-open': [
     'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z',

@@ -97,13 +97,12 @@ const connLabel = computed(() => {
 
         <div class="topbar-right">
           <button
-            class="header-control lang-btn"
+            type="button"
+            class="header-control header-icon lang-btn"
             @click="i18n.toggle"
             :title="langTarget" :aria-label="langTarget"
           >
-            <span class="lang-opt" :class="{ active: i18n.locale === 'ru' }">RU</span>
-            <span class="lang-divider">/</span>
-            <span class="lang-opt" :class="{ active: i18n.locale === 'en' }">EN</span>
+            <span class="lang-current">{{ i18n.locale.toUpperCase() }}</span>
           </button>
 
           <button class="header-control header-icon" @click="theme.toggle" :title="themeTitle" :aria-label="themeTitle">
@@ -147,8 +146,6 @@ const connLabel = computed(() => {
 .my-table-game-host .my-table-trigger[aria-expanded=true] {background:var(--surface-inset);}
 @media (max-width:640px) {
   .topbar {--header-control-size:44px;}
-  .topbar .lang-btn {width:var(--header-control-size);min-width:44px;min-height:44px;padding:0;}
-  .topbar .lang-opt:not(.active),.topbar .lang-divider {display:none;}
   .topbar .account-trigger {gap:3px;min-width:44px;min-height:44px;padding:0;}
   .topbar-inner:has(> .my-table-phone:not(:empty)) {grid-template-columns:auto minmax(0,1fr) auto;gap:8px 5px;}
   .topbar-inner:has(> .my-table-phone:not(:empty)) > nav {grid-column:1/3;gap:3px;}

@@ -209,6 +209,18 @@ watch(() => state.value, (st) => {
 });
 const promoDialog = ref<{ board: 0 | 1; from: string; to: string } | null>(null);
 const showResult = ref(false);
+const resultsTrigger = ref<HTMLButtonElement | null>(null);
+const resultsClose = ref<HTMLButtonElement | null>(null);
+
+function reopenResults(): void {
+  showResult.value = true;
+  void nextTick(() => resultsClose.value?.focus());
+}
+
+function closeResults(): void {
+  showResult.value = false;
+  void nextTick(() => resultsTrigger.value?.focus());
+}
 const showReplay = ref(false);
 const disconnected = ref<{ userId: number; username: string }[]>([]);
 
@@ -1146,6 +1158,10 @@ function resultHeadline(): string {
 
       <div class="game-topbar-actions">
         <MyTableGameHost />
+        <button v-if="state.status !== 'active'" ref="resultsTrigger" type="button" class="small ghost" aria-haspopup="dialog"
+          @click="reopenResults">
+          {{ i18n.locale === 'en' ? 'Standings' : 'Итоги' }}
+        </button>
         <button v-if="canViewArchive && state.status !== 'active'" class="small" @click="showReplay = true">
           <AppIcon name="play" :size="13" /> {{ i18n.locale === 'en' ? 'Replay Game' : 'Смотреть партию' }}
         </button>
@@ -1360,11 +1376,11 @@ function resultHeadline(): string {
     </div>
 
     <!-- Модальное окно завершения партии -->
-    <div v-if="showResult && state.status !== 'active'" class="modal-backdrop" @click.self="showResult = false">
-      <div class="modal result-modal">
+    <div v-if="showResult && state.status !== 'active'" class="modal-backdrop" @click.self="closeResults">
+      <div class="modal result-modal" role="dialog" aria-labelledby="classic-results-title" @keydown.esc.stop.prevent="closeResults">
         <div class="modal-head">
-          <h2>Партия завершена</h2>
-          <button class="modal-close" aria-label="Закрыть" @click="showResult = false">
+          <h2 id="classic-results-title">{{ i18n.locale === 'en' ? 'Game finished' : 'Партия завершена' }}</h2>
+          <button ref="resultsClose" class="modal-close" type="button" :aria-label="i18n.locale === 'en' ? 'Close' : 'Закрыть'" @click="closeResults">
             <AppIcon name="close" :size="18" />
           </button>
         </div>

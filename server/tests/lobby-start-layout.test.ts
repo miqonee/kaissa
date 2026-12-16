@@ -40,8 +40,9 @@ describe('host changes starting layout in lobby', () => {
   it('validates scope and input, preserves clock/privacy, and can return to standard', () => {
     const manager = new LobbiesManager();
     const unsupported = create(manager, 'double');
-    const lobby = create(manager);
     expect(manager.setStartLayout(unsupported.id, 1, 'shuffled')).toBe(false);
+    manager.leave(unsupported.id, 1);
+    const lobby = create(manager);
     expect(manager.setStartLayout(lobby.id, 1, {} as StartLayout)).toBe(false);
     expect(manager.setStartLayout(lobby.id, 1, 'shuffled')).toBe(true);
     expect(lobby.timeControl).toEqual(clock);

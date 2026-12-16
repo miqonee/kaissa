@@ -9,11 +9,11 @@ import { useAuthStore } from '../src/stores/auth';
 const wire = vi.hoisted(() => ({ handlers: new Map<string, Function>(), emit: vi.fn() }));
 vi.mock('../src/api/socket', () => {
   const socket = { on: (name: string, fn: Function) => wire.handlers.set(name, fn), off: vi.fn(), emit: wire.emit, timeout: () => socket };
-  return { getSocket: () => socket, onSocketResync: () => () => {}, resetSocket: vi.fn() };
+  return { getSocket: () => socket, nextLobbyView: () => 1, onSocketResync: () => () => {}, resetSocket: vi.fn() };
 });
 vi.mock('../src/api/rest', () => ({ api: { get: vi.fn().mockResolvedValue({}) } }));
 vi.mock('../src/composables/useSeo', () => ({ usePageSeo: vi.fn() }));
-vi.mock('../src/utils/analytics', () => ({ trackGoal: vi.fn() }));
+vi.mock('../src/utils/analytics', () => ({ trackGoal: vi.fn(), needsAnalyticsDocumentNavigation: () => false }));
 vi.mock('../src/audio/sounds', () => ({ playMoveSound: vi.fn() }));
 vi.mock('../src/components/ModeBoardPreview.vue', () => ({ default: { props: ['mode'], render() { return h('div', { class: 'test-preview' }); } } }));
 let app: App, root: HTMLElement;
@@ -26,10 +26,14 @@ beforeEach(async () => {
   root = document.createElement('div'); document.body.appendChild(root);
   app = createApp({ render: () => h(LobbyPage) }); const pinia = createPinia(); app.use(pinia).use(router);
   useAuthStore(pinia).user = { id: 1, username: 'Player 1', isGuest: true } as any;
-  app.mount(root); await setState(lobby());
+  app.mount(root);
+  const observe = wire.emit.mock.calls.find(args => args[0] === 'lobby:observe');
+  observe?.[4](null, { ok: true, data: { lobby: lobby(), ticket: { lobbyId: 'sample', revision: 'fixture-1', view: 1 } } });
+  await setState(lobby());
 });
 afterEach(() => { app?.unmount(); root?.remove(); });
 describe('lobby layout and controls', () => {
+  const ticket = expect.objectContaining({ lobbyId: 'sample', revision: 'fixture-1', view: 1 });
   it('keeps one preview and chat in secondary column and start with players', () => {
     expect(root.querySelectorAll('.test-preview')).toHaveLength(1);
     expect(root.querySelector('.lobby-secondary .preview-frame .test-preview')).not.toBeNull();
@@ -46,16 +50,16 @@ describe('lobby layout and controls', () => {
     expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(root.querySelector('#lobby-shuffle-details')?.textContent).toContain('без ботов и автостарта');
     toggle().click(); await nextTick();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:set-start-layout', 'shuffled', expect.any(Function));
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-start-layout', value: 'shuffled' }, expect.any(Function));
     expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(toggle().disabled).toBe(true);
-    const ack = wire.emit.mock.calls.find(call => call[0] === 'lobby:set-start-layout')![2];
+    const ack = wire.emit.mock.calls.find(call => call[0] === 'lobby:control' && call[2]?.type === 'set-start-layout')![3];
     ack(null, { ok: true, data: null });
     await setState(lobby({ mode: 'team', startLayout: 'shuffled' }));
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(toggle().disabled).toBe(false);
     toggle().click();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:set-start-layout', 'standard', expect.any(Function));
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-start-layout', value: 'standard' }, expect.any(Function));
   });
   it('does not expose layout edits to a non-host or allow a manual table with bots to opt in', async () => {
     const switchAtTable = () => root.querySelector<HTMLButtonElement>('.mode-panel [role=switch]')!;
@@ -68,17 +72,17 @@ describe('lobby layout and controls', () => {
   it('preserves mode, time and ready/start actions', async () => {
     const mode = root.querySelector<HTMLSelectElement>('#lobby-mode')!;
     mode.value = 'three-player'; mode.dispatchEvent(new Event('change')); await nextTick();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:set-mode', 'three-player', expect.any(Function));
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-mode', value: 'three-player' }, expect.any(Function));
     root.querySelector<HTMLButtonElement>('.tc-pills button')!.click();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:set-time-control', { kind: 'clock', baseMin: 1, incSec: 0 });
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-time-control', value: { kind: 'clock', baseMin: 1, incSec: 0 } }, expect.any(Function));
     root.querySelector<HTMLButtonElement>('.start-btns .primary')!.click();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:start', expect.any(Function));
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'start' }, expect.any(Function));
   });
   it('shows actual countdown next to start for normal tables and preserves cancel', async () => {
     wire.handlers.get('lobby:countdown')!({ lobbyId: 'sample', seconds: 4, paused: false }); await nextTick();
     expect(root.querySelector('.start-section .countdown-live-hint')?.textContent).toContain('4');
     root.querySelector<HTMLButtonElement>('.cancel-start-btn')!.click();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:cancel-start', expect.any(Function));
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'cancel-start' }, expect.any(Function));
   });
   it('keeps quick-table pause/countdown beside start and does not invent seconds', async () => {
     await setState(lobby({ isQuick: true }));
@@ -103,7 +107,7 @@ describe('lobby layout and controls', () => {
     const input = root.querySelector<HTMLInputElement>('.chat-input-row input')!;
     input.value = 'Hello'; input.dispatchEvent(new Event('input')); await nextTick();
     root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(wire.emit).toHaveBeenCalledWith('lobby:chat', 'Hello');
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'chat', value: 'Hello' }, expect.any(Function));
   });
   it('shows the same clock panel to a public-table non-host, without permitting edits', async () => {
     const ordinary = lobby({ mode: 'team', players: lobby().players.slice(0, 3).map(p => ({ ...p, host: p.userId === 2 })) });
@@ -120,14 +124,14 @@ describe('lobby layout and controls', () => {
     expect(panel.querySelector('.current-time-control')?.textContent).toBe('7+4');
     await setState({ ...ordinary, timeControl: { kind: 'none', baseMin: 0, incSec: 0 } });
     expect(panel.querySelector('.current-time-control')?.textContent).toBe('Без часов');
-    expect(wire.emit).not.toHaveBeenCalledWith('lobby:set-time-control', expect.anything());
+    expect(wire.emit).not.toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-time-control', value: expect.anything() }, expect.any(Function));
   });
   it('keeps clock editing available to a non-host at a quick table', async () => {
     await setState(lobby({ isQuick: true, players: lobby().players.map(p => ({ ...p, host: p.userId === 2 })) }));
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('.time-control-panel button')];
     expect(buttons.every(button => !button.disabled)).toBe(true);
     buttons[0].click();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:set-time-control', { kind: 'clock', baseMin: 1, incSec: 0 });
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-time-control', value: { kind: 'clock', baseMin: 1, incSec: 0 } }, expect.any(Function));
   });
   it('keeps a labeled native mode select with all seven options', () => {
     const select = root.querySelector<HTMLSelectElement>('#lobby-mode')!;
@@ -160,12 +164,12 @@ describe('lobby layout and controls', () => {
     expect(button.classList.contains('ready-prominent')).toBe(true);
     expect(button.getAttribute('aria-pressed')).toBe('false');
     button.click();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:ready', true);
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'ready', value: true }, expect.any(Function));
     await setState(lobby({ players: players.map(p => ({ ...p, ready: p.userId === 1 })) }));
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(button.textContent).toContain('Отменить готовность');
     button.click();
-    expect(wire.emit).toHaveBeenCalledWith('lobby:ready', false);
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'ready', value: false }, expect.any(Function));
     expect(root.querySelector('.start-game-btn')).toBeNull();
   });
 
@@ -189,9 +193,9 @@ describe('lobby layout and controls', () => {
     expect(buttons[0].textContent).toBe('Поделиться');
     expect(buttons[1].textContent).toContain('Скопировать ссылку');
     buttons[0].click(); await nextTick();
-    expect(share).toHaveBeenCalledWith({ title: 'Каисса', url: `${location.origin}/lobby/sample` });
+    expect(share).toHaveBeenCalledWith({ title: 'Каисса', url: `${location.origin}/invite/ABC123` });
     buttons[1].click(); await nextTick();
-    expect(writeText).toHaveBeenCalledWith(`${location.origin}/lobby/sample`);
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/invite/ABC123`);
     root.querySelector<HTMLElement>('.code-display')!.click(); await nextTick();
     expect(writeText).toHaveBeenLastCalledWith('ABC123');
     Reflect.deleteProperty(navigator, 'clipboard');

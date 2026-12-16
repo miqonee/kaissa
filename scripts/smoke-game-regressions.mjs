@@ -54,7 +54,7 @@ try {
     }
     // Spectators must never be auto-seated or redirected by rematch notifications.
     const viewer=await connect(cookie(users[4]));const viewed=event(viewer,'game:state',s=>s.gameId===gameId);viewer.emit('game:watch',gameId);await viewed;
-    let viewerRematches=0;viewer.on('game:rematch',()=>viewerRematches++);
+    let viewerRematches=0;viewer.on('rematch:changed',()=>viewerRematches++);
     const ended=event(sockets[0],'game:end',s=>s.gameId===gameId);sockets[0].emit('game:resign',gameId);const result=await ended;assert.equal(result.status,'finished');
     const plies = { team: 9, bughouse: 10, crazyhouse: 5, 'crazyhouse-team': 5 }[mode];
     const rated = plies >= 10;
@@ -64,8 +64,14 @@ try {
     for (const participant of result.participants) {
       assert.equal(participant.ratingBefore !== participant.ratingAfter, rated);
     }
-    const invited=event(sockets[1],'game:rematch',s=>s.gameId===gameId);
+    const invited=event(sockets[1],'rematch:changed',id=>id===gameId);
     const rematch=await api(`/api/games/${gameId}/rematch`,{},cookie(players[0]));assert.equal(rematch.status,200);await invited;
+    const progress=await api(`/api/games/${gameId}/rematch`,undefined,cookie(players[1]));
+    assert.deepEqual([progress.body.joined,progress.body.total,progress.body.selfJoined],[1,count,false]);
+    assert.equal((await api(`/api/games/${gameId}/rematch`,undefined,cookie(users[4]))).status,404);
+    assert.equal((await ack(viewer,'lobby:join',rematch.body.lobbyId)).ok,false);
+    const myTable=(await ack(sockets[0],'my-table:get',players[0].id)).data.state;
+    assert.equal((await ack(sockets[0],'my-table:action',{type:'leave',revision:myTable.revision,playerId:players[0].id})).ok,true);
     const spectatorBarrier=event(viewer,'game:state',s=>s.gameId===gameId);viewer.emit('game:watch',gameId);const finalState = await spectatorBarrier;assert.equal(viewerRematches,0);
     const archive=await api(`/api/games/${gameId}`,undefined,cookie(players[0]));assert.equal(archive.body.game.status,'finished');assert.equal(archive.body.moves.length, plies);
     assert.equal(archive.body.game.ratingKind, result.ratingKind);

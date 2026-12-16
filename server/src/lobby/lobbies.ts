@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import type { Server as SocketServer } from 'socket.io';
 import type {
   ChatMessage,
@@ -10,6 +10,9 @@ import type {
   TeamMode,
   StartLayout,
   TimeControl,
+  TableAdmissionCode,
+  MyTableSnapshot,
+  RematchProgress,
 } from 'shared';
 import { GAME_MODES, isMultiplayer, isFreeForAll, lobbyCapacity, defaultTimeControl, modeLabel, eloToLevel, supportsShuffledStart } from 'shared';
 import { loadPlayerRatings } from '../ratings/service.js';
@@ -28,10 +31,17 @@ export interface LobbyMember {
   ready: boolean;
   host: boolean;
   joinedAt: number;
+  revision?: string;
   isGuest?: boolean;
   isBot?: boolean;
   botLevel?: number | null;
   teamChoice?: 1 | 2 | null;
+}
+
+type AdmissionFailure = { ok: false; error: string; code?: TableAdmissionCode; revision?: string };
+type Admission = { ok: true; prior?: Lobby } | AdmissionFailure;
+export class TableAdmissionError extends Error {
+  constructor(readonly admission: AdmissionFailure) { super(admission.error); }
 }
 
 export class Lobby {
@@ -58,6 +68,9 @@ export class Lobby {
   createdAt = Date.now();
   staleWarned = false;
   started = false;
+  launching = false;
+  gameId: number | null = null;
+  rematchAudience: ReadonlySet<number> | null = null;
   rematchOf: number | null = null;
   rematchTeams: [number[], number[]] | null = null;
 
@@ -79,7 +92,7 @@ export class Lobby {
     this.analyticsOriginPublic = data.private === false && (rematchOf == null || rematchPublic === true);
     this.teamMode = data.teamMode || 'auto';
     this.rematchOf = rematchOf ?? null;
-    this.members.set(host.uid, { ...host });
+    this.members.set(host.uid, { ...host, ...(host.isBot ? {} : { revision: randomUUID() }) });
   }
 
   clearCountdown(): void {
@@ -138,6 +151,88 @@ export class LobbiesManager {
   private io: SocketServer<never, ServerToClientEvents> | null = null;
   private games: GamesManager | null = null;
   private cleanupInterval: NodeJS.Timeout | null = null;
+  private startedRematches = new Map<number, { gameId: number; members: Set<number>; expires: number }>();
+
+  reservation(uid: number): { lobby: Lobby; member: LobbyMember } | undefined {
+    for (const lobby of this.lobbies.values()) {
+      if (lobby.gameId !== null) continue;
+      const member = lobby.members.get(uid);
+      if (member && !member.isBot) return { lobby, member };
+    }
+  }
+
+  myTable(uid: number, detail: boolean): MyTableSnapshot {
+    const gameId = this.games?.activeGameOf(uid);
+    if (gameId != null) return { state: { phase: 'playing' }, ...(detail ? { gameId } : {}) };
+    const found = this.reservation(uid);
+    const revision = found?.member.revision;
+    if (!found || !revision) return { state: { phase: 'none' } };
+    const { lobby, member } = found;
+    const canReady = !lobby.isQuick && !lobby.started;
+    const base: MyTableSnapshot = { state: { phase: lobby.started ? 'starting' : 'waiting', revision }, ...(canReady ? { canReady: true, ownReady: member.ready } : {}) };
+    if (!detail) return base;
+    const { id, name, mode, players, rematchOf, isQuick } = lobby.summary();
+    return { ...base, lobby: { id, name, mode, players, rematchOf, isQuick } };
+  }
+
+  private admission(uid: number, target: Lobby | undefined, replace?: string): Admission {
+    if (this.games?.activeGameOf(uid) != null) return { ok: false, code: 'playing', error: 'У вас уже идёт партия' };
+    const prior = this.reservation(uid);
+    if (target && prior?.lobby === target) return { ok: true };
+    if (prior?.lobby.started) return { ok: false, code: 'starting', error: 'Партия уже начинается' };
+    if (replace && replace !== prior?.member.revision) return { ok: false, code: 'stale', error: 'Ваш стол изменился. Попробуйте ещё раз' };
+    if (prior && !replace) return { ok: false, code: 'waiting', error: 'Вы уже за другим столом', revision: prior.member.revision };
+    return { ok: true, prior: prior?.lobby };
+  }
+
+  leaveMyTable(uid: number, revision: string): boolean {
+    const prior = this.reservation(uid);
+    if (!prior || prior.member.revision !== revision || prior.lobby.launching || prior.lobby.gameId !== null || this.games?.activeGameOf(uid) != null) return false;
+    this.leave(prior.lobby.id, uid);
+    return true;
+  }
+
+  readyMyTable(uid: number, revision: string, ready: boolean): boolean {
+    const prior = this.reservation(uid);
+    if (!prior || prior.member.revision !== revision || prior.lobby.started || prior.lobby.isQuick) return false;
+    this.setReady(prior.lobby.id, uid, ready);
+    return true;
+  }
+
+  mayJoinRematch(lobby: Lobby, uid: number): boolean {
+    return !lobby.rematchAudience || lobby.rematchAudience.has(uid);
+  }
+
+  private mayJoin(lobby: Lobby, uid: number, privateCode?: string): boolean {
+    if (lobby.rematchAudience) return this.mayJoinRematch(lobby, uid);
+    return !lobby.private || lobby.members.has(uid) || (typeof privateCode === 'string' && privateCode === lobby.code);
+  }
+
+  rematchProgress(gameId: number, uid: number, total: number, bots: number): RematchProgress {
+    const started = this.startedRematches.get(gameId);
+    if (started && started.expires > Date.now()) {
+      const selfJoined = started.members.has(uid);
+      return { phase: 'started', joined: started.members.size, total, bots, selfJoined,
+        ...(selfJoined && this.games?.activeGameOf(uid) === started.gameId ? { gameId: started.gameId } : {}) };
+    }
+    const lobby = [...this.lobbies.values()].find(l => l.rematchOf === gameId);
+    if (!lobby) return { phase: 'none', joined: 0, total, bots, selfJoined: false };
+    return { phase: lobby.started ? 'starting' : 'waiting',
+      joined: [...lobby.members.values()].filter(m => !m.isBot).length, total, bots, selfJoined: lobby.members.has(uid) };
+  }
+
+  private notify(lobby: Lobby): void {
+    for (const member of lobby.members.values()) if (!member.isBot) presence.tableChanged(member.uid);
+    if (lobby.rematchAudience && lobby.rematchOf !== null) {
+      for (const uid of lobby.rematchAudience) presence.emitToDetails(uid, 'rematch:changed', lobby.rematchOf);
+    }
+  }
+
+  private detachMember(lobby: Lobby, uid: number): void {
+    const view = 'lobby-view:' + lobby.id + ':' + uid;
+    this.io?.in(view).socketsLeave([this.room(lobby.id), view]);
+    presence.tableChanged(uid);
+  }
 
   attach(io: SocketServer<never, ServerToClientEvents>, games: GamesManager): void {
     this.io = io;
@@ -165,12 +260,14 @@ export class LobbiesManager {
 
   closeLobby(lobbyId: string, reason: string): boolean {
     const lobby = this.lobbies.get(lobbyId);
-    if (!lobby) return false;
+    if (!lobby || lobby.launching) return false;
 
     lobby.clearCountdown();
-    this.io?.to(this.room(lobbyId)).emit('lobby:closed', reason);
+    this.io?.to(this.room(lobbyId)).emit('lobby:closed', reason, lobbyId);
     this.io?.in(this.room(lobbyId)).socketsLeave(this.room(lobbyId));
     this.lobbies.delete(lobbyId);
+    for (const member of lobby.members.values()) this.detachMember(lobby, member.uid);
+    this.notify(lobby);
     this.broadcastList();
 
     if (lobby.isAuto) {
@@ -181,6 +278,7 @@ export class LobbiesManager {
   }
 
   cleanupStaleLobbies(now: number = Date.now()): string[] {
+    for (const [game, record] of this.startedRematches) if (record.expires <= now) this.startedRematches.delete(game);
     const ttlMs = env.lobbyTtlMinutes * 60 * 1000;
     const warnMs = env.lobbyWarnMinutes * 60 * 1000;
     const warnThresholdMs = Math.max(0, ttlMs - warnMs);
@@ -213,7 +311,7 @@ export class LobbiesManager {
           at: now,
           system: true,
         };
-        this.io?.to(this.room(lobby.id)).emit('lobby:chat', warnMsg);
+        this.io?.to(this.room(lobby.id)).emit('lobby:chat', { ...warnMsg, lobbyId: lobby.id });
       }
 
       // 2. Закрытие по истечении TTL
@@ -235,7 +333,7 @@ export class LobbiesManager {
   }
 
   publicList(): Lobby[] {
-    return [...this.lobbies.values()].filter((l) => !l.started && !l.private);
+    return [...this.lobbies.values()].filter((l) => !l.started && !l.private && !l.rematchAudience);
   }
 
   private autoLobbyJobs = new Map<GameMode, Promise<void>>();
@@ -419,9 +517,10 @@ export class LobbiesManager {
     this.broadcastList();
   }
 
-  async joinWithUser(lobbyId: string, uid: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  async joinWithUser(lobbyId: string, uid: number, privateCode?: string): Promise<{ ok: true } | AdmissionFailure> {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby) return { ok: false, error: 'Лобби не найдено' };
+    if (!this.mayJoin(lobby, uid, privateCode)) return { ok: false, code: 'forbidden', error: 'Стол не найден' };
     const user = await prisma.user.findUnique({ where: { id: uid }, include: { modeRatings: true } });
     if (!user) return { ok: false, error: 'Пользователь не найден' };
     return this.join(lobby, {
@@ -431,7 +530,7 @@ export class LobbiesManager {
       isGuest: user.isGuest,
       isBot: user.isBot,
       botLevel: user.botLevel,
-    });
+    }, undefined, privateCode);
   }
 
   private room(lobbyId: string): string {
@@ -440,27 +539,31 @@ export class LobbiesManager {
 
   broadcastList(): void {
     if (!this.io) return;
-    const list = [...this.lobbies.values()]
-      .filter((l) => !l.started && !l.private)
-      .map((l) => l.summary());
+    const list = this.publicList().map(l => l.summary());
     this.io.to('lobby-list').emit('lobby:list:update', list);
   }
 
   broadcastState(lobby: Lobby): void {
     this.io?.to(this.room(lobby.id)).emit('lobby:state', lobby.summary());
+    this.notify(lobby);
   }
 
   create(
     host: { uid: number; username: string; rating: number; isGuest?: boolean },
     payload: CreateLobbyPayload,
+    replace?: string,
   ): { lobby: Lobby; code: string } {
+    const allowed = this.admission(host.uid, undefined, replace);
+    if (!allowed.ok) throw new TableAdmissionError(allowed);
     const id = `L${this.idSeq++}`;
     const code = genCode();
     const lobby = new Lobby(
       { ...payload, id, code },
       { uid: host.uid, username: host.username, rating: host.rating, isGuest: host.isGuest, ready: true, host: true, joinedAt: Date.now() },
     );
+    if (allowed.prior) this.leave(allowed.prior.id, host.uid);
     this.lobbies.set(id, lobby);
+    this.notify(lobby);
     this.broadcastList();
     return { lobby, code };
   }
@@ -479,9 +582,14 @@ export class LobbiesManager {
   join(
     lobby: Lobby,
     member: { uid: number; username: string; rating: number; isGuest?: boolean; isBot?: boolean; botLevel?: number | null; host?: boolean },
-  ): { ok: true } | { ok: false; error: string } {
-    if (lobby.started) return { ok: false, error: 'Игра уже началась' };
+    replace?: string,
+    privateCode?: string,
+  ): { ok: true } | AdmissionFailure {
+    if (this.lobbies.get(lobby.id) !== lobby || lobby.started) return { ok: false, code: 'starting', error: 'Стол закрыт или игра уже начинается' };
+    if (!this.mayJoin(lobby, member.uid, privateCode)) return { ok: false, code: 'forbidden', error: 'Стол не найден' };
     if (lobby.members.has(member.uid)) return { ok: true };
+    const allowed: Admission = member.isBot ? { ok: true } : this.admission(member.uid, lobby, replace);
+    if (!allowed.ok) return allowed;
 
     if (lobby.isQuick && !member.isBot) {
       // Человек вытесняет первого бота
@@ -500,6 +608,7 @@ export class LobbiesManager {
       if (lobby.members.size >= lobbyCapacity(lobby.mode)) return { ok: false, error: 'Лобби заполнено' };
     }
 
+    if (allowed.prior) this.leave(allowed.prior.id, member.uid);
     const isHost = lobby.members.size === 0 || (!member.isBot && ![...lobby.members.values()].some((m) => !m.isBot && m.host));
     if (isHost) {
       for (const m of lobby.members.values()) m.host = false;
@@ -512,6 +621,7 @@ export class LobbiesManager {
       ready: lobby.isQuick ? true : false,
       host: isHost,
       joinedAt: Date.now(),
+      ...(member.isBot ? {} : { revision: randomUUID() }),
       isGuest: member.isGuest,
       isBot: member.isBot,
       botLevel: member.botLevel,
@@ -650,7 +760,7 @@ export class LobbiesManager {
       system: true,
       isCountdown: true,
     };
-    this.io?.to(this.room(lobby.id)).emit('lobby:chat', msg);
+    this.io?.to(this.room(lobby.id)).emit('lobby:chat', { ...msg, lobbyId: lobby.id });
   }
 
   sendSystemChat(lobby: Lobby, text: string): void {
@@ -662,11 +772,11 @@ export class LobbiesManager {
       at: Date.now(),
       system: true,
     };
-    this.io?.to(this.room(lobby.id)).emit('lobby:chat', msg);
+    this.io?.to(this.room(lobby.id)).emit('lobby:chat', { ...msg, lobbyId: lobby.id });
   }
 
   clearCountdownChat(lobbyId: string): void {
-    this.io?.to(this.room(lobbyId)).emit('lobby:chat:clear-countdown');
+    this.io?.to(this.room(lobbyId)).emit('lobby:chat:clear-countdown', lobbyId);
   }
 
   broadcastCountdown(lobby: Lobby): void {
@@ -705,6 +815,7 @@ export class LobbiesManager {
   }
 
   setTeamChoice(lobbyId: string, uid: number, team: 1 | 2 | null): void {
+    if (team !== null && team !== 1 && team !== 2) return;
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby || isFreeForAll(lobby.mode) || lobby.teamMode !== 'manual') return;
     const m = lobby.members.get(uid);
@@ -729,6 +840,7 @@ export class LobbiesManager {
   }
 
   setTeamMode(lobbyId: string, uid: number, teamMode: TeamMode): void {
+    if (teamMode !== 'auto' && teamMode !== 'manual' && teamMode !== 'random') return;
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby || isFreeForAll(lobby.mode)) return;
     const m = lobby.members.get(uid);
@@ -741,19 +853,31 @@ export class LobbiesManager {
   async setMode(lobbyId: string, uid: number, mode: GameMode): Promise<{ ok: boolean; error?: string }> {
     if (!GAME_MODES.includes(mode)) return { ok: false, error: 'Неизвестный режим' };
     const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.started || !lobby.members.get(uid)?.host) return { ok: false, error: 'Режим меняет хост до начала партии' };
+    const host = lobby?.members.get(uid);
+    if (!lobby || lobby.started || !host?.host) return { ok: false, error: 'Режим меняет хост до начала партии' };
+    const originalMode = lobby.mode;
+    const valid = () => !lobby.started && this.lobbies.get(lobbyId) === lobby && lobby.mode === originalMode
+      && lobby.members.get(uid)?.host && lobby.members.get(uid)?.revision === host.revision;
     if (lobby.mode === mode) return { ok: true };
+    if (lobby.rematchAudience) return { ok: false, error: 'В реванше сохраняется режим прошлой партии' };
     if (lobby.startLayout === 'shuffled' && !supportsShuffledStart(mode)) return { ok: false, error: 'Этот режим не поддерживает случайную расстановку' };
     const botUsers = lobby.isQuick ? await prisma.user.findMany({ where: { isBot: true } }) : [];
     // Recheck after the query: a countdown or another request may have changed the table.
-    if (lobby.started || this.lobbies.get(lobbyId) !== lobby || !lobby.members.get(uid)?.host) return { ok: false, error: 'Стол уже изменился' };
+    if (!valid()) return { ok: false, error: 'Стол уже изменился' };
     const humans = [...lobby.members.values()].filter(m => !m.isBot);
     if (humans.length > lobbyCapacity(mode)) return { ok: false, error: 'Для 1×1 за столом должно быть не больше двух людей' };
     if (lobby.isQuick && botUsers.filter(b => !humans.some(h => h.uid === b.id)).length < lobbyCapacity(mode) - humans.length) return { ok: false, error: 'Не хватает ботов для нового режима' };
-    const refreshed = await loadPlayerRatings([...lobby.members.values()], mode);
-    if (lobby.started || this.lobbies.get(lobbyId) !== lobby || !lobby.members.get(uid)?.host) return { ok: false, error: 'Стол уже изменился' };
+    const beforeRefresh = [...lobby.members.values()];
+    const refreshed = await loadPlayerRatings(beforeRefresh, mode);
+    if (!valid() || beforeRefresh.length !== lobby.members.size || beforeRefresh.some(member => {
+      const current = lobby.members.get(member.uid);
+      return !current || current.revision !== member.revision || current.isBot !== member.isBot;
+    })) return { ok: false, error: 'Стол уже изменился' };
     if (lobby.startLayout === 'shuffled' && !supportsShuffledStart(mode)) return { ok: false, error: 'Этот режим не поддерживает случайную расстановку' };
-    for (const member of refreshed) if (lobby.members.has(member.uid)) lobby.members.set(member.uid, member);
+    for (const member of refreshed) {
+      const current = lobby.members.get(member.uid);
+      if (current) current.rating = member.rating;
+    }
     const wasAuto = lobby.isAuto;
     const previousPause = [...lobby.pausedBy];
     lobby.clearCountdown();
@@ -832,7 +956,7 @@ export class LobbiesManager {
 
   async addBot(lobbyId: string, uid: number): Promise<{ ok: boolean; error?: string }> {
     const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.started || lobby.isAuto || lobby.startLayout === 'shuffled') return { ok: false, error: 'Нельзя добавить бота' };
+    if (!lobby || lobby.started || lobby.isAuto || lobby.rematchAudience || lobby.startLayout === 'shuffled') return { ok: false, error: 'Нельзя добавить бота' };
     const caller = lobby.members.get(uid);
     if (!caller?.host) return { ok: false, error: 'Только создатель стола может добавлять ботов' };
     if (lobby.members.size >= lobbyCapacity(lobby.mode)) return { ok: false, error: 'Стол уже заполнен' };
@@ -849,7 +973,7 @@ export class LobbiesManager {
 
     // Доступные боты, которых еще нет за столом
     const allBots = await prisma.user.findMany({ where: { isBot: true } });
-    if (lobby.started || this.lobbies.get(lobbyId)?.startLayout === 'shuffled' || this.lobbies.get(lobbyId) !== lobby || lobby.members.size >= lobbyCapacity(lobby.mode) || !lobby.members.get(uid)?.host) return { ok: false, error: 'Стол уже изменился' };
+    if (lobby.started || this.lobbies.get(lobbyId)?.startLayout === 'shuffled' || this.lobbies.get(lobbyId) !== lobby || lobby.members.size >= lobbyCapacity(lobby.mode) || !lobby.members.get(uid)?.host || lobby.members.get(uid)?.revision !== caller.revision) return { ok: false, error: 'Стол уже изменился' };
     const available = allBots.filter((b) => !lobby.members.has(b.id));
     if (!available.length) return { ok: false, error: 'Нет доступных ботов' };
 
@@ -872,8 +996,8 @@ export class LobbiesManager {
 
   leave(lobbyId: string, uid: number): void {
     const lobby = this.lobbies.get(lobbyId);
-    if (!lobby) return;
-    lobby.members.delete(uid);
+    if (!lobby || lobby.launching || lobby.gameId !== null || !lobby.members.delete(uid)) return;
+    this.detachMember(lobby, uid);
     lobby.pausedBy.delete(uid);
 
     if (lobby.isQuick) {
@@ -891,6 +1015,8 @@ export class LobbiesManager {
         lobby.isPaused = isPaused;
         this.broadcastCountdown(lobby);
       }
+      this.broadcastState(lobby);
+      this.broadcastList();
       void this.refillAutoBots(lobby);
       return;
     }
@@ -901,13 +1027,12 @@ export class LobbiesManager {
       this.clearCountdownChat(lobby.id);
     }
     if (lobby.members.size === 0 || (lobby.rematchOf && [...lobby.members.values()].every(m => m.isBot))) {
-      this.lobbies.delete(lobbyId);
-      this.broadcastList();
+      this.closeLobby(lobbyId, 'Стол закрыт: все игроки ушли');
       return;
     }
 
-    if (!lobby.members.values().next().value?.host) {
-      const first = lobby.members.values().next().value;
+    if (![...lobby.members.values()].some(m => m.host && !m.isBot)) {
+      const first = [...lobby.members.values()].find(m => !m.isBot);
       if (first) first.host = true;
     }
     this.broadcastState(lobby);
@@ -916,7 +1041,7 @@ export class LobbiesManager {
 
   setReady(lobbyId: string, uid: number, ready: boolean): void {
     const lobby = this.lobbies.get(lobbyId);
-    if (!lobby) return;
+    if (!lobby || lobby.started) return;
     const m = lobby.members.get(uid);
     if (!m) return;
     m.ready = ready;
@@ -930,18 +1055,11 @@ export class LobbiesManager {
 
   kick(lobbyId: string, uid: number, targetUid: number): void {
     const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.isAuto) return;
+    if (!lobby || lobby.isAuto || lobby.started) return;
     const kicker = lobby.members.get(uid);
     const target = lobby.members.get(targetUid);
-    if (!kicker?.host || !target) return;
-    lobby.members.delete(targetUid);
-    this.broadcastState(lobby);
-    this.broadcastList();
-    presence.emitToUser(targetUid, 'user:notif', {
-      type: 'lobby_invite',
-      lobbyId: lobby.id,
-      lobbyName: lobby.name,
-    });
+    if (!kicker?.host || !target || (lobby.rematchAudience && target.isBot)) return;
+    this.leave(lobby.id, targetUid);
   }
 
   chat(lobbyId: string, uid: number, text: string): void {
@@ -958,7 +1076,7 @@ export class LobbiesManager {
       text: clean,
       at: Date.now(),
     };
-    this.io?.to(this.room(lobbyId)).emit('lobby:chat', msg);
+    this.io?.to(this.room(lobbyId)).emit('lobby:chat', { ...msg, lobbyId });
   }
 
   summon(lobbyId: string, uid: number): { sentTo: number[] } {
@@ -970,7 +1088,7 @@ export class LobbiesManager {
     for (const m of lobby.members.values()) {
       if (m.uid === uid || m.isBot) continue;
       if (presence.isOnline(m.uid)) continue;
-      presence.emitToUser(m.uid, 'user:notif', {
+      presence.emitToDetails(m.uid, 'user:notif', {
         type: 'lobby_invite',
         lobbyId: lobby.id,
         lobbyName: lobby.name,
@@ -995,6 +1113,7 @@ export class LobbiesManager {
 
     lobby.clearCountdown();
     lobby.started = true;
+    this.notify(lobby);
     const startingMembers = [...lobby.members.values()];
     const startingHumans = startingMembers.filter(m => !m.isBot);
     const candidate = lobby.isQuick && lobby.mode === 'team' && lobby.teamMode === 'auto'
@@ -1016,16 +1135,22 @@ export class LobbiesManager {
       } else {
         current = await loadPlayerRatings(startingMembers, lobby.mode);
       }
-      if (candidate && (this.lobbies.get(lobbyId) !== lobby
+      if (this.lobbies.get(lobbyId) !== lobby
         || lobby.members.size !== startingMembers.length
-        || startingMembers.some(member => !lobby.members.has(member.uid)))) {
+        || startingMembers.some(member => lobby.members.get(member.uid)?.revision !== member.revision || !lobby.members.has(member.uid))) {
         lobby.started = false;
-        void this.refillAutoBots(lobby);
+        if (this.lobbies.get(lobbyId) === lobby) {
+          this.broadcastState(lobby);
+          this.broadcastList();
+          if (lobby.isQuick) void this.refillAutoBots(lobby);
+        }
         return { ok: false, error: 'Состав стола изменился. Попробуйте ещё раз' };
       }
       for (const member of current) lobby.members.set(member.uid, member);
     } catch (error) {
       lobby.started = false;
+      this.broadcastState(lobby);
+      this.broadcastList();
       return { ok: false, error: 'Не удалось загрузить игроков. Попробуйте ещё раз' };
     }
 
@@ -1083,7 +1208,6 @@ export class LobbiesManager {
       }
     }
 
-    lobby.started = true;
     let gameId: number;
     // Team balancing must use the original ratings. Apply the assistance
     // only to the actual opposing seats in this match's copied setup.
@@ -1103,6 +1227,8 @@ export class LobbiesManager {
       : isMultiplayer(lobby.mode)
       ? [...membersList].sort(() => Math.random() - 0.5).map(toSetup)
       : undefined;
+    // Last synchronous boundary before the game owns these seats.
+    lobby.launching = true;
     try { gameId = await this.games!.createGame({
       analyticsPublic: lobby.analyticsPublic,
       mode: lobby.mode,
@@ -1112,11 +1238,21 @@ export class LobbiesManager {
       team2: shuffledSeats ? [] : team2.map(toSetup),
       ...(shuffledSeats ? { seats: shuffledSeats } : {}),
     }); } catch (error) {
+      lobby.launching = false;
       lobby.started = false;
       console.error('[lobby] Could not start game:', error);
       this.broadcastState(lobby);
+      this.broadcastList();
       return { ok: false, error: 'Не удалось начать партию. Попробуйте ещё раз' };
     }
+    lobby.gameId = gameId;
+    lobby.launching = false;
+    if (lobby.rematchOf !== null && lobby.rematchAudience) {
+      this.startedRematches.set(lobby.rematchOf, {
+        gameId, members: new Set(humans.map(m => m.uid)), expires: Date.now() + 30 * 60_000,
+      });
+    }
+    this.notify(lobby);
     const gameRoom = this.games!.gameRoom(gameId);
     this.io?.in(this.room(lobbyId)).socketsJoin(gameRoom);
     const activeGame = this.games!.getActive(gameId);
@@ -1124,7 +1260,7 @@ export class LobbiesManager {
       this.io?.to(gameRoom).emit('game:state', this.games!.toGameState(activeGame));
     }
 
-    this.io?.to(this.room(lobbyId)).emit('lobby:started', { gameId });
+    this.io?.to(this.room(lobbyId)).emit('lobby:started', { gameId, lobbyId });
     this.broadcastList();
 
     if (lobby.isAuto) {
@@ -1141,7 +1277,7 @@ export class LobbiesManager {
   async rematch(
     callerUid: number,
     players: { uid: number; username: string; rating: number; isGuest?: boolean; isBot?: boolean; botLevel?: number | null; team?: number; seat?: number }[],
-    opts: { gameId: number; mode: GameMode; startLayout?: StartLayout; timeControl: TimeControl; teamMode?: TeamMode },
+    opts: { gameId: number; mode: GameMode; startLayout?: StartLayout; timeControl: TimeControl; teamMode?: TeamMode; replace?: string },
   ): Promise<{ lobbyId: string; code: string } | null> {
     const me = players.find((p) => p.uid === callerUid);
     if (!me) return null;
@@ -1153,22 +1289,18 @@ export class LobbiesManager {
       rematchPublic = previous?.analyticsPublic === true;
     } catch { /* Fail closed for analytics only. */ }
 
-    // Проверяем, существует ли уже открытое лобби реванша для этой игры
-    const existing = [...this.lobbies.values()].find((l) => l.rematchOf === opts.gameId && !l.started);
+    const alreadyStarted = this.startedRematches.get(opts.gameId);
+    if (alreadyStarted && alreadyStarted.expires > Date.now()) {
+      throw new TableAdmissionError({ ok: false, code: 'starting', error: 'Реванш уже начался' });
+    }
+    const existing = [...this.lobbies.values()].find(l => l.rematchOf === opts.gameId);
     if (existing) {
-      if (!existing.members.has(me.uid)) {
-        this.join(existing, {
-          uid: me.uid,
-          username: me.username,
-          rating: me.rating,
-          isGuest: me.isGuest,
-        isBot: me.isBot,
-          botLevel: me.botLevel,
-        });
-      }
-      this.broadcastList();
+      const joined = this.join(existing, me, opts.replace);
+      if (!joined.ok) throw new TableAdmissionError(joined);
       return { lobbyId: existing.id, code: existing.code };
     }
+    const allowed = this.admission(callerUid, undefined, opts.replace);
+    if (!allowed.ok) throw new TableAdmissionError(allowed);
 
     const id = `L${this.idSeq++}`;
     const code = genCode();
@@ -1180,7 +1312,7 @@ export class LobbiesManager {
         mode: opts.mode,
         startLayout: opts.startLayout,
         timeControl: opts.timeControl,
-        private: false,
+        private: !rematchPublic,
         teamMode: opts.teamMode || 'auto',
       },
       {
@@ -1198,6 +1330,7 @@ export class LobbiesManager {
       rematchPublic,
     );
 
+    lobby.rematchAudience = new Set(players.filter(p => !p.isBot).map(p => p.uid));
     // Автоматически переносим ботов из предыдущей игры
     if (!isFreeForAll(opts.mode) && players.every(p => p.team === 1 || p.team === 2)) {
       lobby.rematchTeams = [1, 2].map(team => players.filter(p => p.team === team).sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0)).map(p => p.uid)) as [number[], number[]];
@@ -1217,8 +1350,10 @@ export class LobbiesManager {
       }
     }
 
+    if (allowed.prior) this.leave(allowed.prior.id, callerUid);
     this.lobbies.set(id, lobby);
     if (players.filter(p => !p.isBot).length === 1) this.resetAutoCountdown(lobby);
+    this.notify(lobby);
     this.broadcastList();
     return { lobbyId: id, code };
   }

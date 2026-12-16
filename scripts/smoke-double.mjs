@@ -97,11 +97,15 @@ try {
     assert.equal(rating.losses, won ? 0 : 1);
   }
 
-  const invite = event(clients[2], 'game:rematch', update => update.gameId === gameId);
+  const invite = event(clients[2], 'rematch:changed', id => id === gameId);
   const rematch = await api(`/api/games/${gameId}/rematch`, users[0], {});
   assert.equal(rematch.status, 200); await invite;
   for (let i = 0; i < 4; i++) {
-    assert((await ack(clients[i], 'lobby:join', rematch.body.lobbyId)).ok);
+    const accepted = await api(`/api/games/${gameId}/rematch`, users[i], {});
+    assert.deepEqual([accepted.status, accepted.body.lobbyId], [200, rematch.body.lobbyId]);
+    assert((await ack(clients[i], 'lobby:observe', rematch.body.lobbyId, users[i].id, 1)).ok);
+    const progress = await api(`/api/games/${gameId}/rematch`, users[i]);
+    assert.deepEqual([progress.body.joined, progress.body.total, progress.body.selfJoined], [i + 1, 4, true]);
     if (i > 0) {
       const ready = event(clients[i], 'lobby:state', update => update.players.find(p => p.userId === users[i].id)?.ready);
       clients[i].emit('lobby:ready', true); await ready;

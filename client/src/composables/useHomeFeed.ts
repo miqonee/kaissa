@@ -12,13 +12,17 @@ export function useHomeFeed(onInvite: (lobbyId?: string, name?: string, isRematc
   const loadingLobbies = ref(true);
   const lobbyError = ref('');
   let socket = getSocket();
+  let socketVersion = 0;
+  let httpRequest = 0;
   async function loadLobbies() {
     loadingLobbies.value = true; lobbyError.value = '';
+    const capturedVersion = socketVersion, request = ++httpRequest;
+    const current = () => request === httpRequest && capturedVersion === socketVersion;
     try {
       const res = await api.get<{ lobbies: LobbySummary[] }>('/api/lobbies');
-      if (res.lobbies) lobbies.value = res.lobbies;
-    } catch { lobbyError.value = i18n.locale === 'en' ? 'Could not load tables. Check your connection.' : 'Не удалось загрузить столы. Проверьте соединение.'; } finally {
-      loadingLobbies.value = false;
+      if (current() && res.lobbies) lobbies.value = res.lobbies;
+    } catch { if (current()) lobbyError.value = i18n.locale === 'en' ? 'Could not load tables. Check your connection.' : 'Не удалось загрузить столы. Проверьте соединение.'; } finally {
+      if (current()) loadingLobbies.value = false;
     }
   }
   function subscribeLive() {
@@ -27,7 +31,10 @@ export function useHomeFeed(onInvite: (lobbyId?: string, name?: string, isRematc
       socket.emit('live:subscribe');
       socket.emit('lobby-list:subscribe');
     });
-    socket.on('lobby:list:update', (list) => { lobbies.value = list; lobbyError.value = ''; });
+    socket.on('lobby:list:update', (list) => {
+      socketVersion++;
+      lobbies.value = list; lobbyError.value = ''; loadingLobbies.value = false;
+    });
     socket.on('live:snapshot', (games) => { liveGames.value = games; liveLoaded.value = true; });
     socket.on('live:new', (g) => {
       liveGames.value = [g, ...liveGames.value.filter((x) => x.gameId !== g.gameId)];

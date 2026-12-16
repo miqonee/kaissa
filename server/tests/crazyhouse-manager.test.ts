@@ -19,7 +19,7 @@ import { GamesManager } from '../src/game/manager.js';
 import { prisma } from '../src/prisma.js';
 import { chooseCrazyhouseMove } from '../src/ai/crazyhouse.js';
 const player = (uid: number) => ({ uid, username: `p${uid}`, rating: 1200 });
-const setup = { mode: 'crazyhouse' as const, timeControl: { kind: 'none' as const, baseMin: 0, incSec: 0 }, team1: [player(1)], team2: [player(3)] };
+const setup = { analyticsPublic: true, mode: 'crazyhouse' as const, timeControl: { kind: 'none' as const, baseMin: 0, incSec: 0 }, team1: [player(1)], team2: [player(3)] };
 beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); vi.mocked(prisma.game.create).mockResolvedValue({ id: 42 } as never); });
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 describe('Crazyhouse manager', () => {

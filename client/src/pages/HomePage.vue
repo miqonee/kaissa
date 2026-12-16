@@ -7,13 +7,13 @@ import { trackGoal } from '../utils/analytics';
 import { lobbyCapacity, GAME_MODES, supportsShuffledStart, shuffledStartLabel, modeLabel as sharedModeLabel } from 'shared';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import type { LobbySummary, GameMode, TimeControl, TeamMode, StartLayout } from 'shared';
+import type { LobbySummary, GameMode, StartLayout } from 'shared';
 import { getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
 import { useHomeFeed } from '../composables/useHomeFeed';
-import { api } from '../api/rest';
+import { tableError, withTableAdmission } from '../composables/tableAdmission';
+import { accountApi } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
-import CreateLobbyModal from '../components/CreateLobbyModal.vue';
 import AppIcon from '../components/AppIcon.vue';
 import { usePageSeo } from '../composables/useSeo';
 
@@ -27,20 +27,15 @@ const homeTitle = ref<HTMLHeadingElement>();
 const auth = useAuthStore();
 const quickMode = ref<GameMode>('team');
 
-const showCreateModal = ref(false);
-const createLayout = ref<StartLayout>('standard');
-const createBusy = ref(false);
-const createError = ref('');
-
-const joinCode = ref('');
-const joinError = ref('');
 const joinBusy = ref(false);
+const setupPath = '/table-setup';
+let mounted = true, usedQuickEntry = false;
 
 const { lobbies, liveGames, liveLoaded, loadingLobbies, lobbyError, loadLobbies, refreshSocket } = useHomeFeed((lobbyId, name, isRematch) => {
   const label = (isRematch ? i18n.t.game.rematchTable : name) ?? (i18n.locale === 'en' ? 'table' : 'лобби');
   const text = i18n.locale === 'en' ? `Invitation to “${label}”` : `Приглашение в стол «${label}»`;
   notifyBrowser(text);
-  showToast(text, () => { if (lobbyId) router.push(`/lobby/${lobbyId}`); });
+  showToast(text, () => { if (lobbyId) router.push(i18n.localizedPage(`/lobby/${lobbyId}`)); });
 });
 const autoLobbies = computed(() => lobbies.value.filter((l) => l.isAuto).sort((a, b) => a.mode.localeCompare(b.mode)));
 const userLobbies = computed(() => lobbies.value.filter(l => !l.isAuto));
@@ -49,7 +44,7 @@ onMounted(async () => {
   if (!privateHome) void import('../utils/geographyVisit').then(({ recordLobbyVisit }) => recordLobbyVisit()).catch(() => {});
   await loadLobbies(); handleCtaAction(route.query.action);
 });
-onBeforeUnmount(() => clearTimeout(toastTimer));
+onBeforeUnmount(() => { mounted = false; clearTimeout(toastTimer); });
 
 // ---------- Toast ----------
 const toast = ref<{ text: string; action?: () => void } | null>(null);
@@ -71,48 +66,44 @@ function notifyBrowser(text: string): void {
 
 // ---------- Создание и вход ----------
 
-async function openCreateModal(layout: StartLayout = 'standard'): Promise<void> {
-  createLayout.value = layout;
-  try { await auth.ensureGuest(); refreshSocket(); showCreateModal.value = true; }
-  catch(e) { showToast(e instanceof Error ? e.message : 'Не удалось войти'); }
+function openCreateModal(layout: StartLayout = 'standard'): void {
+  void router.push({ query: { mode: quickMode.value, ...(layout === 'shuffled' ? { layout } : {}), ...(i18n.locale === 'en' ? { lang: 'en' } : {}) }, path: setupPath });
 }
 
-async function handleCreate(payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode?: TeamMode; startLayout?: StartLayout }) {
-  createError.value = '';
-  createBusy.value = true;
-  try {
-    await auth.ensureGuest(); refreshSocket();
-    const res = await api.post<{ lobby: LobbySummary; code: string }>('/api/lobbies', payload);
-    showCreateModal.value = false;
-    await router.push(`/lobby/${res.lobby.id}`);
-  } catch (e: any) {
-    createError.value = e.message || 'Ошибка создания лобби';
-  } finally {
-    createBusy.value = false;
-  }
-}
-
-async function joinByCode(): Promise<void> {
-  const code = joinCode.value.trim().toUpperCase();
-  if (!code || joinBusy.value) return;
-  joinBusy.value = true; joinError.value = '';
-  try { await auth.ensureGuest(); refreshSocket(); await router.push(`/lobby/${encodeURIComponent(code)}`); }
-  catch(e) { joinError.value = e instanceof Error ? e.message : 'Не удалось войти'; }
-  finally { joinBusy.value = false; }
-}
 async function enterLobby(l: LobbySummary): Promise<void> {
   if (joinBusy.value) return;
   joinBusy.value = true;
-  try { await auth.ensureGuest(); refreshSocket(); await router.push(`/lobby/${l.id}`); }
-  catch(e) { showToast(e instanceof Error ? e.message : 'Не удалось войти'); }
+  const from = router.currentRoute.value.fullPath;
+  const current = () => mounted && router.currentRoute.value.fullPath === from;
+  try {
+    await auth.ensureGuest();
+    if (!current()) return;
+    refreshSocket();
+    const playerId = auth.user?.id;
+    if (!playerId) return;
+    const client = accountApi(playerId);
+    const r = await withTableAdmission(i18n.locale === 'en', replace => client.post<{ joined: true }>('/api/lobbies/' + l.id + '/join', { replace }), () => current() && auth.user?.id === playerId);
+    if (r && current() && auth.user?.id === playerId) await router.push(i18n.localizedPage('/lobby/' + l.id));
+  } catch(e) { if (current()) showToast(tableError(e, i18n.locale === 'en')); }
   finally { joinBusy.value = false; }
 }
 
 function playQuick(lobby: LobbySummary) { trackGoal('quick_play_clicked', { mode: lobby.mode }); void enterLobby(lobby); }
 
 function handleCtaAction(action: unknown): void {
+  if (!mounted) return;
   if (action === 'quick') {
+    if (usedQuickEntry) return;
+    usedQuickEntry = true;
     quickMode.value = GAME_MODES.includes(route.query.mode as GameMode) ? route.query.mode as GameMode : 'team';
+    // Remove only the one-shot intent, not the selected mode. The latter
+    // keeps the original analytics document in its original pageview scope.
+    const consumed = new URL(window.location.href);
+    if (consumed.searchParams.get('action') === 'quick') {
+      consumed.searchParams.delete('action');
+      consumed.searchParams.set('mode', quickMode.value);
+      router.options.history.replace(consumed.pathname + consumed.search + consumed.hash);
+    }
     const target = autoLobbies.value.find(l => l.mode === quickMode.value);
     if (target) {
       enterLobby(target);
@@ -187,20 +178,9 @@ function lobbyRosterTitle(l: LobbySummary): string {
               <h2 id="open-lobbies-heading">{{ i18n.t.home.openTablesHeading }}</h2>
               <span v-if="!loadingLobbies && !lobbyError" class="badge">{{ userLobbies.length }}</span>
             </div>
-            <form class="quick-join ym-disable-clickmap" @submit.prevent="joinByCode">
-              <input
-                v-model="joinCode"
-                :placeholder="i18n.t.home.tableCodePlaceholder"
-                maxlength="6"
-                class="mono join-input"
-                :aria-label="i18n.t.home.tableCodePlaceholder"
-                @input="joinError = ''"
-              />
-              <button type="submit" class="join-btn" :disabled="!joinCode.trim() || joinBusy">
-                {{ i18n.t.home.joinTable }}
-              </button>
-            </form>
-            <p v-if="joinError" class="error-text ym-disable-clickmap" role="alert">{{ joinError }}</p>
+            <router-link class="join-btn join-by-code" :to="{ path: setupPath, query: { action: 'join', ...(i18n.locale === 'en' ? { lang: 'en' } : {}) } }">
+              {{ i18n.locale === 'en' ? 'Join with a code' : 'Войти по коду' }}
+            </router-link>
           </div>
 
           <div class="panel-body tables-body">
@@ -290,18 +270,6 @@ function lobbyRosterTitle(l: LobbySummary): string {
     <HomeFeedback v-if="auth.user && !auth.user.isGuest && !auth.user.isBot" :key="auth.user.id"
       :player-id="auth.user.id" :private-home="privateHome" :fallback-focus="homeTitle" />
 
-    <!-- Модальное окно создания стола -->
-    <CreateLobbyModal
-      v-if="showCreateModal"
-      class="ym-disable-clickmap"
-      :initial-mode="quickMode"
-      :initial-layout="createLayout"
-      :busy="createBusy"
-      :error="createError"
-      @close="showCreateModal = false"
-      @create="handleCreate"
-    />
-
     <!-- Toast уведомление -->
     <div v-if="toast" class="toast ym-disable-clickmap" role="status">
       <span>{{ toast.text }}</span>
@@ -312,6 +280,8 @@ function lobbyRosterTitle(l: LobbySummary): string {
 </template>
 
 <style scoped>
+.join-by-code {display:inline-flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap;text-decoration:none;}
+
 /* The floating shortcut must leave keyboard targets and the final footer link reachable. */
 :global(html:has(.feedback-dock.present)) { scroll-padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 88rem) {

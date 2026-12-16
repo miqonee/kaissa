@@ -85,6 +85,8 @@ export function createAnalyticsBoundary({ href, hostname, origin }: Pick<Locatio
 }
 
 const initialBoundary = typeof window === 'undefined' ? null : createAnalyticsBoundary(window.location);
+export function isAnalyticsDocument(): boolean { return initialBoundary?.publicDocument === true; }
+
 export function needsAnalyticsDocumentNavigation(path: string): boolean {
   return initialBoundary?.needsDocumentNavigation(path) ?? false;
 }

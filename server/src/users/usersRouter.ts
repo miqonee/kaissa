@@ -4,9 +4,10 @@ import { GAME_MODES, UNRATED_KINDS, isMultiplayer, normalizedResult, SEAT_COLORS
 import type { Prisma } from '@prisma/client';
 import { asyncRoute } from '../http/asyncRoute.js';
 import { Router } from 'express';
-import { currentUser, requireAuth, requireRegistered, toPublic } from '../auth/auth.js';
+import { currentUser, expectedPlayerMatches, requireAuth, requireRegistered, toPublic } from '../auth/auth.js';
 import { prisma } from '../prisma.js';
 import { gamesManager, lobbies } from '../state.js';
+import { TableAdmissionError } from '../lobby/lobbies.js';
 import { presence } from '../socket/presence.js';
 import { buildPgn, type PgnGame, type PgnMove } from '../games/pgn.js';
 import { TeamGame } from '../game/teamGame.js';
@@ -294,10 +295,29 @@ gamesRouter.get('/:id', requireRegistered, asyncRoute(async (req, res) => {
 }));
 
 /** Реванш: создать лобби реванша */
+gamesRouter.get('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const user = await currentUser(req);
+  if (!user) return void res.status(401).json({ error: 'Не авторизован' });
+  if (!expectedPlayerMatches(req, user.id)) return void res.status(403).json({ error: 'Сессия изменилась. Обновите страницу' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return void res.status(404).json({ error: 'Партия не найдена' });
+  const game = await prisma.game.findUnique({ where: { id }, select: {
+    status: true, participants: { select: { userId: true, user: { select: { isBot: true } } } },
+  } });
+  if (!game || game.status === 'active' || !game.participants.some(p => p.userId === user.id)) {
+    return void res.status(404).json({ error: 'Партия не найдена' });
+  }
+  const bots = game.participants.filter(p => p.user.isBot).length;
+  res.json(lobbies.rematchProgress(id, user.id, game.participants.length - bots, bots));
+}));
+
 gamesRouter.post('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
   const user = await currentUser(req);
   if (!user) return void res.status(401).json({ error: 'Не авторизован' });
-  const id = parseInt(String(req.params.id), 10);
+  if (!expectedPlayerMatches(req, user.id)) return void res.status(403).json({ error: 'Сессия изменилась. Обновите страницу' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return void res.status(404).json({ error: 'Партия не найдена' });
   const game = await prisma.game.findUnique({ where: { id }, include: { participants: true } });
   if (!game) return void res.status(404).json({ error: 'Партия не найдена' });
   if (!game.participants.some((p) => p.userId === user.id)) {
@@ -307,32 +327,23 @@ gamesRouter.post('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
   const activeId = gamesManager.activeGameOf(user.id);
   if (activeId !== null) return void res.status(409).json({ error: 'Сначала завершите текущую партию' });
   const players = await gamesManager.rematchPlayers(id);
-  const r = await lobbies.rematch(
-    user.id,
-    players,
-    {
+  try {
+    const r = await lobbies.rematch(user.id, players, {
       gameId: id,
       mode: game.mode as GameMode,
       startLayout: game.startLayout === 'shuffled' ? 'shuffled' : 'standard',
       timeControl: game.noClock
         ? { kind: 'none', baseMin: 0, incSec: 0 }
         : { kind: 'clock', baseMin: game.baseMin, incSec: game.incSec },
-    },
-  );
-  if (!r) return void res.status(500).json({ error: 'Не удалось создать лобби' });
-
-  // Разослать событие реванша в комнату партии (всех в партии перекинет в лобби)
-  for (const p of game.participants) if (p.userId !== user.id) presence.emitToUser(p.userId, 'game:rematch', { gameId: id, lobbyId: r.lobbyId });
-
-  // Уведомить остальных участников через личные сокеты (если уже вышли из комнаты игры)
-  for (const p of game.participants) {
-    if (p.userId === user.id) continue;
-    presence.emitToUser(p.userId, 'user:notif', {
-      type: 're_match',
-      lobbyId: r.lobbyId,
+      replace: typeof req.body?.replace === 'string' ? req.body.replace : undefined,
     });
+    if (!r) return void res.status(409).json({ error: 'Не удалось создать лобби' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ lobbyId: r.lobbyId });
+  } catch (e) {
+    if (e instanceof TableAdmissionError) return void res.status(409).json(e.admission);
+    throw e;
   }
-  res.json({ lobbyId: r.lobbyId, code: r.code });
 }));
 
 // ---------------- Вспомогательные ----------------

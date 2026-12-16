@@ -59,6 +59,7 @@ describe('Auto Lobby and Team Modes', () => {
     expect(lobby.members.size).toBe(4);
 
     // Human joins
+    (mgr as any).lobbies.set(lobby.id, lobby);
     const res = mgr.join(lobby, { uid: 99, username: 'human1', rating: 1300, isBot: false });
     expect(res.ok).toBe(true);
     expect(lobby.members.size).toBe(4);
@@ -203,6 +204,8 @@ describe('Auto Lobby and Team Modes', () => {
     lobby.members.set(2, { uid: 2, username: 'b2', rating: 1200, ready: true, host: false, joinedAt: Date.now(), isBot: true, botLevel: 4 });
     lobby.members.set(3, { uid: 3, username: 'b3', rating: 1200, ready: true, host: false, joinedAt: Date.now(), isBot: true, botLevel: 4 });
     lobby.members.set(4, { uid: 4, username: 'b4', rating: 1200, ready: true, host: false, joinedAt: Date.now(), isBot: true, botLevel: 4 });
+
+    (mgr as any).lobbies.set(lobby.id, lobby);
 
     // Human with 800 Elo enters -> displaces b1
     mgr.join(lobby, { uid: 99, username: 'human800', rating: 800, isBot: false });

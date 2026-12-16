@@ -19,6 +19,14 @@ export class PresenceHub {
     return `user:${uid}`;
   }
 
+  detailRoom(uid: number): string { return 'user-details:' + uid; }
+
+  emitToDetails(uid: number, event: keyof ServerToClientEvents, payload: unknown): void {
+    this.io?.to(this.detailRoom(uid)).emit(event, payload as never);
+  }
+
+  tableChanged(uid: number): void { this.io?.to(this.userRoom(uid)).emit('my-table:changed'); }
+
   onConnect(uid: number, socketId: string): void {
     let set = this.conns.get(uid);
     if (!set) {

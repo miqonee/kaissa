@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MyTableGameHost from '../components/MyTableGameHost.vue';
+import RematchAction from '../components/RematchAction.vue';
 import { applyMoveUpdate, applyEndUpdate } from '../game/sync';
 import { createPositionAnalysis } from '../game/positionAnalysis';
 import { ratingLabel } from '../utils/match';
@@ -689,11 +691,6 @@ onMounted(() => {
     disconnected.value = payload.left;
   });
 
-  socket.on('game:rematch', (payload) => {
-    if (payload.gameId !== gameId || !isParticipant.value) return;
-    rematchInvite.value = payload.lobbyId;
-  });
-
   socket.on('game:next', (payload) => {
     if (!isParticipant.value) {
       router.push(`/game/${payload.nextGameId}`);
@@ -734,27 +731,12 @@ onBeforeUnmount(() => {
   socket.off('game:end');
   socket.off('game:chat');
   socket.off('game:players-left');
-  socket.off('game:rematch');
   socket.off('game:next');
 });
 
 // ---------- Реванш и Анализ Lichess ----------
 
-const rematchBusy = ref(false);
-const rematchInvite = ref<string | null>(null);
 const lichessBusy = ref(false);
-
-async function rematch(): Promise<void> {
-  rematchBusy.value = true;
-  try {
-    const res = await api.post<{ lobbyId: string }>(`/api/games/${gameId}/rematch`, {});
-    router.push(`/lobby/${res.lobbyId}`);
-  } catch (e: any) {
-    error.value = e.message || 'Ошибка создания реванша';
-  } finally {
-    rematchBusy.value = false;
-  }
-}
 
 async function analyzeOnLichess(boardIdx: number = 0) {
   lichessBusy.value = true;
@@ -823,11 +805,6 @@ function resultHeadline(): string {
       <p v-if="error">{{ error }}</p>
       <p v-if="disconnected.length">{{ i18n.locale === 'en' ? 'Disconnected:' : 'Отключились:' }} {{ disconnected.map(player => player.username).join(', ') }}</p>
     </div>
-    <aside v-if="rematchInvite" class="panel rematch-invite" role="status">
-      <span>{{ i18n.locale === 'en' ? 'Your opponents are inviting you to a rematch.' : 'Участники приглашают вас на реванш.' }}</span>
-      <router-link class="button primary small" :to="`/lobby/${rematchInvite}`">{{ i18n.locale === 'en' ? 'Join' : 'Присоединиться' }}</router-link>
-      <button class="small ghost" @click="rematchInvite = null">{{ i18n.locale === 'en' ? 'Dismiss' : 'Не сейчас' }}</button>
-    </aside>
 
 
     <component
@@ -1168,6 +1145,7 @@ function resultHeadline(): string {
       </div>
 
       <div class="game-topbar-actions">
+        <MyTableGameHost />
         <button v-if="canViewArchive && state.status !== 'active'" class="small" @click="showReplay = true">
           <AppIcon name="play" :size="13" /> {{ i18n.locale === 'en' ? 'Replay Game' : 'Смотреть партию' }}
         </button>
@@ -1430,11 +1408,7 @@ function resultHeadline(): string {
         </div>
 
         <div class="modal-foot">
-          <router-link v-if="rematchInvite && isParticipant" class="button primary" :to="`/lobby/${rematchInvite}`">{{ i18n.locale === 'en' ? 'Accept rematch invitation' : 'Принять приглашение на реванш' }}</router-link>
-          <button v-else-if="isParticipant" class="primary big" :disabled="rematchBusy" @click="rematch">
-            <AppIcon name="rematch" :size="16" />
-            {{ rematchBusy ? (i18n.locale === 'en' ? 'Creating…' : 'Создаём…') : i18n.t.game.rematchBtn }}
-          </button>
+          <RematchAction v-if="isParticipant" :game-id="gameId" />
           <router-link to="/" class="button ghost">
             {{ i18n.t.game.backToLobby }}
           </router-link>

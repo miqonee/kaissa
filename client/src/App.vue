@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import BrandMark from './components/BrandMark.vue';
 import GuestNotice from './components/GuestNotice.vue';
-import { computed, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from './stores/auth';
 import { useThemeStore } from './stores/theme';
 import { useConnectionStore } from './stores/connection';
@@ -10,12 +11,26 @@ import { useToast } from './stores/toast';
 import { getSocket } from './api/socket';
 import AppIcon from './components/AppIcon.vue';
 import AppFooter from './components/AppFooter.vue';
+import AccountMenu from './components/AccountMenu.vue';
+import MyTableControl from './components/MyTableControl.vue';
+import { useMyTableStore } from './stores/myTable';
 
 const auth = useAuthStore();
 const theme = useThemeStore();
 const conn = useConnectionStore();
 const toast = useToast();
 const i18n = useI18nStore();
+const route = useRoute(), table = useMyTableStore();
+const desktopSpot = ref<HTMLElement | null>(null), phoneSpot = ref<HTMLElement | null>(null);
+const compact = ref(false), gameBar = ref(false);
+const target = computed(() => gameBar.value && table.gameHost ? table.gameHost : compact.value ? phoneSpot.value : desktopSpot.value);
+let media: MediaQueryList[] = [];
+function measure() {
+  compact.value = media[0]?.matches ?? false;
+  gameBar.value = compact.value || media.slice(1).some(m => m.matches);
+}
+const langTarget = computed(() => i18n.locale === 'en' ? 'Switch to Russian' : 'Переключить на английский');
+watch(() => [auth.user?.id, auth.user?.isGuest, auth.user?.username], () => table.bind(getSocket(), auth.user?.id));
 
 onMounted(async () => {
   theme.init();
@@ -23,12 +38,17 @@ onMounted(async () => {
   if (!auth.checked) {
     await auth.check();
   }
-  getSocket();
+  table.bind(getSocket(), auth.user?.id);
+  media = ['(max-width: 640px)', '(orientation: landscape) and (max-height: 500px)',
+    '(orientation: landscape) and (max-height: 600px) and (max-width: 1100px)'].map(q => matchMedia(q));
+  for (const m of media) m.addEventListener('change', measure);
+  measure();
 });
+onBeforeUnmount(() => { for (const m of media) m.removeEventListener('change', measure); });
 
 async function logout(): Promise<void> {
   if (auth.user?.isGuest && !confirm(i18n.locale === 'en' ? 'This guest has no password. Signing out removes access to these games. Save your account first to keep access. Sign out anyway?' : 'У гостя нет пароля. После выхода доступ к его партиям будет потерян. Чтобы сохранить доступ, сначала сохраните аккаунт. Всё равно выйти?')) return;
-  try { await auth.logout(); }
+  try { await auth.logout(i18n.locale); }
   catch { toast.show(i18n.locale === 'en' ? 'Could not sign out. Try again.' : 'Не удалось выйти. Попробуйте ещё раз.'); }
 }
 
@@ -54,15 +74,13 @@ const connLabel = computed(() => {
   <div class="app-shell">
     <header class="topbar ym-disable-clickmap">
       <div class="topbar-inner">
-        <router-link :to="i18n.localizedPage('/')" class="brand" :aria-label="i18n.t.nav.brand">
+        <router-link :to="i18n.localizedPage('/')" class="brand" :aria-label="i18n.locale === 'en' ? 'DuoChess, home' : 'DuoChess, на главную'"
+          :aria-current="route.path === '/' ? 'page' : undefined">
           <BrandMark />
           <span class="brand-name">{{ i18n.t.nav.brand }}</span>
         </router-link>
 
         <nav :aria-label="i18n.locale === 'en' ? 'Main navigation' : 'Основная навигация'">
-          <router-link :to="i18n.localizedPage('/')" class="header-control header-nav-link"
-            :class="{ 'router-link-active': $route.name === 'feedback-home' }"
-            :aria-current="$route.name === 'feedback-home' ? 'page' : undefined">{{ i18n.t.nav.lobbies }}</router-link>
           <router-link :to="i18n.localizedPage('/leaderboard')" class="header-control header-nav-link">{{ i18n.t.nav.leaderboard }}</router-link>
           <router-link v-if="auth.user && !auth.user.isGuest" to="/history" class="header-control header-nav-link">{{ i18n.t.nav.history }}</router-link>
           <router-link
@@ -75,13 +93,13 @@ const connLabel = computed(() => {
             <span>{{ i18n.t.nav.admin }}</span>
           </router-link>
         </nav>
+        <span ref="phoneSpot" class="my-table-phone" />
 
         <div class="topbar-right">
           <button
             class="header-control lang-btn"
             @click="i18n.toggle"
-            :title="i18n.t.nav.switchLang"
-            :aria-label="i18n.t.nav.switchLang"
+            :title="langTarget" :aria-label="langTarget"
           >
             <span class="lang-opt" :class="{ active: i18n.locale === 'ru' }">RU</span>
             <span class="lang-divider">/</span>
@@ -92,24 +110,17 @@ const connLabel = computed(() => {
             <AppIcon :name="theme.current === 'dark' ? 'sun' : 'moon'" :size="18" />
           </button>
 
-          <template v-if="auth.user">
-            <router-link :to="`/players/${auth.user.username}`" class="header-control me-link" :title="`${auth.user.username} · ${connLabel}`" :aria-label="`${i18n.locale === 'en' ? 'Profile' : 'Профиль'}: ${auth.user.username}`">
-              <AppIcon name="user" :size="18" />
-              <span class="me-name">{{ auth.user.username }}</span>
-              <span v-if="auth.user.isGuest" class="profile-label">{{ i18n.locale === 'en' ? 'Guest' : 'Гость' }}</span>
-              <span class="conn-indicator" :class="conn.state" role="status" :aria-label="connLabel"><span class="conn-dot"></span></span>
-            </router-link>
-            <button class="header-control header-icon logout-btn" @click="logout" :title="i18n.t.nav.logout" :aria-label="i18n.t.nav.logout">
-              <AppIcon name="log-out" :size="18" />
-            </button>
-          </template>
+          <span ref="desktopSpot" class="my-table-desktop" />
+          <AccountMenu v-if="auth.user" :user="auth.user" :connection="conn.state" :connection-label="connLabel" @logout="logout" />
           <span v-else-if="auth.checking" class="header-control" role="status" :aria-label="i18n.locale === 'en' ? 'Checking session' : 'Проверка сессии'">…</span>
           <template v-else>
-            <router-link to="/login" class="header-control login-header-btn"><span class="login-full">{{ i18n.locale === 'ru' ? 'Войти / Регистрация' : 'Sign In / Register' }}</span><span class="login-short">{{ i18n.locale === 'ru' ? 'Войти' : 'Sign in' }}</span></router-link>
+            <router-link :to="i18n.localizedPage('/login')" class="header-control login-header-btn"><span class="login-full">{{ i18n.locale === 'ru' ? 'Войти / Регистрация' : 'Sign In / Register' }}</span><span class="login-short">{{ i18n.locale === 'ru' ? 'Войти' : 'Sign in' }}</span></router-link>
           </template>
         </div>
       </div>
     </header>
+
+    <Teleport v-if="target" :to="target"><MyTableControl /></Teleport>
 
     <main class="page">
       <GuestNotice v-if="$route.name !== 'login' && $route.name !== 'game'" class="ym-disable-clickmap" compact />
@@ -123,3 +134,27 @@ const connLabel = computed(() => {
     </div>
   </div>
 </template>
+
+<style>
+.my-table-phone:empty,.my-table-desktop:empty,.my-table-game-host:empty {display:none;}
+.my-table-trigger {gap:7px;}
+.my-table-trigger[aria-expanded=true] {background:var(--surface-inset);color:var(--ink);}
+.my-table-game-host .my-table-trigger {
+  display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 7px;
+  border:1px solid var(--line);border-radius:var(--r-s);background:transparent;color:var(--ink-2);
+  font:600 13px/1 var(--font-ui);
+}
+.my-table-game-host .my-table-trigger[aria-expanded=true] {background:var(--surface-inset);}
+@media (max-width:640px) {
+  .topbar {--header-control-size:44px;}
+  .topbar .lang-btn {width:var(--header-control-size);min-width:44px;min-height:44px;padding:0;}
+  .topbar .lang-opt:not(.active),.topbar .lang-divider {display:none;}
+  .topbar .account-trigger {gap:3px;min-width:44px;min-height:44px;padding:0;}
+  .topbar-inner:has(> .my-table-phone:not(:empty)) {grid-template-columns:auto minmax(0,1fr) auto;gap:8px 5px;}
+  .topbar-inner:has(> .my-table-phone:not(:empty)) > nav {grid-column:1/3;gap:3px;}
+  .topbar-inner:has(> .my-table-phone:not(:empty)) > nav .header-nav-link {padding-inline:7px;}
+  .topbar-inner:has(> .my-table-phone:not(:empty)) > .topbar-right {grid-column:2/4;}
+  .my-table-phone {grid-column:3;grid-row:2;justify-self:end;}
+  .topbar .my-table-trigger {width:var(--header-control-size);min-width:44px;min-height:44px;padding:0;border-color:var(--line);}
+}
+</style>

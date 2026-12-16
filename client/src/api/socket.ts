@@ -2,12 +2,15 @@ import { io, type Socket } from 'socket.io-client';
 import type { ClientToServerEvents, ServerToClientEvents } from 'shared';
 import { useAuthStore } from '../stores/auth';
 import { useConnectionStore } from '../stores/connection';
+import { isAnalyticsDocument } from '../utils/analytics';
 
 let onPageShow: ((event: PageTransitionEvent) => void) | null = null;
 let socket: Socket<ServerToClientEvents, ClientToServerEvents> | null = null;
 
 /** Переподписка на реконнекте: страницы регистрируют свой resync здесь. */
 const resyncers = new Set<() => void>();
+let lobbyView = 0;
+export function nextLobbyView(): number { return ++lobbyView; }
 
 export function onSocketResync(fn: () => void): () => void {
   resyncers.add(fn);
@@ -17,6 +20,7 @@ export function onSocketResync(fn: () => void): () => void {
 export function getSocket(): Socket<ServerToClientEvents, ClientToServerEvents> {
   if (!socket) {
     socket = io('/', {
+      auth: { document: isAnalyticsDocument() ? 'analytics' : 'detail' },
       withCredentials: true,
       transports: ['websocket', 'polling'],
       reconnection: true,

@@ -339,3 +339,9 @@ export async function requireAdmin(
     next(e);
   }
 }
+
+/** Reject a stale tab; caller identity is always established by the session cookie. */
+export function expectedPlayerMatches(req: Request, uid: number): boolean {
+  const claim = req.get('X-DuoChess-Player');
+  return claim === undefined || claim === String(uid);
+}

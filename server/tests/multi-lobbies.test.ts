@@ -56,7 +56,7 @@ describe('Multiplayer lobbies (four-player and three-player)', () => {
       { uid: 201, username: 'bot_b', rating: 1300, isBot: true, team: 2, seat: 3 },
     ];
     const createGame = vi.fn().mockResolvedValue(90);
-    (m as any).games = { createGame, gameRoom: () => 'game:90', getActive: () => undefined };
+    (m as any).games = { activeGameOf: () => null, createGame, gameRoom: () => 'game:90', getActive: () => undefined };
     const rematch = await m.rematch(1, players, { gameId: 89, mode: 'double', timeControl: { kind: 'none', baseMin: 0, incSec: 0 } });
     const lobby = m.getById(rematch!.lobbyId)!;
     m.join(lobby, players[1]);

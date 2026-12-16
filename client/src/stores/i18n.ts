@@ -54,6 +54,20 @@ export const useI18nStore = defineStore('i18n', () => {
     return { path, query: locale.value === 'en' ? { lang: 'en' } : {} };
   }
 
+  function localizedDestination(path: string): string {
+    const base = window.location.origin;
+    let url = new URL('/', base);
+    if (path.startsWith('/') && !path.startsWith('//')) {
+      try {
+        const candidate = new URL(path, base);
+        if (candidate.origin === base) url = candidate;
+      } catch { /* The home page is the safe default. */ }
+    }
+    if (locale.value === 'en') url.searchParams.set('lang', 'en');
+    else url.searchParams.delete('lang');
+    return url.pathname + url.search + url.hash;
+  }
+
   function toggle(): void {
     setLocale(locale.value === 'ru' ? 'en' : 'ru');
   }
@@ -67,6 +81,7 @@ export const useI18nStore = defineStore('i18n', () => {
     t,
     setLocale,
     localizedPage,
+    localizedDestination,
     toggle,
     init,
   };

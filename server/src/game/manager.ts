@@ -447,7 +447,7 @@ export class GamesManager {
       }
       this.cancelBotTimers(game.id);
       this.games.set(game.id, game);
-      this.io?.to('live').emit('live:new', this.liveInfo(game));
+      if (game.analyticsPublic || game.isDemo) this.io?.to('live').emit('live:new', this.liveInfo(game));
       this.triggerBotTurn(game.id);
       return game.id;
     } finally { humans.forEach(uid => this.startingUsers.delete(uid)); }
@@ -561,7 +561,7 @@ export class GamesManager {
     }
 
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-    if (g.status === 'active') this.io?.to('live').emit('live:update', this.liveInfo(g));
+    if (g.status === 'active' && (g.analyticsPublic || g.isDemo)) this.io?.to('live').emit('live:update', this.liveInfo(g));
     if (g.status === 'active' && !g.pendingFinish) {
       this.triggerBotTurn(g.id);
     }
@@ -575,7 +575,10 @@ export class GamesManager {
     for (const p of g.participants) {
       if (p.seat !== undefined) {
         p.score = g.mode === 'double' ? undefined : mc.scoreOf(p.seat);
-        p.outcome = mc.seatStatus(p.seat);
+        const next = mc.seatStatus(p.seat);
+        const changedEligibility = (p.outcome === 'active' || p.outcome === undefined) !== (next === 'active');
+        p.outcome = next;
+        if (!p.isBot && g.status === 'active' && changedEligibility) presence.tableChanged(p.uid);
         p.place = g.mode === 'double' ? undefined : places[p.seat];
       }
     }
@@ -598,7 +601,7 @@ export class GamesManager {
       await this.finish(g, g.mode === 'double' ? mc.teamResult() : 'ffa', (outcome.endReason ?? 'timeout') as EndReason, 0);
     } else {
       this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-      this.io?.to('live').emit('live:update', this.liveInfo(g));
+      if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:update', this.liveInfo(g));
       this.triggerBotTurn(g.id);
     }
   }
@@ -731,7 +734,7 @@ export class GamesManager {
     });
     await this.checkEndAfterMove(g, data.boardIndex as Board);
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-    if (g.status === 'active') this.io?.to('live').emit('live:update', this.liveInfo(g));
+    if (g.status === 'active' && (g.analyticsPublic || g.isDemo)) this.io?.to('live').emit('live:update', this.liveInfo(g));
     if (g.status === 'active' && !g.pendingFinish) {
       this.triggerBotTurn(g.id);
     }
@@ -883,7 +886,7 @@ export class GamesManager {
           return;
         }
         this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-        this.io?.to('live').emit('live:update', this.liveInfo(g));
+        if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:update', this.liveInfo(g));
         this.triggerBotTurn(g.id);
       }
       return;
@@ -940,7 +943,8 @@ export class GamesManager {
       reason,
       participants: g.participants.map(toParticipantInfo),
     });
-    this.io?.to('live').emit('live:end', { gameId: g.id, result });
+    for (const p of g.participants) if (!p.isBot) presence.tableChanged(p.uid);
+    if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:end', { gameId: g.id, result });
 
     setTimeout(() => { if (this.games.get(g.id) === g) this.games.delete(g.id); }, g.isDemo ? 10_000 : 30 * 60_000);
   }
@@ -1031,7 +1035,8 @@ export class GamesManager {
       reason: 'abandoned',
       participants: g.participants.map(toParticipantInfo),
     });
-    this.io?.to('live').emit('live:end', { gameId: g.id, result: '*' });
+    for (const p of g.participants) if (!p.isBot) presence.tableChanged(p.uid);
+    if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:end', { gameId: g.id, result: '*' });
     setTimeout(() => { if (this.games.get(g.id) === g) this.games.delete(g.id); }, g.isDemo ? 10_000 : 60_000);
   }
 
@@ -1058,7 +1063,8 @@ export class GamesManager {
       reason: 'abandoned',
       participants: g.participants.map(toParticipantInfo),
     });
-    this.io?.to('live').emit('live:end', { gameId: g.id, result: '*' });
+    for (const p of g.participants) if (!p.isBot) presence.tableChanged(p.uid);
+    if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:end', { gameId: g.id, result: '*' });
     setTimeout(() => { if (this.games.get(g.id) === g) this.games.delete(g.id); }, g.isDemo ? 10_000 : 30_000);
   }
 
@@ -1121,7 +1127,7 @@ export class GamesManager {
 
   liveSnapshot(): LiveGameInfo[] {
     return [...this.games.values()]
-      .filter((g) => g.status === 'active')
+      .filter((g) => g.status === 'active' && (g.analyticsPublic || g.isDemo))
       .map((g) => this.liveInfo(g));
   }
 

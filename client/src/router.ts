@@ -20,6 +20,16 @@ export const router = createRouter({
       meta: { title: 'Вход и регистрация в шахматном клубе | Каисса' },
     },
     {
+      path: '/table-setup',
+      name: 'table-setup',
+      component: () => import('./pages/TableSetupPage.vue'),
+    },
+    {
+      path: '/invite/:code',
+      name: 'table-invite',
+      component: () => import('./pages/TableSetupPage.vue'),
+    },
+    {
       path: '/lobby/:id',
       name: 'lobby',
       component: () => import('./pages/LobbyPage.vue'),
@@ -30,6 +40,11 @@ export const router = createRouter({
       name: 'game',
       component: () => import('./pages/GameRoute.vue'),
       meta: { title: (to: any) => `Партия #${to.params.id} | Каисса` },
+    },
+    {
+      path: '/my-table',
+      name: 'my-table',
+      component: () => import('./pages/MyTablePage.vue'),
     },
     {
       path: '/feedback/home',

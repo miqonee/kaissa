@@ -93,12 +93,12 @@ export const useAuthStore = defineStore("auth", {
       this.checked = true;
       trackGoal("registration_completed");
     },
-    async logout() {
+    async logout(locale: 'ru' | 'en' = 'ru') {
       await api.post("/api/auth/logout", {});
       resetSocket();
       ++this.revision;
       this.user = null;
-      location.href = "/login";
+      location.href = locale === "en" ? "/login?lang=en" : "/login";
     },
   },
 });

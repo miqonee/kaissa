@@ -1,5 +1,5 @@
 import type { Server, Socket } from 'socket.io';
-import type { Ack, ClientToServerEvents, ServerToClientEvents } from 'shared';
+import type { Ack, ClientToServerEvents, LobbyControl, LobbySummary, LobbyViewTicket, ServerToClientEvents } from 'shared';
 import { Chess } from 'chess.js';
 import { CrazyhouseGame } from 'shared/crazyhouse';
 import {
@@ -33,6 +33,7 @@ interface SocketCtx {
   uid: number;
   username: string;
   lobbyId: string | null;
+  lobbyRevision: string | null;
   /** id активной партии, где пользователь участник */
   gameId: number | null;
 }
@@ -74,15 +75,19 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
   });
   io.on('connection', (socket) => {
     const auth = socket.data.auth;
+    // Only a document that actually hosts a detail view may receive full state.
+    const documentScope = socket.handshake.auth?.document;
+    const legacy = documentScope == null && !socket.handshake.headers.origin && !String(socket.handshake.headers['user-agent'] ?? '').startsWith('Mozilla/');
+    const detail = documentScope === 'detail' || legacy;
     const geographyCountry = countryForRequest(socket.handshake.headers);
     socket.use((_packet, next) => {
       if (!auth) return next();
       socketAuth(socket).then(current => {
-        if (!current) { socket.disconnect(true); return next(new Error('Session expired')); }
+        if (!current || current.uid !== auth.uid || current.sv !== auth.sv) { socket.disconnect(true); return next(new Error('Session expired')); }
         next();
       }, () => next(new Error('Authentication unavailable')));
     });
-    const ctx: SocketCtx | null = auth ? { ...auth, lobbyId: null, gameId: null } : null;
+    const ctx: SocketCtx | null = auth ? { ...auth, lobbyId: null, lobbyRevision: null, gameId: null } : null;
 
     if (ctx) {
       // Личные комнаты + presence
@@ -90,132 +95,169 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       socket.join(presence.userRoom(ctx.uid));
       presence.onConnect(ctx.uid, socket.id);
 
-      // Найти активную партию игрока (реконнект)
+      if (detail) socket.join(presence.detailRoom(ctx.uid));
       const activeGame = gamesManager.activeGameOf(ctx.uid);
-      if (activeGame) {
-        ctx.gameId = activeGame;
-        socket.join(gamesManager.gameRoom(activeGame));
-        gamesManager.onPlayerReconnect(activeGame, ctx.uid);
-        socket.emit('game:state', gamesManager.toGameState(gamesManager.getActive(activeGame)!));
-      }
+      if (activeGame !== null) gamesManager.onPlayerReconnect(activeGame, ctx.uid);
     }
 
-    // ---------- LOBBY ----------
-
-    socket.on('lobby:join', safeAsync(async (codeOrId, cb) => {
-      if (!ctx) {
-        cb?.({ ok: false, error: 'Требуется авторизация' });
-        return;
-      }
-      const activeGameId = gamesManager.activeGameOf(ctx.uid);
-      if (activeGameId !== null) { cb?.({ ok: false, error: 'У вас уже идёт партия', activeGameId }); return; }
-      let lobby = lobbies.getByCode(String(codeOrId)) ?? lobbies.getById(String(codeOrId));
-      if (!lobby) {
-        cb?.({ ok: false, error: 'Лобби не найдено' });
-        return;
-      }
-      if (!lobby.members.has(ctx.uid)) {
-        const r = await lobbies.joinWithUser(lobby.id, ctx.uid);
-        if (!r.ok) {
-          cb?.({ ok: false, error: r.error });
-          return;
-        }
-      }
-      ctx.lobbyId = lobby.id;
-      socket.join(`lobby:${lobby.id}`);
-      cb?.({ ok: true, data: { lobby: lobby.summary() } });
-      lobbies.broadcastState(lobby);
-    }));
-
-    socket.on('lobby:leave', () => {
-      if (ctx?.lobbyId) {
-        socket.leave(`lobby:${ctx.lobbyId}`);
-        lobbies.leave(ctx.lobbyId, ctx.uid);
-        ctx.lobbyId = null;
-      }
-    });
-
-    socket.on('lobby:ready', (ready) => {
-      if (ctx?.lobbyId) lobbies.setReady(ctx.lobbyId, ctx.uid, Boolean(ready));
-    });
-
-    socket.on('lobby:kick', (targetUid) => {
-      if (ctx?.lobbyId) lobbies.kick(ctx.lobbyId, ctx.uid, Number(targetUid));
-    });
-
-    socket.on('lobby:chat', (text) => {
-      if (ctx?.lobbyId) lobbies.chat(ctx.lobbyId, ctx.uid, String(text));
-    });
-
-    socket.on('lobby:summon', () => {
+    // Browser views are versioned independently of the seat. Cancellation can
+    // overtake login/authorization; a cancelled view cannot take over the wire.
+    let newestView = 0, activeView: LobbyViewTicket | null = null;
+    const unobserve = () => {
       if (!ctx?.lobbyId) return;
-      const now = Date.now();
-      const last = lastSummon.get(ctx.uid) ?? 0;
-      if (now - last < 10_000) return; // 10 сек кулдаун
-      lastSummon.set(ctx.uid, now);
-      lobbies.summon(ctx.lobbyId, ctx.uid);
-    });
-
-    socket.on('lobby:pause-toggle', () => {
-      if (ctx?.lobbyId) lobbies.pauseToggle(ctx.lobbyId, ctx.uid);
-    });
-
-    socket.on('lobby:set-team', (team) => {
-      if (ctx?.lobbyId) lobbies.setTeamChoice(ctx.lobbyId, ctx.uid, team);
-    });
-
-    socket.on('lobby:set-mode', safeAsync(async (mode, cb) => {
-      if (!ctx?.lobbyId) return cb?.({ ok: false, error: 'Вы не в лобби' });
-      const result = await lobbies.setMode(ctx.lobbyId, ctx.uid, mode);
-      cb(result.ok ? { ok: true, data: null } : { ok: false, error: result.error ?? 'Не удалось сменить режим' });
-    }));
-
-    socket.on('lobby:set-team-mode', (mode) => {
-      if (ctx?.lobbyId) lobbies.setTeamMode(ctx.lobbyId, ctx.uid, mode);
-    });
-
-    socket.on('lobby:set-start-layout', (layout, cb) => {
-      if (typeof cb !== 'function') return;
-      const ok = !!ctx?.lobbyId && lobbies.setStartLayout(ctx.lobbyId, ctx.uid, layout);
-      cb(ok ? { ok: true, data: null } : { ok: false });
-    });
-
-    socket.on('lobby:set-time-control', (payload: any) => {
-      const lobbyId = (payload && typeof payload === 'object' && 'lobbyId' in payload) ? payload.lobbyId : ctx?.lobbyId;
-      const tc = (payload && typeof payload === 'object' && 'tc' in payload) ? payload.tc : payload;
-      if (lobbyId && ctx?.uid) lobbies.setTimeControl(lobbyId, ctx.uid, tc);
-    });
-
-    socket.on('lobby:add-bot', safeAsync(async (cb) => {
-      if (!ctx?.lobbyId) return cb?.({ ok: false, error: 'Вы не в лобби' });
-      const r = await lobbies.addBot(ctx.lobbyId, ctx.uid);
-      cb?.(r.ok ? { ok: true, data: null } : { ok: false, error: r.error });
-    }));
-
-    socket.on('lobby:start', safeAsync(async (cb) => {
-      if (!ctx?.lobbyId) {
-        cb?.({ ok: false, error: 'Вы не в лобби' });
-        return;
-      }
+      socket.leave('lobby:' + ctx.lobbyId);
+      socket.leave('lobby-view:' + ctx.lobbyId + ':' + ctx.uid);
+      ctx.lobbyId = null;
+      ctx.lobbyRevision = null;
+      activeView = null;
+    };
+    const observedSeat = () => {
+      if (!ctx?.lobbyId || !ctx.lobbyRevision) return null;
       const lobby = lobbies.getById(ctx.lobbyId);
-      if (lobby?.isQuick) {
-        const r = await lobbies.start(ctx.lobbyId, ctx.uid);
-        if (r.ok) ctx.lobbyId = null;
-        cb?.(r.ok ? { ok: true, data: { gameId: r.gameId } } : { ok: false, error: r.error });
-        return;
+      return lobby?.members.get(ctx.uid)?.revision === ctx.lobbyRevision ? lobby : null;
+    };
+    const observe = (id: string, view: number, cb: (r: Ack<{ lobby: LobbySummary; ticket: LobbyViewTicket }>) => void) => {
+      if (!ctx || !detail) return cb?.({ ok: false, error: 'Требуется авторизация' });
+      const lobby = lobbies.getById(id);
+      if (!lobby || !lobbies.mayJoinRematch(lobby, ctx.uid)) return cb?.({ ok: false, error: 'Стол не найден', code: 'forbidden' });
+      if (lobby.gameId !== null) return cb?.({ ok: false, error: 'Партия уже началась', code: 'starting' });
+      const revision = lobby.members.get(ctx.uid)?.revision;
+      if (!revision) return cb?.({ ok: false, error: 'Вы не за этим столом', code: 'not_seated' });
+      unobserve();
+      ctx.lobbyId = lobby.id;
+      ctx.lobbyRevision = revision;
+      activeView = { lobbyId: lobby.id, revision, view };
+      socket.join(['lobby:' + lobby.id, 'lobby-view:' + lobby.id + ':' + ctx.uid]);
+      cb?.({ ok: true, data: { lobby: lobby.summary(), ticket: activeView } });
+    };
+    socket.on('lobby:observe', (id, playerId, view, cb) => {
+      if (typeof cb !== 'function') return;
+      if (typeof id !== 'string' || !ctx || ctx.uid !== playerId || !detail || !Number.isSafeInteger(view) || view <= newestView) {
+        return cb?.({ ok: false, code: 'stale', error: 'Стол или сессия изменились' });
       }
-      const r = lobbies.beginCountdown(ctx.lobbyId, ctx.uid, 5);
-      cb?.(r.ok ? { ok: true, data: null } : { ok: false, error: r.error });
+      newestView = view;
+      unobserve();
+      observe(id, view, cb);
+    });
+    socket.on('lobby:unobserve', view => {
+      if (!detail || !Number.isSafeInteger(view) || view < newestView) return;
+      newestView = view;
+      unobserve();
+    });
+
+    // The pre-existing Node client contract remains separate. Browser
+    // subscriptions never use the old join/mutation behavior on reconnect.
+    socket.on('lobby:join', safeAsync(async (codeOrId, cb) => {
+      if (!ctx || !legacy) return cb?.({ ok: false, error: 'Требуется авторизация' });
+      const activeGameId = gamesManager.activeGameOf(ctx.uid);
+      if (activeGameId !== null) return cb?.({ ok: false, error: 'У вас уже идёт партия', code: 'playing', activeGameId });
+      const input = String(codeOrId), byId = lobbies.getById(input), byCode = lobbies.getByCode(input);
+      const lobby = byId?.members.has(ctx.uid) ? byId : byCode ?? byId;
+      if (!lobby) return cb?.({ ok: false, error: 'Лобби не найдено' });
+      if (!lobby.members.has(ctx.uid)) {
+        const result = await lobbies.joinWithUser(lobby.id, ctx.uid, byCode === lobby ? input.trim().toUpperCase() : undefined);
+        if (!result.ok) return cb?.(result);
+      }
+      observe(lobby.id, 0, cb);
     }));
 
-    socket.on('lobby:cancel-start', (cb) => {
-      if (!ctx?.lobbyId) {
-        cb?.({ ok: false, error: 'Вы не в лобби' });
-        return;
-      }
-      const r = lobbies.cancelCountdown(ctx.lobbyId, ctx.uid);
-      cb?.(r.ok ? { ok: true, data: null } : { ok: false, error: r.error });
+    socket.on('my-table:get', (playerId, cb) => {
+      if (typeof cb !== 'function') return;
+      if (!ctx || ctx.uid !== playerId) return cb?.({ ok: false, code: 'stale', error: 'Сессия изменилась. Обновите страницу' });
+      cb?.({ ok: true, data: lobbies.myTable(ctx.uid, detail) });
     });
+    socket.on('my-table:action', (action, cb) => {
+      if (typeof cb !== 'function') return;
+      if (!ctx || ctx.uid !== action?.playerId || typeof action?.revision !== 'string') return cb?.({ ok: false, error: 'Нет текущего стола' });
+      const ok = action.type === 'leave' ? lobbies.leaveMyTable(ctx.uid, action.revision)
+        : action.type === 'ready' && typeof action.ready === 'boolean' && lobbies.readyMyTable(ctx.uid, action.revision, action.ready);
+      cb?.({ ok, ...(ok ? {} : { code: 'stale', error: 'Ваш стол изменился. Попробуйте ещё раз' }), data: lobbies.myTable(ctx.uid, detail) });
+    });
+
+    type ControlAck = Ack<{ gameId?: number } | null>;
+    const dispatch = async (action: LobbyControl, ticket?: LobbyViewTicket): Promise<ControlAck> => {
+      const lobby = observedSeat();
+      if (!ctx || !lobby || !activeView || (ticket
+        ? activeView.lobbyId !== ticket.lobbyId || activeView.view !== ticket.view || activeView.revision !== ticket.revision
+        : !legacy)) {
+        return { ok: false, code: 'stale', error: 'Стол изменился. Откройте его снова' };
+      }
+      if (!action || !detail) return { ok: false, error: 'Некорректное действие' };
+      const uid = ctx.uid, id = lobby.id;
+      switch (action.type) {
+        case 'ready': lobbies.setReady(id, uid, Boolean(action.value)); break;
+        case 'kick': lobbies.kick(id, uid, Number(action.value)); break;
+        case 'chat': lobbies.chat(id, uid, String(action.value)); break;
+        case 'pause-toggle': lobbies.pauseToggle(id, uid); break;
+        case 'set-team': lobbies.setTeamChoice(id, uid, action.value); break;
+        case 'set-team-mode': lobbies.setTeamMode(id, uid, action.value); break;
+        case 'set-time-control': lobbies.setTimeControl(id, uid, action.value); break;
+        case 'summon': {
+          const now = Date.now();
+          if (now - (lastSummon.get(uid) ?? 0) >= 10_000) {
+            lastSummon.set(uid, now);
+            lobbies.summon(id, uid);
+          }
+          break;
+        }
+        case 'set-mode': {
+          const r = await lobbies.setMode(id, uid, action.value);
+          return r.ok ? { ok: true, data: null } : { ok: false, error: r.error };
+        }
+        case 'set-start-layout':
+          return lobbies.setStartLayout(id, uid, action.value) ? { ok: true, data: null } : { ok: false };
+        case 'add-bot': {
+          const r = await lobbies.addBot(id, uid);
+          return r.ok ? { ok: true, data: null } : { ok: false, error: r.error };
+        }
+        case 'start': {
+          if (lobby.isQuick) {
+            const r = await lobbies.start(id, uid);
+            return r.ok ? { ok: true, data: { gameId: r.gameId } } : { ok: false, error: r.error };
+          }
+          const r = lobbies.beginCountdown(id, uid, 5);
+          return r.ok ? { ok: true, data: null } : { ok: false, error: r.error };
+        }
+        case 'cancel-start': {
+          const r = lobbies.cancelCountdown(id, uid);
+          return r.ok ? { ok: true, data: null } : { ok: false, error: r.error };
+        }
+        default: return { ok: false, error: 'Некорректное действие' };
+      }
+      return { ok: true, data: null };
+    };
+    socket.on('lobby:control', safeAsync(async (ticket, action, cb) => {
+      if (typeof cb !== 'function') return;
+      if (!ticket) return cb?.({ ok: false, code: 'stale' });
+      cb?.(await dispatch(action, ticket));
+    }));
+    const old = async (action: LobbyControl, cb?: (r: Ack<null>) => void) => {
+      const r = await dispatch(action);
+      cb?.({ ...r, data: r.ok ? null : undefined });
+    };
+    socket.on('lobby:leave', () => {
+      if (!legacy || !ctx?.lobbyId || !observedSeat()) return;
+      lobbies.leave(ctx.lobbyId, ctx.uid);
+      unobserve();
+    });
+    socket.on('lobby:ready', safeAsync(ready => old({ type: 'ready', value: ready })));
+    socket.on('lobby:kick', safeAsync(uid => old({ type: 'kick', value: uid })));
+    socket.on('lobby:chat', safeAsync(text => old({ type: 'chat', value: text })));
+    socket.on('lobby:summon', safeAsync(() => old({ type: 'summon' })));
+    socket.on('lobby:pause-toggle', safeAsync(() => old({ type: 'pause-toggle' })));
+    socket.on('lobby:set-team', safeAsync(team => old({ type: 'set-team', value: team })));
+    socket.on('lobby:set-team-mode', safeAsync(mode => old({ type: 'set-team-mode', value: mode })));
+    socket.on('lobby:set-mode', safeAsync((mode, cb) => old({ type: 'set-mode', value: mode }, cb)));
+    socket.on('lobby:set-start-layout', safeAsync((layout, cb) => old({ type: 'set-start-layout', value: layout }, cb)));
+    socket.on('lobby:set-time-control', safeAsync(payload => {
+      const reportedId = payload && typeof payload === 'object' && 'lobbyId' in payload ? payload.lobbyId : undefined;
+      if (reportedId && reportedId !== ctx?.lobbyId) return Promise.resolve();
+      if (!payload || typeof payload !== 'object') return Promise.resolve();
+      return old({ type: 'set-time-control', value: 'tc' in payload ? payload.tc : payload });
+    }));
+    socket.on('lobby:add-bot', safeAsync(cb => old({ type: 'add-bot' }, cb)));
+    socket.on('lobby:start', safeAsync(async cb => { cb?.(await dispatch({ type: 'start' })); }));
+    socket.on('lobby:cancel-start', safeAsync(cb => old({ type: 'cancel-start' }, cb)));
 
     // ---------- GAME ----------
 
@@ -283,6 +325,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
     // ---------- Комнаты игры / трансляции ----------
 
     socket.on('game:watch', safeAsync(async (gameId: number) => {
+      if (!detail) return;
       const id = Number(gameId);
       if (!Number.isSafeInteger(id)) return;
       const g = gamesManager.getActive(id);
@@ -471,13 +514,11 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       if (activeId !== null) gamesManager.pauseForDisconnect(activeId, ctx.uid);
 
       cancelGrace(ctx.uid);
+      const revision = lobbies.reservation(ctx.uid)?.member.revision;
       const timer = setTimeout(() => {
         graceTimers.delete(ctx.uid);
         if (presence.isOnline(ctx.uid)) return; // успел вернуться
-        if (ctx.lobbyId) {
-          lobbies.leave(ctx.lobbyId, ctx.uid);
-          ctx.lobbyId = null;
-        }
+        if (revision) lobbies.leaveMyTable(ctx.uid, revision);
         const activeGameId = gamesManager.activeGameOf(ctx.uid);
         if (activeGameId !== null) gamesManager.onPlayerDisconnect(activeGameId, ctx.uid);
       }, env.abandonSeconds * 1000);

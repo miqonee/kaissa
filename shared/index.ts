@@ -315,6 +315,27 @@ export interface MoveRecord {
 
 export const MAX_LOBBY_SLOTS = 4;
 
+export type TableAdmissionCode = 'waiting' | 'starting' | 'playing' | 'stale' | 'forbidden' | 'not_seated';
+export type MyTableState =
+  | { phase: 'none' }
+  | { phase: 'waiting' | 'starting'; revision: string }
+  | { phase: 'playing' };
+export type MyTableSnapshot = {
+  state: MyTableState;
+  lobby?: Pick<LobbySummary, 'id' | 'name' | 'mode' | 'players' | 'rematchOf' | 'isQuick'>;
+  gameId?: number;
+  ownReady?: boolean;
+  canReady?: boolean;
+};
+export interface RematchProgress {
+  phase: 'none' | 'waiting' | 'starting' | 'started';
+  joined: number;
+  total: number;
+  bots: number;
+  selfJoined: boolean;
+  gameId?: number;
+}
+
 export interface CreateLobbyPayload {
   startLayout?: StartLayout;
   name: string;
@@ -324,6 +345,18 @@ export interface CreateLobbyPayload {
   teamMode?: TeamMode;
 }
 
+export type LobbyViewTicket = { lobbyId: string; revision: string; view: number };
+export type LobbyControl =
+  | { type: 'ready'; value: boolean }
+  | { type: 'kick'; value: number }
+  | { type: 'chat'; value: string }
+  | { type: 'set-mode'; value: GameMode }
+  | { type: 'set-team'; value: 1 | 2 | null }
+  | { type: 'set-team-mode'; value: TeamMode }
+  | { type: 'set-start-layout'; value: StartLayout }
+  | { type: 'set-time-control'; value: TimeControl }
+  | { type: 'summon' | 'pause-toggle' | 'add-bot' | 'start' | 'cancel-start' };
+
 // ---------- WebSocket события ----------
 
 // --- Клиент -> Сервер ---
@@ -331,6 +364,11 @@ export type ClientToServerEvents = {
   'game:set-paused': (data: { gameId: number; paused: boolean }, cb: (res: Ack<null>) => void) => void;
   // Лобби
   'lobby:join': (code: string, cb: (res: Ack<{ lobby: LobbySummary } | null>) => void) => void;
+  'lobby:observe': (lobbyId: string, playerId: number, view: number, cb: (res: Ack<{ lobby: LobbySummary; ticket: LobbyViewTicket }>) => void) => void;
+  'lobby:unobserve': (view: number) => void;
+  'lobby:control': (ticket: LobbyViewTicket, action: LobbyControl, cb: (res: Ack<{ gameId?: number } | null>) => void) => void;
+  'my-table:get': (playerId: number, cb: (res: Ack<MyTableSnapshot>) => void) => void;
+  'my-table:action': (action: { type: 'leave' | 'ready'; revision: string; playerId: number; ready?: boolean }, cb: (res: Ack<MyTableSnapshot>) => void) => void;
   'lobby:leave': () => void;
   'lobby:ready': (ready: boolean) => void;
   'lobby:kick': (userId: number) => void;
@@ -364,12 +402,14 @@ export type ClientToServerEvents = {
 export type ServerToClientEvents = {
   // Лобби
   'lobby:list:update': (lobbies: LobbySummary[]) => void;
+  'my-table:changed': () => void;
+  'rematch:changed': (gameId: number) => void;
   'lobby:state': (lobby: LobbySummary) => void;
-  'lobby:chat': (msg: ChatMessage) => void;
-  'lobby:chat:clear-countdown': () => void;
+  'lobby:chat': (msg: ChatMessage & { lobbyId: string }) => void;
+  'lobby:chat:clear-countdown': (lobbyId: string) => void;
   'lobby:summoned': (payload: { lobbyId: string; lobbyName: string }) => void;
-  'lobby:started': (payload: { gameId: number }) => void;
-  'lobby:closed': (reason: string) => void;
+  'lobby:started': (payload: { gameId: number; lobbyId: string }) => void;
+  'lobby:closed': (reason: string, lobbyId: string) => void;
   'lobby:countdown': (payload: { lobbyId: string; seconds: number | null; paused: boolean; pausedCount: number; neededCount: number }) => void;
 
   // Игра
@@ -411,6 +451,8 @@ export type ServerToClientEvents = {
 
 export interface Ack<T> {
   activeGameId?: number;
+  code?: TableAdmissionCode;
+  revision?: string;
   ok: boolean;
   error?: string;
   data?: T;

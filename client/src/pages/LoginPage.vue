@@ -28,7 +28,7 @@ async function submit() {
       await auth.register(username.value.trim(), password.value);
     }
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/';
-    router.push(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/');
+    router.push(i18n.localizedDestination(redirect));
   } catch (e) {
     error.value = e instanceof Error ? e.message : (i18n.locale === 'en' ? 'Authentication error' : 'Ошибка');
   } finally {
@@ -40,7 +40,7 @@ async function playAsGuest() {
   try {
     await auth.ensureGuest();
     const target = typeof route.query.redirect === 'string' ? route.query.redirect : '/?action=quick';
-    router.push(target.startsWith('/') && !target.startsWith('//') ? target : '/');
+    router.push(i18n.localizedDestination(target));
   } catch (e) { error.value = e instanceof Error ? e.message : 'Ошибка'; }
   finally { busy.value = false; }
 }
@@ -56,6 +56,12 @@ async function playAsGuest() {
       <p v-if="auth.user?.isGuest" class="dim">{{ i18n.locale === 'en' ? 'Choose a name and password to keep this guest’s games. Signing into another account does not merge histories.' : 'Ник и пароль сохранят партии этого гостя. Вход в другой аккаунт не объединяет истории.' }}</p>
       <p v-if="route.query.redirect === '/history'" class="dim">{{ i18n.locale === 'en' ? 'Sign in or save your guest account to open the game archive.' : 'Войдите или сохраните гостевой аккаунт, чтобы открыть архив партий.' }}</p>
       <form @submit.prevent="submit">
+        <div v-if="mode === 'register'" class="signup-language-row">
+          <span>{{ i18n.locale === 'en' ? 'Interface language' : 'Язык интерфейса' }}</span>
+          <button type="button" class="ghost signup-language" :disabled="busy"
+            :aria-label="i18n.locale === 'en' ? 'Interface language: English. Switch to Russian' : 'Язык интерфейса: русский. Переключить на английский'"
+            @click="i18n.setLocale(i18n.locale === 'en' ? 'ru' : 'en')">{{ i18n.locale.toUpperCase() }}</button>
+        </div>
         <div class="form-row">
           <label class="field-label" for="username">{{ auth.user?.isGuest && mode === 'register' ? (i18n.locale === 'en' ? 'Choose a new username' : 'Выберите новый ник') : i18n.t.login.usernameLabel }}</label>
           <input id="username" v-model="username" autocomplete="username" :placeholder="i18n.locale === 'en' ? 'e.g. fischer' : 'например, kasparov'" required />
@@ -119,4 +125,6 @@ async function playAsGuest() {
 @media (max-width: 640px) {
   .login-wrap { padding-block: 0; }
 }
+.signup-language-row {display:flex;justify-content:space-between;align-items:center;gap:6px 10px;flex-wrap:wrap;color:var(--ink-2);font-weight:600;margin-bottom:var(--gap-m);}
+.signup-language {min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);}
 </style>

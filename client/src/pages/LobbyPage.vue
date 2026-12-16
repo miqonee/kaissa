@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { trackPublicLobby } from '../utils/analytics';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { needsAnalyticsDocumentNavigation, trackPublicLobby } from '../utils/analytics';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { accountApi } from '../api/rest';
+import { useMyTableStore } from '../stores/myTable';
+import { tableError, withTableAdmission } from '../composables/tableAdmission';
 import { useRoute, useRouter } from 'vue-router';
-import type { ChatMessage, LobbySummary, StartLayout, TimeControl } from 'shared';
+import type { Ack, ChatMessage, LobbyControl, LobbySummary, LobbyViewTicket, StartLayout, TimeControl } from 'shared';
 import { GAME_MODES, supportsShuffledStart, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
-import { getSocket, onSocketResync } from '../api/socket';
+import { getSocket, onSocketResync, nextLobbyView } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import AppIcon from '../components/AppIcon.vue';
@@ -19,6 +22,27 @@ const router = useRouter();
 const auth = useAuthStore();
 const i18n = useI18n();
 const socket = getSocket();
+const table = useMyTableStore();
+const invited = ref(false), joining = ref(false);
+let alive = true;
+let observation: number | undefined;
+let observedTicket: LobbyViewTicket | undefined;
+function unobserveLobby() {
+  if (observation != null) socket.emit('lobby:unobserve', observation);
+  observation = undefined;
+  observedTicket = undefined;
+  modeBusy.value = false;
+  shuffleBusy.value = false;
+}
+function control(action: LobbyControl, callback?: (error: Error | null, ack?: Ack<{ gameId?: number } | null>) => void) {
+  const ticket = observedTicket;
+  if (!ticket) { callback?.(new Error('Waiting for table state')); return; }
+  socket.timeout(8000).emit('lobby:control', ticket, action, (error, ack) => {
+    if (ticket !== observedTicket) return; // An old ACK must not navigate or update a reopened table.
+    if (callback) callback(error, ack);
+    else if (error || !ack?.ok) showNotification(ack?.error ?? (i18n.locale === 'en' ? 'Table changed. Try again.' : 'Стол изменился. Попробуйте ещё раз.'));
+  });
+}
 
 const lobby = ref<LobbySummary | null>(null);
 let trackedLobbyView = false;
@@ -36,6 +60,7 @@ usePageSeo({
   title: computed(() => (lobby.value ? `${i18n.locale === 'en' ? 'Table' : 'Стол'} «${lobbyDisplayName.value}» | ${i18n.t.nav.brand}` : `${i18n.t.nav.lobbies} | ${i18n.t.nav.brand}`)),
   description: computed(() => (i18n.locale === 'en' ? 'Waiting for players and game preparation on Kaissa.' : 'Ожидание игроков и подготовка к командной шахматной партии на платформе Каисса.')),
   canonical: computed(() => `/lobby/${route.params.id}`),
+  noindex: true,
 });
 const error = ref('');
 const chat = ref<ChatMessage[]>([]);
@@ -51,7 +76,7 @@ const quick = computed(() => Boolean(lobby.value?.isAuto || lobby.value?.isQuick
 const canSetTimeControl = computed(() => Boolean(isHost.value || (quick.value && me.value)));
 const allReady = computed(() => lobby.value?.players.length === capacity.value && lobby.value.players.every((p) => p.ready));
 const offlinePlayers = computed(() => lobby.value?.players.filter((p) => !p.online && !p.isBot) ?? []);
-const link = computed(() => `${location.origin}/lobby/${lobbyId.value}`);
+const link = computed(() => location.origin + i18n.localizedDestination((lobby.value?.code ? '/invite/' + lobby.value.code : '/lobby/' + lobbyId.value)));
 
 const countdown = ref<{ seconds: number | null; paused: boolean; pausedCount: number; neededCount: number } | null>(null);
 // Presentation state only: socket actions and host permissions remain unchanged.
@@ -109,7 +134,7 @@ function isCurrentTc(tc: TimeControl): boolean {
 const modeBusy = ref(false);
 function changeMode(mode: GameMode): void {
   modeBusy.value = true;
-  socket.timeout(5000).emit('lobby:set-mode', mode, (err, ack) => { modeBusy.value = false; if (err || !ack?.ok) showNotification(ack?.error ?? (i18n.locale === 'en' ? 'Unable to change mode' : 'Не удалось сменить режим')); });
+  control({ type: 'set-mode', value: mode }, (err, ack) => { modeBusy.value = false; if (err || !ack?.ok) showNotification(ack?.error ?? (i18n.locale === 'en' ? 'Unable to change mode' : 'Не удалось сменить режим')); });
 }
 
 const shuffleBusy = ref(false);
@@ -130,7 +155,7 @@ function changeStartLayout(enabled: boolean): void {
   if (shuffleDisabled.value) return;
   shuffleBusy.value = true;
   const layout: StartLayout = enabled ? 'shuffled' : 'standard';
-  socket.timeout(5000).emit('lobby:set-start-layout', layout, (err, ack) => {
+  control({ type: 'set-start-layout', value: layout }, (err, ack) => {
     shuffleBusy.value = false;
     if (err || !ack?.ok) showNotification(i18n.locale === 'en' ? 'Could not change the starting setup.' : 'Не удалось изменить расстановку.');
   });
@@ -138,11 +163,11 @@ function changeStartLayout(enabled: boolean): void {
 
 function setTimeControl(tc: TimeControl): void {
   if (!canSetTimeControl.value) return;
-  socket.emit('lobby:set-time-control', tc);
+  control({ type: 'set-time-control', value: tc });
 }
 
 function addBot(): void {
-  socket.timeout(8000).emit('lobby:add-bot', (timeout, ack) => {
+  control({ type: 'add-bot' }, (timeout, ack) => {
     if (timeout) { showNotification(i18n.locale === 'en' ? 'Server did not respond. Try again.' : 'Сервер не ответил. Попробуйте ещё раз.'); return; }
     if (!ack?.ok && ack?.error) {
       showNotification(ack.error);
@@ -165,33 +190,90 @@ function scrollChat(): void {
   }, 30);
 }
 
-function joinLobby(): void {
-  socket.timeout(8000).emit('lobby:join', lobbyId.value, (timeout, ack) => {
-    if (timeout || !ack) { error.value = i18n.locale === 'en' ? 'Could not connect. Check your connection and try again.' : 'Не удалось подключиться. Проверьте связь и повторите попытку.'; return; }
-    if (ack.activeGameId) { gameStarting = true; void router.replace(`/game/${ack.activeGameId}`); return; }
+function observeLobby(): void {
+  const player = auth.user?.id;
+  if (!player) { invited.value = true; return; }
+  unobserveLobby();
+  const version = nextLobbyView();
+  observation = version;
+  socket.timeout(8000).emit('lobby:observe', lobbyId.value, player, version, (timeout, ack) => {
+    if (version !== observation || auth.user?.id !== player) return;
+    if (timeout || !ack) { if (!lobby.value) error.value = i18n.locale === 'en' ? 'Could not connect.' : 'Не удалось подключиться.'; return; }
     if (ack.ok && ack.data) {
       error.value = '';
+      invited.value = false;
       lobby.value = ack.data.lobby;
+      observedTicket = ack.data.ticket;
       if (!trackedLobbyView && ack.data.lobby.analyticsPublic === true) {
         trackedLobbyView = true;
         trackPublicLobby(ack.data.lobby);
       }
-    } else if (!lobby.value) {
-      error.value = ack.error ?? (i18n.locale === 'en' ? 'Failed to join lobby' : 'Не удалось войти в лобби');
+    } else {
+      unobserveLobby();
+      lobby.value = null;
+      invited.value = ack.code === 'not_seated' || (ack.code === 'forbidden' && !/^(?:L|AUTO_)[0-9]+$/.test(String(route.params.id)));
+      error.value = invited.value ? '' : (i18n.locale === 'en' ? 'Table unavailable.' : ack.error ?? 'Стол недоступен.');
     }
   });
 }
 
+async function acceptInvite() {
+  if (joining.value) return;
+  joining.value = true; error.value = '';
+  const wasAnonymous = !auth.user, raw = String(route.params.id), from = router.currentRoute.value.fullPath;
+  const current = () => alive && router.currentRoute.value.fullPath === from;
+  try {
+    await auth.ensureGuest();
+    const playerId = auth.user?.id;
+    if (!playerId || !current()) return;
+    const client = accountApi(playerId);
+    const internalId = /^(?:L|AUTO_)[0-9]+$/.test(raw);
+    const r = await withTableAdmission<{ joined: true } | { lobby: LobbySummary }>(i18n.locale === 'en', replace => internalId
+      ? client.post<{ joined: true }>('/api/lobbies/' + encodeURIComponent(raw) + '/join', { replace })
+      : client.post<{ lobby: LobbySummary }>('/api/lobbies/join', { code: raw, replace }), () => current() && auth.user?.id === playerId);
+    if (!r || !current() || auth.user?.id !== playerId) return;
+    const id = 'lobby' in r ? r.lobby.id : raw;
+    if (wasAnonymous) location.replace(i18n.localizedDestination('/lobby/' + id));
+    else if (raw === id) observeLobby();
+    else await router.replace(i18n.localizedPage('/lobby/' + id));
+  } catch (err) { if (current()) error.value = tableError(err, i18n.locale === 'en'); }
+  finally { joining.value = false; }
+}
+
+watch(() => table.snapshot, value => {
+  if (gameStarting || !lobby.value || !table.connected) return;
+  if (value.state.phase === 'none' || (value.lobby && value.lobby.id !== lobby.value.id)) {
+    lobby.value = null; invited.value = true;
+    unobserveLobby();
+  }
+});
+
+async function leaveWaitingTable() {
+  if (await table.act('leave')) {
+    if (!alive) return;
+    const destination = i18n.localizedDestination('/');
+    // A normal router.replace is translated to assign when leaving a private
+    // document. Replace explicitly across that boundary to discard this table.
+    if (needsAnalyticsDocumentNavigation(destination)) location.replace(destination);
+    else await router.replace(destination);
+  } else error.value = i18n.locale === 'en' ? 'Your table changed. Check again before retrying.' : 'Стол изменился. Проверьте состояние.';
+}
+
+watch(() => auth.user?.id, (uid, previous) => {
+  if (previous && uid !== previous) {
+    unobserveLobby(); lobby.value = null; chat.value = [];
+  }
+  if (uid) observeLobby();
+});
 let offResync: (() => void) | null = null;
 let gameStarting = false;
 
 onMounted(() => {
-  joinLobby();
-  // Реконнект сокета теряет комнату лобби — войти заново
-  offResync = onSocketResync(joinLobby);
+  observeLobby();
+  offResync = onSocketResync(observeLobby);
 
   socket.on('lobby:state', (state) => {
-    if (state.id !== lobbyId.value) return;
+    if (state.id !== observedTicket?.lobbyId) return;
     lobby.value = state;
     if (state.autoCountdown !== undefined && state.autoCountdown !== null) {
       countdown.value = {
@@ -205,7 +287,7 @@ onMounted(() => {
     }
   });
   socket.on('lobby:countdown', (payload) => {
-    if (payload.lobbyId === lobbyId.value) {
+    if (payload.lobbyId === observedTicket?.lobbyId) {
       if (payload.seconds !== null && payload.seconds > 0 && !payload.paused && payload.seconds !== countdown.value?.seconds) {
         try { playMoveSound(); } catch {}
       }
@@ -213,29 +295,33 @@ onMounted(() => {
     }
   });
   socket.on('lobby:chat', (msg) => {
+    if (msg.lobbyId !== observedTicket?.lobbyId) return;
     chat.value.push(msg);
     scrollChat();
   });
-  socket.on('lobby:chat:clear-countdown', () => {
+  socket.on('lobby:chat:clear-countdown', id => {
+    if (id !== observedTicket?.lobbyId) return;
     chat.value = chat.value.filter((m) => !m.isCountdown);
   });
-  socket.on('lobby:started', ({ gameId }) => {
+  socket.on('lobby:started', ({ gameId, lobbyId: id }) => {
+    if (id !== observedTicket?.lobbyId) return;
     gameStarting = true;
     if (lobby.value?.rematchOf) trackPublicLobby(lobby.value, 'rematch_started');
-    router.push(`/game/${gameId}`);
+    router.push(i18n.localizedPage(`/game/${gameId}`));
   });
-  socket.on('lobby:closed', (reason) => {
+  socket.on('lobby:closed', (reason, id) => {
+    if (id !== observedTicket?.lobbyId) return;
+    unobserveLobby();
     error.value = reason;
     lobby.value = null;
   });
 });
 
 onBeforeUnmount(() => {
+  alive = false;
   offResync?.();
   offResync = null;
-  if (!gameStarting) {
-    socket.emit('lobby:leave');
-  }
+  unobserveLobby();
   socket.off('lobby:state');
   socket.off('lobby:countdown');
   socket.off('lobby:chat');
@@ -245,32 +331,32 @@ onBeforeUnmount(() => {
 });
 
 function setReady(): void {
-  socket.emit('lobby:ready', !iAmReady.value);
+  control({ type: 'ready', value: !iAmReady.value });
 }
 
 function togglePause(): void {
-  socket.emit('lobby:pause-toggle');
+  control({ type: 'pause-toggle' });
 }
 
 function setTeamMode(m: 'auto' | 'random' | 'manual'): void {
-  socket.emit('lobby:set-team-mode', m);
+  control({ type: 'set-team-mode', value: m });
 }
 
 function chooseTeam(team: 1 | 2 | null): void {
-  socket.emit('lobby:set-team', team);
+  control({ type: 'set-team', value: team });
 }
 
 function kick(userId: number, username?: string, isBot?: boolean): void {
   if (isBot) {
     // Удаляем бота мгновенно без раздражающего системного confirm
-    socket.emit('lobby:kick', userId);
+    control({ type: 'kick', value: userId });
     return;
   }
   const confirmMsg = i18n.locale === 'en'
     ? `Remove player ${username ?? ''} from table?`
     : `Исключить игрока ${username ?? ''} из стола?`;
   if (confirm(confirmMsg)) {
-    socket.emit('lobby:kick', userId);
+    control({ type: 'kick', value: userId });
   }
 }
 
@@ -278,12 +364,14 @@ function summon(): void {
   if ('Notification' in window && Notification.permission === 'default') {
     void Notification.requestPermission();
   }
-  socket.emit('lobby:summon');
-  showNotification(i18n.locale === 'en' ? 'Browser notification sent to participants' : 'Участникам отправлено браузерное уведомление');
+  control({ type: 'summon' }, (error, ack) => {
+    if (error || !ack?.ok) showNotification(ack?.error ?? (i18n.locale === 'en' ? 'Could not send notification.' : 'Не удалось отправить уведомление.'));
+    else showNotification(i18n.locale === 'en' ? 'Participants notified' : 'Участники уведомлены');
+  });
 }
 
 function start(): void {
-  socket.timeout(8000).emit('lobby:start', (timeout, ack) => {
+  control({ type: 'start' }, (timeout, ack) => {
     if (timeout || !ack) { showNotification(i18n.locale === 'en' ? 'Server did not respond. Try again.' : 'Сервер не ответил. Попробуйте ещё раз.'); return; }
     if (!ack.ok) {
       const err = ack.error ?? (i18n.locale === 'en' ? 'Failed to start game' : 'Не удалось начать игру');
@@ -294,13 +382,13 @@ function start(): void {
     }
     if (ack.data?.gameId) {
       gameStarting = true;
-      router.push(`/game/${ack.data.gameId}`);
+      router.push(i18n.localizedPage(`/game/${ack.data.gameId}`));
     }
   });
 }
 
 function cancelStart(): void {
-  socket.emit('lobby:cancel-start', (ack) => {
+  control({ type: 'cancel-start' }, (_error, ack) => {
     if (ack && !ack.ok) {
       const err = ack.error ?? (i18n.locale === 'en' ? 'Failed to cancel' : 'Не удалось отменить старт');
       showNotification(err);
@@ -311,7 +399,7 @@ function cancelStart(): void {
 function sendChat(): void {
   const t = chatText.value.trim();
   if (!t) return;
-  socket.emit('lobby:chat', t);
+  control({ type: 'chat', value: t });
   chatText.value = '';
 }
 
@@ -335,9 +423,15 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 </script>
 
 <template>
-  <div v-if="error && !lobby" class="empty">
+  <div v-if="invited && !lobby" class="panel empty">
+    <h1>{{ i18n.locale === 'en' ? 'Join the table' : 'Вход за стол' }}</h1>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <button class="primary" :disabled="joining" @click="acceptInvite">{{ i18n.locale === 'en' ? 'Join table' : 'Войти за стол' }}</button>
+    <router-link class="button" :to="i18n.localizedPage('/')">{{ i18n.locale === 'en' ? 'Other tables' : 'К списку столов' }}</router-link>
+  </div>
+  <div v-else-if="error && !lobby" class="empty">
     <p role="alert">{{ error }}</p>
-    <button @click="joinLobby">{{ i18n.locale === 'en' ? 'Try again' : 'Повторить' }}</button>
+    <button @click="observeLobby">{{ i18n.locale === 'en' ? 'Try again' : 'Повторить' }}</button>
     <router-link to="/" class="primary">{{ i18n.locale === 'en' ? 'Back to Home' : 'На главную' }}</router-link>
   </div>
 
@@ -347,6 +441,8 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
       <div class="hero-left">
         <div class="hero-title-row">
           <h1>{{ lobbyDisplayName }}</h1>
+          <button class="leave-waiting ghost small" :disabled="!table.connected || table.busy || (table.snapshot.state.phase !== 'waiting' && table.snapshot.state.phase !== 'starting')"
+            @click="leaveWaitingTable"><AppIcon name="log-out" :size="15" /> {{ i18n.locale === 'en' ? 'Leave table' : 'Покинуть стол' }}</button>
         </div>
         <p class="dim hero-desc">
           {{ lobby.rematchOf
@@ -385,7 +481,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
             </router-link>
           </div>
           <div class="mode-select-wrap" :class="{ disabled: !isHost || modeBusy }">
-            <select id="lobby-mode" :value="lobby.mode" :disabled="!isHost || modeBusy || shuffleBusy" @change="changeMode(($event.target as HTMLSelectElement).value as GameMode)">
+            <select id="lobby-mode" :value="lobby.mode" :disabled="!isHost || !!lobby.rematchOf || modeBusy || shuffleBusy" @change="changeMode(($event.target as HTMLSelectElement).value as GameMode)">
               <option v-for="mode in (lobby.startLayout === 'shuffled' ? GAME_MODES.filter(supportsShuffledStart) : GAME_MODES)" :key="mode" :value="mode">{{ modeLabel(mode) }}</option>
             </select>
             <AppIcon class="mode-chevron" name="chevron-down" :size="16" aria-hidden="true" />
@@ -503,7 +599,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
                     <AppIcon v-if="p.ready" name="check" :size="12" /><span>{{ p.ready ? (i18n.locale === 'en' ? 'Ready' : 'Готов') : (i18n.locale === 'en' ? 'Waiting…' : 'Ждём…') }}</span>
                   </span>
                   <button
-                    v-if="isHost && !quick && p.userId !== me?.id"
+                    v-if="isHost && !quick && p.userId !== me?.id && (!p.isBot || lobby.rematchOf == null)"
                     class="small danger icon-only"
                     :title="p.isBot ? (i18n.locale === 'en' ? `Remove bot ${p.username}` : `Убрать бота ${p.username}`) : (i18n.locale === 'en' ? 'Kick player' : 'Исключить игрока')"
                     :aria-label="p.isBot ? (i18n.locale === 'en' ? `Remove bot ${p.username}` : `Убрать бота ${p.username}`) : (i18n.locale === 'en' ? `Kick ${p.username}` : `Исключить ${p.username}`)"
@@ -523,10 +619,10 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
                 <div class="slot-idx mono">{{ lobby.players.length + i }}</div>
                 <div class="slot-info">
                   <span class="slot-name dim">{{ i18n.locale === 'en' ? 'Waiting for player…' : 'Ожидание игрока…' }}</span>
-                  <span v-if="hasPockets(lobby.mode)" class="dim tiny">{{ i18n.locale === 'en' ? 'You can fill empty seats with bots' : 'Свободные места можно заполнить ботами' }}</span>
+                  <span v-if="lobby.rematchOf == null && hasPockets(lobby.mode)" class="dim tiny">{{ i18n.locale === 'en' ? 'You can fill empty seats with bots' : 'Свободные места можно заполнить ботами' }}</span>
                 </div>
                 <button
-                  v-if="isHost && !quick && lobby.startLayout !== 'shuffled'"
+                  v-if="isHost && !quick && lobby.startLayout !== 'shuffled' && lobby.rematchOf == null"
                   type="button"
                   class="small ghost add-bot-slot-btn"
                   :title="i18n.locale === 'en' ? 'Add bot with random style' : 'Добавить бота со случайным стилем'"
@@ -1236,4 +1332,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .start-btns > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 480px) { .start-heading-row h2 { font-size: 15px; } .start-btns > button { padding-inline: var(--gap-xs); } }
 @media (prefers-reduced-motion: reduce) { .countdown-live-hint { animation: none; } }
+.hero-title-row {display:flex;align-items:center;gap:6px 13px;flex-wrap:wrap;}
+.leave-waiting {min-height:44px;color:var(--ink-2);}
+.leave-waiting svg {color:var(--bad);}
 </style>

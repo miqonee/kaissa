@@ -13,7 +13,7 @@ describe('Crazyhouse lobbies and mode switch', () => {
     expect(lobby.members.size).toBe(2); expect(lobby.members.has(1)).toBe(true); expect(lobby.isQuick).toBe(true); expect(lobby.isAuto).toBe(false); expect(lobby.autoCountdown).toBe(10); expect(lobby.timeControl.kind).toBe('none');
     await m.ensureAutoLobby(); expect(m.publicList().filter(l => l.mode === 'team' && l.isAuto)).toHaveLength(1);
     expect((await m.setMode(lobby.id, 1, 'crazyhouse-team')).ok).toBe(true); expect(lobby.members.size).toBe(4);
-    const createGame = vi.fn().mockResolvedValue(77); (m as any).games = { createGame, gameRoom: () => 'game:77', getActive: () => undefined };
+    const createGame = vi.fn().mockResolvedValue(77); (m as any).games = { activeGameOf: () => null, createGame, gameRoom: () => 'game:77', getActive: () => undefined };
     expect((await m.setMode(lobby.id, 1, 'crazyhouse')).ok).toBe(true); expect((await m.start(lobby.id, 1)).ok).toBe(true);
     const opts = createGame.mock.calls[0][0]; expect(opts.team1).toHaveLength(1); expect(opts.team2).toHaveLength(1);
   });
@@ -24,7 +24,7 @@ describe('Crazyhouse lobbies and mode switch', () => {
     expect((await m.setMode(l.id, 2, 'bughouse')).ok).toBe(false); expect(l.mode).toBe('team');
   });
   it('starts a 1v1 rematch with exactly the same two seats and strength', async () => {
-    const m = new LobbiesManager(); const createGame = vi.fn().mockResolvedValue(78); (m as any).games = { createGame, gameRoom: () => 'game:78', getActive: () => undefined };
+    const m = new LobbiesManager(); const createGame = vi.fn().mockResolvedValue(78); (m as any).games = { activeGameOf: () => null, createGame, gameRoom: () => 'game:78', getActive: () => undefined };
     const rematch = await m.rematch(1, [{ uid: 1, username: 'human', rating: 1200, team: 2, seat: 0 }, { uid: 100, username: 'bot', rating: 950, isBot: true, team: 1, seat: 0 }], { gameId: 77, mode: 'crazyhouse', timeControl: { kind: 'none', baseMin: 0, incSec: 0 } });
     const l = m.getById(rematch!.lobbyId)!; expect(l.members.size).toBe(2); expect(l.autoCountdown).toBe(10);
     await vi.advanceTimersByTimeAsync(10_000); expect(createGame).toHaveBeenCalledTimes(1);

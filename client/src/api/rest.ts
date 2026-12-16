@@ -1,6 +1,6 @@
 /** Keep status codes available to callers: a network failure is not a sign-out. */
 export class ApiError extends Error {
-  constructor(message: string, public status = 0) { super(message); this.name = 'ApiError'; }
+  constructor(message: string, public status = 0, public code?: string, public revision?: string) { super(message); this.name = 'ApiError'; }
 }
 async function request<T>(method: string, url: string, body?: unknown, expectedPlayer?: number): Promise<T> {
   const controller = new AbortController();
@@ -18,7 +18,7 @@ async function request<T>(method: string, url: string, body?: unknown, expectedP
     let data: Record<string, unknown> = {};
     try { data = text ? JSON.parse(text) : {}; }
     catch { throw new ApiError('Сервер временно недоступен. Попробуйте ещё раз', res.status); }
-    if (!res.ok) throw new ApiError(typeof data.error === 'string' ? data.error : `Ошибка ${res.status}`, res.status);
+    if (!res.ok) throw new ApiError(typeof data.error === 'string' ? data.error : `Ошибка ${res.status}`, res.status, typeof data.code === 'string' ? data.code : undefined, typeof data.revision === 'string' ? data.revision : undefined);
     return data as T;
   } catch (e) {
     if (e instanceof ApiError) throw e;

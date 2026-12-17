@@ -102,6 +102,19 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
       assert(html.includes(`hreflang="${lang}" href="https://duochess.ru${route}"`), `${file}: ${lang} alternate`);
     }
     const fragment = JSDOM.fragment(appContent);
+    if (route === "/rules/multiplayer") {
+      const choice = fragment.querySelector("main > p + nav[aria-label]");
+      assert(choice, `${file}: a dedicated board choice immediately after the introduction`);
+      const modes = ["three-player", "four-player"];
+      const guideLinks = [...choice.querySelectorAll("a")];
+      assert.deepEqual(guideLinks.map(a => a.getAttribute("href")),
+        modes.map(mode => `/play/${mode}${locale === "en" ? "?lang=en" : ""}`), `${file}: separate guides, not game actions`);
+      for (const guide of guideLinks) assert.match(guide.textContent, locale === "en" ? /Read the rules/ : /Открыть правила/);
+      assert.deepEqual([...fragment.querySelectorAll("main > a")].map(a => a.getAttribute("href")),
+        modes.map(mode => `/?action=quick&mode=${mode}${locale === "en" ? "&lang=en" : ""}`), `${file}: explicit play links`);
+      assert.deepEqual([...fragment.querySelectorAll("tbody tr:nth-child(3) > *")].map(cell => cell.textContent),
+        [locale === "en" ? "Bishop" : "Слон", "+3", "+5"]);
+    }
     const repositorySelector = 'a[href="https://github.com/miqonee/kaissa"]';
     const sourceLink = fragment.querySelector(`nav ${repositorySelector}`);
     assert(sourceLink, `${file}: crawlable source link without JS`);

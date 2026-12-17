@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { CROSS_TOPOLOGY, HEX_TOPOLOGY } from "shared/multi";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const clientDir = path.resolve(
@@ -59,7 +60,33 @@ const links = (locale) => {
     )
     .join(" · ")} ${repositoryLink(locale, true)}</nav>`;
 };
+function multiplayerRules(page, locale) {
+  const guides = Object.entries(page.guides);
+  const three = HEX_TOPOLOGY.pieceValues();
+  const four = CROSS_TOPOLOGY.pieceValues();
+  const nav = guides.map(([mode, guide]) =>
+    `<a href="/play/${mode}${locale === "en" ? "?lang=en" : ""}">${escape(guide.label)}: ${escape(guide.board)} · ${escape(page.open)}</a>`
+  ).join(" · ");
+  const rows = Object.entries(page.pieces).map(([role, label]) =>
+    `<tr><th scope="row">${escape(label)}</th><td>+${three[role]}</td><td>+${four[role]}</td></tr>`
+  ).join("");
+  const columns = [page.capture, ...guides.map(([, guide]) => guide.label)]
+    .map(label => `<th scope="col">${escape(label)}</th>`).join("");
+  const questions = page.sections.map(s =>
+    `<details><summary>${escape(s.heading)}</summary>${s.paragraphs.map(p => `<p>${escape(p)}</p>`).join("")}</details>`
+  ).join("");
+  const quick = guides.map(([mode, guide]) =>
+    `<a href="${escape(pages[`/play/${mode}`][locale].actions[0].href)}">${escape(guide.play)}</a>`
+  ).join(" · ");
+  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>
+    <nav aria-label="${escape(page.choose)}">${nav}</nav>
+    <h2 id="points">${escape(page.points)}</h2><p>${escape(page.summary)}</p>
+    <table aria-labelledby="points"><thead><tr>${columns}</tr></thead><tbody>${rows}</tbody></table><p>${escape(page.example)}</p>
+    <h2>${escape(page.questions)}</h2>${questions}
+    <h2>${escape(page.quick)}</h2><p>${escape(page.quickIntro)}</p>${quick}${links(locale)}</main>`;
+}
 function content(page, route, locale) {
+  if (route === "/rules/multiplayer") return multiplayerRules(page, locale);
   if (route === "/rules/crazyhouse") {
     const c = crazyhouse[locale];
     return `<main><h1>${escape(c.heading)}</h1><p>${escape(c.intro)}</p><h2>${escape(c.formatsTitle)}</h2><p>${escape(c.solo)}</p><p>${escape(c.team)}</p><p>${escape(c.difference)}</p><h2>${escape(c.rulesTitle)}</h2><ul>${c.rules.map((rule) => `<li>${escape(rule)}</li>`).join("")}</ul><h2>${escape(c.examplesTitle)}</h2>${c.examples.map((e) => `<section><h3>${escape(e.title)}</h3><p>${escape(e.caption)}</p></section>`).join("")}<h2>${escape(c.endTitle)}</h2><p>${escape(c.end)}</p><h2>${escape(c.startTitle)}</h2><p>${escape(c.start)}</p><a href="/?action=quick&amp;mode=crazyhouse${locale === "en" ? "&amp;lang=en" : ""}">${escape(c.playSolo)}</a> · <a href="/?action=quick&amp;mode=crazyhouse-team${locale === "en" ? "&amp;lang=en" : ""}">${escape(c.playTeam)}</a>${links(locale)}</main>`;

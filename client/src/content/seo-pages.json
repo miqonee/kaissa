@@ -187,27 +187,72 @@
     "ru": {
       "title": "Правила шахмат на 3 и 4 игроков онлайн — каждый за себя | DuoChess",
       "description": "Правила шахмат на троих и четверых. Узнайте, как ходят фигуры на шестиугольной доске из 96 клеток и на доске-кресте 14×14, сколько очков дают за взятие и мат.",
-      "heading": "Правила шахмат на троих и четверых (Free-For-All)",
-      "intro": "В режимах на 3 и 4 игроков каждый участник управляет армией своего цвета в формате «каждый за себя». Победитель определяется по сумме очков за срубленные фигуры и поставленные маты.",
+      "heading": "Правила шахмат на троих и четверых",
+      "intro": "Здесь каждый играет за себя. Выберите доску, чтобы узнать, кто ходит первым и как движутся фигуры.",
+      "choose": "Выберите правила",
+      "open": "Открыть правила",
+      "guides": {
+        "three-player": {
+          "label": "На троих",
+          "board": "Шестиугольник · 96 полей",
+          "play": "Играть втроём"
+        },
+        "four-player": {
+          "label": "На четверых",
+          "board": "Крест 14×14 · 160 полей",
+          "play": "Играть вчетвером"
+        }
+      },
+      "points": "Как набрать очки",
+      "summary": "За мат дают 20 очков. Ценность фигур на обеих досках одинаковая, кроме слона.",
+      "capture": "Взятая фигура",
+      "pieces": {
+        "p": "Пешка",
+        "n": "Конь",
+        "b": "Слон",
+        "r": "Ладья",
+        "q": "Ферзь"
+      },
+      "example": "Пример: за слона и ладью вы получите 8 очков в партии на троих и 10 в партии на четверых. Ферзь, в которого превратилась пешка, стоит всего 1 очко.",
+      "questions": "Частые вопросы",
+      "quick": "Быстрая партия без регистрации",
+      "quickIntro": "Свободные места займут боты. До начала партии вместо них могут сесть друзья.",
+      "back": "Общие правила",
       "sections": [
         {
-          "heading": "Доска на 4 игроков (крест 14×14) и на 3 игроков (гексагон)",
+          "heading": "Обязательно ли остаться последним, чтобы выиграть?",
           "paragraphs": [
-            "В шахматах на четверых используется крестообразная доска 14×14 без углов 3×3 (160 клеток). Четыре цвета (Красные, Синие, Жёлтые, Зелёные) ходят по часовой стрелке, а пешки превращаются в ферзя на 8-й горизонтали своего движения.",
-            "В шахматах на троих используется шестиугольная доска из 96 четырёхугольных клеток (три сектора 4×8). Ладьи переходят через рёбра клеток, а слоны движутся по диагоналям через вершины и центральное разветвление."
+            "Нет, решают очки. Если вы выбыли с 32 очками, а оставшийся на доске игрок закончил с 29, вы выше него. При равенстве очков преимущество у того, кто дольше оставался в игре."
           ]
         },
         {
-          "heading": "Начисление очков и выбывание",
+          "heading": "Что происходит при мате и пате?",
           "paragraphs": [
-            "За взятие живых фигур начисляются очки: пешка +1, конь +3, слон +3 на троих или +5 на четверых, ладья +5, ферзь +9. Постановка мата королю соперника приносит +20 очков, а одновременный шах двум королям даёт бонус +5 очков.",
-            "Фигуры выбывшего игрока (после мата, сдачи или истечения времени) становятся нейтральными серыми: они не ходят, не дают шах и приносят 0 очков при взятии."
+            "Если в начале своего хода игрок под шахом и спастись нельзя, это мат. 20 очков получает соперник, который дал шах. Если шаха нет, но ходов тоже нет, это пат: 20 очков получает сам выбывший игрок."
           ]
         },
         {
-          "heading": "Регламент времени",
+          "heading": "Можно ли брать серые фигуры?",
           "paragraphs": [
-            "По умолчанию партии на 3 и 4 игроков идут без общего таймера на партию: на первый ход даётся 30 секунд, а на каждый следующий ход — до 5 минут, после чего неактивный игрок выбывает. В лобби также можно выбрать блиц или рапид с часами."
+            "Да. После мата, пата, сдачи или проигрыша по времени фигуры игрока сереют. Они не ходят и не дают шах, но по-прежнему преграждают путь. Их можно взять, чтобы открыть линию, но очков за это не будет."
+          ]
+        },
+        {
+          "heading": "Что даёт шах сразу нескольким королям?",
+          "paragraphs": [
+            "Если после вашего хода под шахом два чужих короля, бонус составит 5 очков, а если три — 20. Для хода ферзём бонус меньше: 1 и 5 очков соответственно."
+          ]
+        },
+        {
+          "heading": "Сколько времени даётся на ход?",
+          "paragraphs": [
+            "Если красные не сделали первый ход за 30 секунд, партия отменяется без изменения рейтинга. В режиме без общих часов на каждый следующий ход есть 5 минут. По истечении времени игрок выбывает. При создании стола можно выбрать игру с часами."
+          ]
+        },
+        {
+          "heading": "Можно ли играть с ботами и как это влияет на рейтинг?",
+          "paragraphs": [
+            "В быстрой партии боты занимают свободные места. За своим столом вы можете добавить их сами или пригласить друзей по ссылке. Партии с ботами не меняют публичный рейтинг. У режимов на троих и четверых отдельные рейтинги."
           ]
         }
       ]
@@ -215,27 +260,72 @@
     "en": {
       "title": "3-Player & 4-Player Chess Rules Online — Free-For-All | DuoChess",
       "description": "Learn 3-player hexagonal chess (96 cells) and 4-player cross-board chess (14×14): army colors, point scoring for captures and checkmates, grey pieces, and turn rules.",
-      "heading": "3-Player & 4-Player Free-For-All chess rules",
-      "intro": "In 3-player and 4-player modes, every player commands their own colour in a Free-For-All battle. Standings are decided by total points earned from captures and checkmates.",
+      "heading": "3-player and 4-player chess rules",
+      "intro": "Everyone plays for themselves. Choose a board to see who goes first and how the pieces move.",
+      "choose": "Choose a rule guide",
+      "open": "Read the rules",
+      "guides": {
+        "three-player": {
+          "label": "3 players",
+          "board": "Hexagon · 96 squares",
+          "play": "Play 3-player chess"
+        },
+        "four-player": {
+          "label": "4 players",
+          "board": "14×14 cross · 160 squares",
+          "play": "Play 4-player chess"
+        }
+      },
+      "points": "How to score points",
+      "summary": "Checkmate is worth 20 points. Most pieces have the same value on both boards, but watch out for the bishop.",
+      "capture": "Piece captured",
+      "pieces": {
+        "p": "Pawn",
+        "n": "Knight",
+        "b": "Bishop",
+        "r": "Rook",
+        "q": "Queen"
+      },
+      "example": "Capture a bishop and a rook to earn 8 points with three players or 10 with four. A queen that started as a pawn is worth just 1 point.",
+      "questions": "Common questions",
+      "quick": "Quick game without signing up",
+      "quickIntro": "Bots fill empty seats. Friends can take their places before the game starts.",
+      "back": "Shared rules",
       "sections": [
         {
-          "heading": "4-Player Cross Board (14×14) & 3-Player Hexagonal Board",
+          "heading": "Do I have to be the last player standing to win?",
           "paragraphs": [
-            "4-player chess uses a 14×14 cross-shaped board with 3×3 corners removed (160 squares). Red, Blue, Yellow and Green move clockwise, and pawns promote to a Queen on their 8th rank of advance.",
-            "3-player chess uses a 96-cell three-wing hexagonal board. Rooks move orthogonally across cell edges and central seams, while bishops move diagonally through cell vertices and branch through the center."
+            "No, points decide the result. If you go out with 32 points and the last player finishes with 29, you rank higher. If scores are tied, the player who stayed in longer ranks higher."
           ]
         },
         {
-          "heading": "Scoring system and eliminated armies",
+          "heading": "What happens at checkmate or stalemate?",
           "paragraphs": [
-            "Capturing live pieces awards points: Pawn +1, Knight +3, Bishop +3 with three players or +5 with four, Rook +5, Queen +9. Delivering checkmate awards +20 points, and checking two enemy kings in one move grants a +5 bonus.",
-            "When a player is checkmated, resigns or times out, their remaining pieces turn neutral grey: they no longer move, do not give check, and yield 0 points when captured."
+            "If you start your turn in check and cannot escape, you are out and the player who gave check scores 20 points. If you have no legal move but are not in check, it is stalemate. You are out, but you get the 20 points."
           ]
         },
         {
-          "heading": "Time control",
+          "heading": "Can I capture grey pieces?",
           "paragraphs": [
-            "By default, 3-player and 4-player tables run without a total game clock: players have 30 seconds for the first move and up to 5 minutes per turn before timeout elimination. Blitz and rapid clocks can also be selected in the lobby."
+            "Yes. After checkmate, stalemate, resignation or a timeout, that player’s pieces turn grey. They cannot move or give check, but they still block lines. You can capture them to clear a path for no points."
+          ]
+        },
+        {
+          "heading": "What if several kings are in check?",
+          "paragraphs": [
+            "If two opposing kings are in check after your move, the bonus is 5 points. With three kings in check, it is 20. A queen move earns a smaller bonus: 1 or 5 points respectively."
+          ]
+        },
+        {
+          "heading": "How much time do I have to move?",
+          "paragraphs": [
+            "If nobody makes the opening move within 30 seconds, the game is cancelled without a rating change. With no overall clock, each subsequent turn has a 5-minute limit. Running out of time eliminates you. You can also choose a clock when setting up a table."
+          ]
+        },
+        {
+          "heading": "Can I play with bots? Does it affect my rating?",
+          "paragraphs": [
+            "Bots fill the spare seats at a quick table. At your own table you can add bots or invite friends by link. Games with bots do not affect your public rating. Three- and four-player chess have separate ratings."
           ]
         }
       ]
@@ -420,7 +510,7 @@
       "title": "Шахматы на троих онлайн — играть с друзьями или ботами | DuoChess",
       "description": "Сыграйте в шахматы на троих бесплатно в браузере. У каждого своя армия на шестиугольной доске из 96 клеток. Пригласите друзей по ссылке или начните с ботами.",
       "heading": "Шахматы на троих онлайн",
-      "intro": "Красные, синие и жёлтые начинают на трёх сторонах одной доски. Играйте каждый за себя. Для первой партии достаточно открыть быстрый стол, даже если вы пришли одни.",
+      "intro": "На шестиугольной доске 96 полей. Первыми ходят красные, за ними синие и жёлтые. У каждого своя армия, а побеждает тот, кто набрал больше очков.",
       "actions": [
         {
           "label": "Быстрая партия",
@@ -435,13 +525,19 @@
         {
           "heading": "Как ходят фигуры на шестиугольной доске",
           "paragraphs": [
-            "У каждого игрока свой сектор из 32 клеток. Ладья переходит через общие стороны клеток, а слон идёт через их углы. У центра диагональ может разветвиться. Когда наступит ваш ход, нажмите на слона, чтобы увидеть доступные поля."
+            "У каждого игрока свой сектор из 32 клеток. Ладья переходит через общие стороны клеток, а слон идёт через их углы. Через центр слон проходит по одной диагонали, без развилки. Конь прыгает на два поля по прямой и одно вбок. В свой ход нажмите на фигуру, чтобы увидеть доступные поля."
           ]
         },
         {
           "heading": "Пешка может дойти до двух разных соперников",
           "paragraphs": [
-            "Доведите пешку до первой горизонтали любого из двух соперников, чтобы превратить её в ферзя, ладью, слона или коня. Выбирая направление у центра, посмотрите, какой путь свободнее и сможет ли третий игрок взять вашу пешку после следующего хода."
+            "Доведите пешку до первой горизонтали любого из двух соперников, чтобы превратить её в ферзя, ладью, слона или коня. К какому сопернику попадёт пешка, зависит от её линии. Взятие по диагонали может изменить путь."
+          ]
+        },
+        {
+          "heading": "Сколько очков даёт взятие",
+          "paragraphs": [
+            "Здесь слон и конь стоят по 3 очка. Если вы взяли слона конём, а следующий игрок тут же забрал коня, вы оба получили по 3 очка. Перед разменом проверьте, не сможет ли третий игрок взять ещё одну вашу фигуру."
           ]
         },
         {
@@ -456,7 +552,7 @@
       "title": "Play 3-Player Chess Online with Friends or Bots | DuoChess",
       "description": "Play three-player chess for free on a 96-square hexagonal board. Invite two friends by link or try a quick game against bots. No account required.",
       "heading": "Play 3-player chess online",
-      "intro": "Red, Blue and Yellow start on three sides of one board. Each player has a separate army and score. You can take a seat at a quick table even when neither opponent is online.",
+      "intro": "Red moves first on the 96-square hexagonal board, followed by Blue and Yellow. Each player commands a separate army. The highest score wins.",
       "actions": [
         {
           "label": "Quick game",
@@ -471,13 +567,19 @@
         {
           "heading": "How pieces cross the centre",
           "paragraphs": [
-            "Each home sector contains 32 squares. Rooks cross the edges of squares and bishops pass through their corners. A bishop’s diagonal can split at the centre. Select the bishop on your turn to see which continuations are legal."
+            "Each home sector contains 32 squares. Rooks cross the edges of squares and bishops pass through their corners. A bishop’s diagonal continues straight through the centre without splitting. Knights jump two squares straight and one to the side. Select a piece on your turn to see its legal moves."
           ]
         },
         {
           "heading": "Where a pawn promotes",
           "paragraphs": [
-            "A pawn can promote on the home rank of either opponent. When choosing a route near the centre, look at both paths and check whether the third player can capture your pawn on the next turn."
+            "A pawn can promote on the home rank of either opponent. The pawn’s file determines which opponent it heads towards. A diagonal capture can change its path."
+          ]
+        },
+        {
+          "heading": "How much is a capture worth?",
+          "paragraphs": [
+            "Bishops and knights are both worth 3 points here. If your knight takes a bishop and the next player captures your knight, you each score 3. Before trading, look for a reply from either opponent."
           ]
         },
         {
@@ -494,7 +596,7 @@
       "title": "Шахматы на четверых онлайн — играть бесплатно | DuoChess",
       "description": "Играйте в шахматы на четверых на доске-кресте 14×14. Узнайте порядок ходов и цену фигур, соберите друзей по ссылке или займите место за быстрым столом с ботами.",
       "heading": "Шахматы на четверых онлайн",
-      "intro": "Четыре армии стоят на четырёх сторонах доски-креста 14×14. Каждый играет за себя и получает очки за взятия и маты. Можно начать без регистрации.",
+      "intro": "Уберите из каждого угла доски 14×14 по квадрату 3×3. Получится крест из 160 полей. В отличие от режима 2×2, здесь нет союзников: побеждает тот, кто набрал больше очков.",
       "actions": [
         {
           "label": "Быстрая партия",
@@ -510,6 +612,12 @@
           "heading": "В каком порядке ходят четыре игрока",
           "paragraphs": [
             "Первыми ходят красные, затем синие, жёлтые и зелёные. Между двумя вашими ходами позицию меняют три соперника. Перед разменом проверьте, кто ходит сразу после вас и может забрать оставшуюся без защиты фигуру."
+          ]
+        },
+        {
+          "heading": "Где превращается пешка",
+          "paragraphs": [
+            "Пешка идёт прямо к противоположному краю, а берёт по диагонали. Она превращается уже на восьмой линии от своего края. Следите за пешками с боковых сторон доски: их восьмая линия пересекает вашу."
           ]
         },
         {
@@ -530,7 +638,7 @@
       "title": "Play 4-Player Chess Online for Free | DuoChess",
       "description": "Play four-player chess on a 14×14 cross-shaped board. Learn the turn order and capture values, invite friends by link or sit down to a quick game with bots.",
       "heading": "Play 4-player chess online",
-      "intro": "Four armies face each other across a 14×14 cross-shaped board. Everyone plays for their own score, earning points for captures and checkmates. You can start without an account.",
+      "intro": "The 14×14 cross has a 3×3 block removed from each corner, leaving 160 squares. Each player commands a separate army. The highest score wins.",
       "actions": [
         {
           "label": "Quick game",
@@ -546,6 +654,12 @@
           "heading": "Who moves first in four-player chess?",
           "paragraphs": [
             "Red moves first, followed by Blue, Yellow and Green clockwise. Three opponents can change the position between your turns. Before exchanging pieces, check who moves immediately after you and whether they can take the piece you leave behind."
+          ]
+        },
+        {
+          "heading": "Where does a pawn promote?",
+          "paragraphs": [
+            "A pawn moves towards the opposite edge and captures diagonally. It promotes on the eighth rank counting from its own edge. Watch for pawns coming from the sides: their promotion lines cross yours."
           ]
         },
         {

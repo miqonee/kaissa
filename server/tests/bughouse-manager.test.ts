@@ -61,6 +61,27 @@ describe('Bughouse manager concurrency', () => {
     expect(result.ok).toBe(false); expect(game.reason).toBe('timeout');
     expect(prisma.game.update).toHaveBeenCalledTimes(1); expect(prisma.gameMove.create).not.toHaveBeenCalled();
   });
+  it.each([
+    [59_999, 'resign', '0-1', 1],
+    [60_000, 'timeout', '1-0', 0],
+  ] as const)('checks both boards before a resignation at %i ms, even between clock ticks', async (elapsed, reason, result, endBoardIndex) => {
+    const manager = new GamesManager();
+    const id = await manager.createGame({ ...setups, timeControl: { kind: 'clock', baseMin: 1, incSec: 0 } });
+    expect(await manager.applyMove(id, 1, { boardIndex: 0, from: 'e2', to: 'e4' })).toEqual({ ok: true });
+    vi.setSystemTime(Date.now() + elapsed);
+    await manager.resign(id, 2); // Team 1 on board B, while team 2's clock runs on A.
+    await manager.checkFlags();
+    expect(manager.getActive(id)).toMatchObject({ status: 'finished', reason, result, endBoardIndex });
+    expect(prisma.game.update).toHaveBeenCalledTimes(1);
+  });
+  it('cancels a table when a resignation arrives after the first-move deadline', async () => {
+    const manager = new GamesManager();
+    const id = await manager.createGame(setups);
+    vi.setSystemTime(Date.now() + 30_000);
+    await manager.resign(id, 1);
+    expect(manager.getActive(id)).toMatchObject({ status: 'abandoned', result: '*', reason: 'abandoned' });
+    expect(prisma.game.update).toHaveBeenCalledTimes(1);
+  });
   it('discards an in-flight bot decision after a partner capture changes its pocket, then reschedules', async () => {
     const manager = new GamesManager();
     let resolve!: (move: AnyMove) => void;

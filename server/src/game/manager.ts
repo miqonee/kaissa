@@ -817,37 +817,34 @@ export class GamesManager {
   }
 
   async checkFlags(): Promise<void> {
-    const now = Date.now();
     await Promise.all([...this.games.values()].filter(g => g.status === 'active').map(g => this.serialize(g.id, async () => {
       if (g.pendingFinish) { await this.finish(g, g.pendingFinish.result, g.pendingFinish.reason, g.pendingFinish.board); return; }
       if (g.status !== 'active') return;
-
-      // 30 секунд на первый ход (если ход не сделан, матч отменяется без изменения рейтинга)
-      if (!g.isDemo && this.isFirstMovePending(g)) {
-        if (now - g.startedAt >= FIRST_MOVE_TIMEOUT_MS) {
-          await this.abortUnrated(g, 'Время на первый ход вышло (30 с). Матч отменён.');
-          return;
-        }
-      }
-
-      if (g.engine instanceof MultiChess && g.multiClock && g.multiClock.active !== null) {
-        const snap = multiClockSnapshot(g.multiClock, now);
-        if (snap.remainingMs[g.multiClock.active] <= 0) {
-          await this.handleMultiFlag(g, g.multiClock.active, now);
-        }
-        return;
-      }
-
-      if (g.timeControl.kind === 'clock') {
-        for (let b = 0; b < g.clocks.length; b++) {
-          const clock = g.clocks[b];
-          if (clock?.active && (clock.active === 'w' ? clock.whiteMs : clock.blackMs) - (now - clock.sinceMs) <= 0) {
-            await this.finishByFlag(g, b as Board, clock.active);
-            break;
-          }
-        }
-      }
+      await this.checkDeadlines(g, Date.now());
     })));
+  }
+
+  // Called inside the game's queue. A deadline may pass between two clock ticks.
+  private async checkDeadlines(g: ActiveGame, now: number): Promise<void> {
+    if (!g.isDemo && this.isFirstMovePending(g) && now - g.startedAt >= FIRST_MOVE_TIMEOUT_MS) {
+      return this.abortUnrated(g, 'Время на первый ход вышло (30 с). Матч отменён.');
+    }
+
+    if (g.multiClock) {
+      const seat = g.multiClock.active;
+      if (seat !== null && multiClockSnapshot(g.multiClock, now).remainingMs[seat] <= 0) {
+        await this.handleMultiFlag(g, seat, now);
+      }
+      return;
+    }
+
+    if (g.timeControl.kind !== 'clock') return;
+    for (let b = 0; b < g.clocks.length; b++) {
+      const clock = g.clocks[b];
+      if (clock?.active && (clock.active === 'w' ? clock.whiteMs : clock.blackMs) - (now - clock.sinceMs) <= 0) {
+        return this.finishByFlag(g, b as Board, clock.active);
+      }
+    }
   }
 
   private async finishByFlag(g: ActiveGame, board: Board, flaggedColor: SideColor): Promise<void> {
@@ -866,9 +863,12 @@ export class GamesManager {
     if (!g || g.status !== 'active' || g.pendingFinish) return;
     const p = g.participants.find((x) => x.uid === uid);
     if (!p) return;
+    const now = Date.now();
+    await this.checkDeadlines(g, now);
+    if (g.status !== 'active' || g.pendingFinish) return;
     if (g.engine instanceof MultiChess) {
+      // An expired clock may have eliminated just this seat, leaving the table active.
       if (p.seat === undefined || g.engine.seatStatus(p.seat) !== 'active') return;
-      const now = Date.now();
       const outcome = g.engine.eliminate(p.seat, 'resigned');
       if (g.multiClock) {
         g.multiClock = multiClockSwitchSeat(g.multiClock, outcome.over ? null : g.engine.turn(), now);

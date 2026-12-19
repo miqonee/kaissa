@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import { createPinia } from 'pinia';
+import { emptyModeRating } from 'shared';
 import HistoryPage from '../src/pages/HistoryPage.vue';
+import ProfilePage from '../src/pages/ProfilePage.vue';
 import { ApiError } from '../src/api/rest';
 
 const mock = vi.hoisted(() => ({ get: vi.fn(), user: { id: 1, isGuest: false } }));
@@ -14,6 +16,8 @@ let root: HTMLElement;
 let app: App;
 const router = () => createRouter({ history: createMemoryHistory(), routes: [
   { path: '/history', name: 'history', component: HistoryPage },
+  { path: '/players/:username', component: ProfilePage },
+  { path: '/leaderboard', component: { template: '<p>Leaderboard</p>' } },
   { path: '/login', name: 'login', component: { template: '<p>Login</p>' } },
 ] });
 async function flush() { for (let i = 0; i < 15; i++) await nextTick(); }
@@ -21,7 +25,7 @@ async function mount(url: string) {
   const r = router();
   await r.push(url);
   root = document.createElement('div'); document.body.append(root);
-  app = createApp({ render: () => h(HistoryPage) });
+  app = createApp({ render: () => h(RouterView) });
   app.use(r).use(createPinia()).mount(root);
   await flush();
   return r;
@@ -32,6 +36,31 @@ beforeEach(() => {
   localStorage.clear();
 });
 afterEach(() => { app?.unmount(); root?.remove(); });
+
+describe('profile and archive rating counts', () => {
+  it.each([
+    [0, null, '—', '0/10 рейтинговых партий'],
+    [9, null, '1200', '9/10 рейтинговых партий'],
+    [10, null, '1200', 'Рейтинговых партий · 10'],
+    [0, 1350, '1350', 'Рейтинговых партий · 0'],
+  ] as const)('shows %i rated games and carried Elo %s independently of training', async (draws, carriedRating, elo, subtitle) => {
+    const mode = { ...emptyModeRating('team'), rating: carriedRating ?? 1200, carriedRating, draws, trainingLosses: 5 };
+    mock.get.mockResolvedValueOnce({
+      user: { id: 2, username: 'Finch', wins: 0, losses: 5, draws, modeRatings: [mode] },
+      recentGames: [], ratingHistory: [],
+    });
+    await mount('/players/Finch?mode=team');
+    expect(root.querySelector('.rating-number')?.textContent).toBe(elo);
+    expect(root.querySelector('.rating-heading')?.textContent).toContain(subtitle);
+    expect(root.querySelector('.stat-groups strong')?.textContent).toBe(String(draws + 5));
+  });
+
+  it('keeps the unrated archive filter compatible with training links', async () => {
+    await mount('/history?tab=mine&kind=training');
+    expect(mock.get.mock.calls[0][0]).toContain('kind=training');
+    expect(root.querySelector('option[value=training]:checked')?.textContent).toBe('Без публичного Elo');
+  });
+});
 
 describe('archive URL filters and error states', () => {
   it('loads filtered deep links and preserves scope, date and clock across cursor pagination', async () => {

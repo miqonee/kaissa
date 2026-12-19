@@ -135,8 +135,8 @@ const fmtNumber = (n: number) => numberFormat.value.format(n);
 const roleLabel = (user: AdminUserRow) => user.isGuest ? txt('Гость', 'Guest')
   : user.isAdmin ? txt('Админ', 'Admin') : txt('Игрок', 'Player');
 const userColumns = computed(() => [
-  ['id', 'ID'], ['online', txt('Статус', 'Status')], ['username', txt('Имя', 'Username')], ['rating', txt('Рейтинг', 'Rating')],
-  ['results', txt('В / П', 'W / L')], ['games', txt('Партий', 'Matches')], ['createdAt', txt('Создан', 'Created')], ['role', txt('Роль', 'Role')],
+  ['id', 'ID'], ['online', txt('Статус', 'Status')], ['username', txt('Имя', 'Username')], ['rating', txt('Прежний Elo', 'Legacy Elo')],
+  ['results', txt('В / П', 'W / L')], ['games', txt('Участий', 'Participations')], ['createdAt', txt('Создан', 'Created')], ['role', txt('Роль', 'Role')],
 ]);
 const tabs = computed(() => [
   { id: 'overview' as Tab, label: txt('Обзор', 'Overview') },
@@ -396,7 +396,9 @@ function inspectActive() {
             <div v-for="s in activityShares" :key="s.key" :class="s.key" :style="{ flexGrow: s.value }"></div>
           </div>
           <div class="activity-legend">
-            <span class="finished"><i aria-hidden="true" />{{ txt('Завершены', 'Finished') }} <strong class="mono">{{ activity.finished }}</strong></span>
+            <span class="finished"><i aria-hidden="true" />{{ txt('Завершены', 'Finished') }} <strong class="mono">{{ activity.finished }}</strong>
+              <span v-if="activity.earlyResignations != null">({{ txt('из них с ранней сдачей', 'including early resignations') }} <strong class="mono">{{ activity.earlyResignations }}</strong>)</span>
+            </span>
             <span class="abandoned"><i aria-hidden="true" />{{ txt('Прерваны', 'Interrupted') }} <strong class="mono">{{ activity.abandoned }}</strong></span>
             <button class="ghost small active" @click="inspectActive"><i aria-hidden="true" />{{ txt('Активны', 'Active') }} <strong class="mono">{{ activity.active }}</strong></button>
           </div>
@@ -468,7 +470,7 @@ function inspectActive() {
             <i class="dot" :class="{ on: user.online }" aria-hidden="true" />
             <span>{{ user.online ? txt('Онлайн', 'Online') : txt('Офлайн', 'Offline') }}</span>
           </span>
-          <p class="hint mono">{{ user.rating }} Elo · {{ user.games }} {{ txt('партий', 'matches') }} · {{ user.wins }}/{{ user.losses }} {{ txt('В/П', 'W/L') }}</p>
+          <p class="hint mono">{{ txt('Прежний Elo', 'Legacy Elo') }} {{ user.rating }} · {{ txt('Участий', 'Participations') }} {{ user.games }} · {{ user.wins }}/{{ user.losses }} {{ txt('В/П', 'W/L') }}</p>
           <button class="small" @click="selectUser(user)">{{ txt('Карточка игрока', 'Player details') }}</button>
         </article>
       </div>

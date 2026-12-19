@@ -11,6 +11,7 @@ export function parseActivityPeriod(value: unknown): ActivityPeriod | null {
 type ActivityCounts = {
   started: bigint;
   finished: bigint;
+  earlyResignations: bigint;
   abandoned: bigint;
   active: bigint;
   abandonedWithMoves: bigint;
@@ -25,13 +26,14 @@ export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
   const from = period === 'all' ? null : new Date(asOf.getTime() - Number(period) * 86_400_000);
   const [counts] = await prisma.$queryRaw<ActivityCounts[]>(Prisma.sql`
     WITH cohort AS (
-      SELECT id, status FROM "Game"
+      SELECT id, status, "ratingKind" FROM "Game"
       WHERE "startedAt" <= ${asOf}
         ${from ? Prisma.sql`AND "startedAt" >= ${from}` : Prisma.empty}
     ),
     matches AS (
       SELECT COUNT(*) AS started,
         COUNT(*) FILTER (WHERE status = 'finished') AS finished,
+        COUNT(*) FILTER (WHERE status = 'finished' AND "ratingKind" = 'early-resign') AS "earlyResignations",
         COUNT(*) FILTER (WHERE status = 'abandoned') AS abandoned,
         COUNT(*) FILTER (WHERE status = 'active') AS active,
         COUNT(*) FILTER (WHERE status = 'abandoned' AND EXISTS (
@@ -52,6 +54,7 @@ export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
   return {
     period, from: from?.toISOString() ?? null, asOf: asOf.toISOString(),
     started: Number(counts.started), finished: Number(counts.finished),
+    earlyResignations: Number(counts.earlyResignations),
     abandoned: Number(counts.abandoned), active: Number(counts.active),
     abandonedWithMoves: Number(counts.abandonedWithMoves),
     abandonedWithoutMoves: Number(counts.abandonedWithoutMoves),

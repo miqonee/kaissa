@@ -229,7 +229,14 @@ try {
     assert(archived.game.participants.every(p => p.guestRatingAfter == null));
     const rematch = await http(`/api/games/${match.id}/rematch`, { cookie: group[0].cookie, body: {} });
     assert(rematch.lobbyId);
-    assert.equal((await http(`/api/lobbies/${rematch.lobbyId}`)).lobby.startLayout, 'shuffled');
+    const lobbyPath = `/api/lobbies/${rematch.lobbyId}`;
+    await http(lobbyPath, { status: 404 });
+    await http(lobbyPath, { cookie: outsider.cookie, status: 404 });
+    assert.equal((await http(lobbyPath, { cookie: group[0].cookie })).lobby.startLayout, 'shuffled');
+    // Disconnecting a socket keeps the rematch seat reserved for reconnects.
+    const playerId = group[0].user.id;
+    const { state } = await ack(match.sockets[0], 'my-table:get', playerId);
+    await ack(match.sockets[0], 'my-table:action', { type: 'leave', playerId, revision: state.revision });
     if (mode === 'team') {
       const pgn = await fetch(new URL(`/api/games/${match.id}/pgn`, base), { headers: { Cookie: viewer.cookie } });
       assert.equal(pgn.status, 200);

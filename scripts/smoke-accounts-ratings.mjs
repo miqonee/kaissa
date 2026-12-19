@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
 import { io } from "socket.io-client";
+import { readActivity } from "../server/src/admin/activityStats.ts";
 import {
   saveGameResult,
   loadPlayerRatings,
@@ -167,6 +168,7 @@ try {
   );
 
   async function game(mode = "team", kind = "rated", players = users) {
+    const ffa = mode === "three-player";
     const row = await db.game.create({
       data: {
         mode,
@@ -174,7 +176,8 @@ try {
         participants: {
           create: players.map((u, i) => ({
             userId: u.id,
-            team: i < players.length / 2 ? 1 : 2,
+            team: ffa ? i + 1 : i < players.length / 2 ? 1 : 2,
+            seat: ffa ? i : null,
             color: i < players.length / 2 ? "w" : "b",
             boardIndex: 0,
             moveSlot: i % 2,
@@ -188,7 +191,8 @@ try {
       ...row,
       participants: players.map((u, i) => ({
         uid: u.id,
-        team: i < players.length / 2 ? 1 : 2,
+        team: ffa ? i + 1 : i < players.length / 2 ? 1 : 2,
+        ...(ffa ? { seat: i, place: i + 1 } : {}),
         ratingBefore: 1200,
         ratingAfter: null,
         isGuest: !!u.isGuest,
@@ -344,6 +348,110 @@ try {
   console.log(
     "OK: registered archive, mode/player/rating filters, leaderboard and profile; legacy draws normalized without rewriting history",
   );
+
+  // A player eliminated from A may start and finish B before A is settled.
+  const mode = "three-player";
+  const player = registered.body.user;
+  const key = { userId: player.id, mode };
+  const older = await game(mode, "rated", [users[0], users[1], player]);
+  const newer = await game(mode, "rated", [player, users[2], users[3]]);
+  await saveGameResult(newer, "ffa", "last-standing", 0);
+  const saved = await saveGameResult(older, "ffa", "last-standing", 0);
+  assert.deepEqual(saved.ratings.find(p => p.uid === player.id), { uid: player.id, before: 1216, after: 1200 });
+  const retried = await saveGameResult(older, "ffa", "last-standing", 0, "resign");
+  assert.equal(retried.ratingKind, "rated");
+  assert.deepEqual(retried.ratings.find(p => p.uid === player.id), saved.ratings.find(p => p.uid === player.id));
+  assert.equal((await db.modeRating.findUniqueOrThrow({ where: { userId_mode: key } })).rating, 1200);
+  assert.deepEqual(await db.ratingHistory.findMany({
+    where: key, orderBy: { id: "asc" }, select: { value: true, delta: true },
+  }), [{ value: 1216, delta: 16 }, { value: 1200, delta: -16 }]);
+  const snapshot = await db.gameParticipant.findUniqueOrThrow({
+    where: { gameId_userId: { gameId: older.id, userId: player.id } },
+  });
+  assert.equal(snapshot.ratingBefore, 1200);
+  const replay = await request(`/api/games/${older.id}`, undefined, registered.cookie);
+  const transition = replay.body.game.participants.find(p => p.userId === player.id);
+  assert.deepEqual([transition.ratingBefore, transition.ratingAfter], [1216, 1200]);
+  // Also race two different results so a serializable retry must read the new balance.
+  const concurrent = await Promise.all([
+    game(mode, "rated", [users[0], users[1], player]),
+    game(mode, "rated", [player, users[2], users[3]]),
+  ]);
+  await Promise.all(concurrent.map(g => saveGameResult(g, "ffa", "last-standing", 0)));
+  const both = await db.modeRating.findUniqueOrThrow({ where: { userId_mode: key } });
+  assert.deepEqual([both.rating, both.wins, both.losses], [1200, 2, 2]);
+  console.log("OK: overlapping FFA matches retain both deltas, the starting snapshot and the settled transition");
+
+  // Force a floor crossing and a stale early finish. Only the applied delta goes into history.
+  const lateEarly = await game(mode, "rated", [users[0], users[1], player]);
+  const floorGame = await game(mode, "rated", [users[0], users[1], player]);
+  await db.modeRating.update({ where: { userId_mode: key }, data: { rating: 108 } });
+  await saveGameResult(floorGame, "ffa", "last-standing", 0);
+  await saveGameResult(lateEarly, "ffa", "last-standing", 0, "resign");
+  const floored = await db.modeRating.findUniqueOrThrow({ where: { userId_mode: key } });
+  assert.deepEqual([floored.rating, floored.losses, floored.trainingLosses], [100, 3, 1]);
+  assert.deepEqual(await db.ratingHistory.findMany({
+    where: { ...key, gameId: { in: [floorGame.id, lateEarly.id] } },
+    select: { value: true, delta: true },
+  }), [{ value: 100, delta: -8 }]);
+
+  // Equal Elo and nine rated games. Five zero-ply losses must not break the tie.
+  const peer = users[3];
+  const opponent = await db.user.create({ data: { username: `${prefix}_early` } });
+  const board = async mode => (await request(`/api/users/leaderboard?mode=${mode}`)).body.leaderboard;
+  function rank(rows, user) {
+    const index = rows.findIndex(r => r.userId === user.id);
+    assert(index >= 0, `Missing leaderboard row for ${user.username}`);
+    return index + 1;
+  }
+  for (let i = 0; i < 9; i++) {
+    await saveGameResult(await game("crazyhouse", "rated", [peer, player]), "1/2-1/2", "repetition", 0);
+  }
+  const beforeSeries = await readActivity("7");
+  for (let i = 0; i < 5; i++) {
+    await saveGameResult(await game("crazyhouse", "rated", [opponent, player]), "1-0", "resign", 0);
+  }
+  const standings = await board("crazyhouse");
+  const row = standings.find(r => r.userId === player.id);
+  assert.deepEqual([row.rating, row.ratedGames, row.trainingGames, row.totalGames, row.provisional], [1200, 9, 5, 14, true]);
+  assert(rank(standings, peer) < rank(standings, player));
+  const trainingOnly = standings.find(r => r.userId === opponent.id);
+  assert.deepEqual([trainingOnly.hasRating, trainingOnly.ratedGames, trainingOnly.wins], [false, 0, 5]);
+  const overall = await board("all");
+  assert(rank(overall, player) < rank(overall, peer));
+  const details = (await request(`/api/users/${player.username}?mode=crazyhouse`, undefined, registered.cookie)).body;
+  const stats = details.user.modeRatings.find(r => r.mode === "crazyhouse");
+  assert.deepEqual([stats.rating, stats.draws, stats.losses, stats.trainingLosses, details.ratingHistory.length], [1200, 9, 0, 5, 9]);
+  const mine = await request("/api/games/mine?mode=crazyhouse&kind=training&result=loss", undefined, registered.cookie);
+  assert.equal(mine.body.games.length, 5);
+  assert(mine.body.games.every(g => g.ratingKind === "early-resign" && g.status === "finished"));
+  const afterSeries = await readActivity("7");
+  for (const field of ["started", "finished", "earlyResignations"]) {
+    assert.equal(afterSeries[field] - beforeSeries[field], 5, field);
+  }
+  for (const field of ["abandoned", "active", "recordedMoves", "distinctHumanMovers"]) {
+    assert.equal(afterSeries[field], beforeSeries[field], field);
+  }
+  console.log("OK: early losses at 9/10 affect training, totals and admin activity only");
+
+  // Put the tie at the SQL limit. Sorting the already selected 50 rows would be too late.
+  const leaders = await db.user.createManyAndReturn({
+    data: Array.from({ length: 50 - rank(standings, peer) }, (_, i) => ({ username: `${prefix}_top_${i}` })),
+    select: { id: true },
+  });
+  try {
+    await db.modeRating.createMany({
+      data: leaders.map(u => ({ userId: u.id, mode: "crazyhouse", rating: 1800, wins: 1 })),
+    });
+    assert.equal((await board("crazyhouse"))[49].userId, peer.id);
+    // One additional rated draw wins the tiebreak, even with a higher user ID.
+    await saveGameResult(await game("crazyhouse", "rated", [player, opponent]), "1/2-1/2", "repetition", 0);
+    const last = (await board("crazyhouse"))[49];
+    assert.deepEqual([last.userId, last.ratedGames, last.provisional], [player.id, 10, false]);
+  } finally {
+    await db.user.deleteMany({ where: { id: { in: leaders.map(u => u.id) } } });
+  }
+  console.log("OK: rated games and stable ID decide the top-50 cutoff");
 } finally {
   for (const s of sockets) s.disconnect();
   await db.$disconnect();

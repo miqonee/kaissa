@@ -86,6 +86,8 @@ describe('server public Metrica bridge', () => {
       ['pageview', 'https://duochess.ru/lobby/public', '', 'https://duochess.ru/'],
       ['pageview', 'https://duochess.ru/game/public', '', 'https://duochess.ru/'],
     ]);
+    expect(f.payloads()[0].dt).toBe('Public lobby | DuoChess');
+    expect(f.payloads()[3].dt).toBe('Public game | DuoChess');
     const serialized = JSON.stringify(f.payloads());
     expect(serialized).not.toContain('ABCDEF');
     expect(serialized).not.toContain('/lobby/L42');

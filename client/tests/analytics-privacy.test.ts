@@ -53,6 +53,25 @@ describe('Metrica privacy boundary', () => {
     expect(document.head.appendChild).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['/', 'DuoChess'],
+    ['/about', 'About | DuoChess'],
+    ['/leaderboard', 'Leaderboard | DuoChess'],
+    ['/rules/duo', '2v2 rules | DuoChess'],
+    ['/rules/double', 'Double Chess rules | DuoChess'],
+    ['/rules/bughouse', 'Bughouse rules | DuoChess'],
+    ['/rules/crazyhouse', 'Crazyhouse rules | DuoChess'],
+    ['/rules/multiplayer', 'Multiplayer rules | DuoChess'],
+    ['/play/three-player', 'Three-player chess | DuoChess'],
+    ['/play/four-player', 'Four-player chess | DuoChess'],
+    ['/play/shuffled-chess', 'Shuffled chess | DuoChess'],
+  ])('uses the same fixed DuoChess title for %s in both languages', async (path, title) => {
+    const { publicAnalyticsPage } = await boot(path);
+    for (const query of ['', '?lang=ru', '?lang=en']) {
+      expect(publicAnalyticsPage(new URL(path + query, origin))?.title).toBe(title);
+    }
+  });
+
   it('tracks known public views with fixed titles, sanitized referrers, and no automatic replay', async () => {
     const { fakeWindow, needsAnalyticsDocumentNavigation, trackPage, trackGoal } = await boot('/?action=quick&mode=team&lang=en', 'https://example.test/');
     expect(needsAnalyticsDocumentNavigation('/play/four-player?lang=en')).toBe(false);
@@ -68,10 +87,10 @@ describe('Metrica privacy boundary', () => {
       ['init', {
         ssr: true, defer: true, webvisor: false, clickmap: false, trackLinks: false, accurateTrackBounce: true,
       }],
-      ['hit', origin + '/?lang=en', { title: 'Kaissa', referer: 'https://example.test/' }],
+      ['hit', origin + '/?lang=en', { title: 'DuoChess', referer: 'https://example.test/' }],
       ['getClientID', expect.any(Function)],
-      ['hit', origin + '/rules/duo?lang=en', { title: '2v2 rules | Kaissa', referer: origin + '/?lang=en' }],
-      ['hit', origin + '/rules/double', { title: 'Double Chess rules | Kaissa', referer: 'https://example.test/' }],
+      ['hit', origin + '/rules/duo?lang=en', { title: '2v2 rules | DuoChess', referer: origin + '/?lang=en' }],
+      ['hit', origin + '/rules/double', { title: 'Double Chess rules | DuoChess', referer: 'https://example.test/' }],
       ['reachGoal', 'quick_play_clicked', { mode: 'team' }],
     ]);
     expect(JSON.stringify(queue)).not.toContain(invite);

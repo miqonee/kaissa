@@ -1,19 +1,21 @@
 import { GAME_MODES, type LobbySummary } from 'shared';
+import site from '../content/site.json' with { type: 'json' };
 
 const YANDEX_METRIKA_ID = 113120948;
 const METRIKA_HOSTS = new Set(['duochess.ru', 'www.duochess.ru']);
+const pageTitle = (label: string) => `${label} | ${site.name}`;
 const PUBLIC_TITLES = new Map([
-  ['/', 'Kaissa'],
-  ['/about', 'About | Kaissa'],
-  ['/leaderboard', 'Leaderboard | Kaissa'],
-  ['/rules/duo', '2v2 rules | Kaissa'],
-  ['/rules/double', 'Double Chess rules | Kaissa'],
-  ['/rules/bughouse', 'Bughouse rules | Kaissa'],
-  ['/rules/crazyhouse', 'Crazyhouse rules | Kaissa'],
-  ['/rules/multiplayer', 'Multiplayer rules | Kaissa'],
-  ['/play/three-player', 'Three-player chess | Kaissa'],
-  ['/play/four-player', 'Four-player chess | Kaissa'],
-  ['/play/shuffled-chess', 'Shuffled chess | Kaissa'],
+  ['/', site.name],
+  ['/about', pageTitle('About')],
+  ['/leaderboard', pageTitle('Leaderboard')],
+  ['/rules/duo', pageTitle('2v2 rules')],
+  ['/rules/double', pageTitle('Double Chess rules')],
+  ['/rules/bughouse', pageTitle('Bughouse rules')],
+  ['/rules/crazyhouse', pageTitle('Crazyhouse rules')],
+  ['/rules/multiplayer', pageTitle('Multiplayer rules')],
+  ['/play/three-player', pageTitle('Three-player chess')],
+  ['/play/four-player', pageTitle('Four-player chess')],
+  ['/play/shuffled-chess', pageTitle('Shuffled chess')],
 ]);
 const ACTIONS = new Set(['quick', 'create', 'lobbies']);
 const MODES = new Set<string>(GAME_MODES);

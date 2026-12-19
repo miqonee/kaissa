@@ -1101,6 +1101,8 @@ export interface AdminActivity {
   asOf: string;
   started: number;
   finished: number;
+  /** Subset of finished matches with a stored early-resign verdict. */
+  earlyResignations: number;
   abandoned: number;
   active: number;
   abandonedWithMoves: number;

@@ -123,7 +123,7 @@ const sparkPath = computed(() => {
       <div v-else-if="profile" class="panel-body profile-stats">
         <div class="rating-heading">
           <strong class="rating-number">{{
-            profile.user.isGuest || profile.user.isBot ? "—" : stats.rating
+            profile.user.isGuest || profile.user.isBot || (!ratedGames && stats.carriedRating == null) ? "—" : stats.rating
           }}</strong>
           <div>
             <strong>{{ modeLabel(mode, i18n.locale) }} · Elo</strong>
@@ -135,11 +135,11 @@ const sparkPath = computed(() => {
                     : "Не участвует в публичном рейтинге"
                   : stats.carriedRating == null && ratedGames < PROVISIONAL_GAMES
                     ? en
-                      ? `Preliminary · ${ratedGames}/${PROVISIONAL_GAMES} games`
-                      : `Предварительный · ${ratedGames}/${PROVISIONAL_GAMES} партий`
+                      ? `Preliminary · ${ratedGames}/${PROVISIONAL_GAMES} rated games`
+                      : `Предварительный · ${ratedGames}/${PROVISIONAL_GAMES} рейтинговых партий`
                     : en
-                      ? `${totalModeGames} games`
-                      : `${totalModeGames} партий`
+                      ? `Rated games · ${ratedGames}`
+                      : `Рейтинговых партий · ${ratedGames}`
               }}
             </p>
           </div>
@@ -156,8 +156,8 @@ const sparkPath = computed(() => {
         <p class="dim">
           {{
             en
-              ? "Each mode has its own Elo. Your rating carries over from game to game."
-              : "У каждого режима свой Elo. Накопленный рейтинг сохраняется и продолжается в следующих партиях."
+              ? "Each mode has its own Elo. Totals include practice games and early resignations."
+              : "У каждого режима свой Elo. В общие итоги входят тренировки и ранние сдачи."
           }}
           <router-link to="/leaderboard">{{
             en ? "How ratings work" : "Как считается рейтинг"

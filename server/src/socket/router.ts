@@ -391,7 +391,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
                 color: p.color as any,
                 boardIndex: 0,
                 moveSlot: 0,
-                ratingBefore: p.ratingBefore,
+                ratingBefore: p.ratingAtSettlement ?? p.ratingBefore,
                 ratingAfter: p.ratingAfter,
                 ...(p.guestRatingBefore != null && p.guestRatingAfter != null
                   ? { guestRatingBefore: p.guestRatingBefore, guestRatingAfter: p.guestRatingAfter } : {}),
@@ -468,7 +468,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
             color: p.color as any,
             boardIndex: p.boardIndex as any,
             moveSlot: p.moveSlot as any,
-            ratingBefore: p.ratingBefore,
+            ratingBefore: p.ratingAtSettlement ?? p.ratingBefore,
             ratingAfter: p.ratingAfter,
           })),
           pockets,

@@ -162,7 +162,7 @@ export async function saveGameResult(
               ratingKind: (saved.ratingKind as RatingKind | null) ?? game.ratingKind,
               ratings: saved.participants.map((p) => ({
                 uid: p.userId,
-                before: p.ratingBefore,
+                before: p.ratingAtSettlement ?? p.ratingBefore,
                 after: p.ratingAfter ?? p.ratingBefore,
                 ...(p.guestRatingBefore != null && p.guestRatingAfter != null
                   ? { guestBefore: p.guestRatingBefore, guestAfter: p.guestRatingAfter }
@@ -204,18 +204,21 @@ export async function saveGameResult(
             const guestChange = guestRatings?.get(p.uid);
             if (!p.isBot) {
               const key = { userId: p.uid, mode: game.mode };
-              await tx.modeRating.upsert({
+              const current = await tx.modeRating.upsert({
                 where: { userId_mode: key },
                 create: key,
                 update: {},
+                select: { rating: true },
               });
               const rated = settledKind === "rated";
               const win = isMulti ? (p.place === 1 ? 1 : 0) : (won === p.team ? 1 : 0);
               const loss = isMulti ? (p.place !== 1 ? 1 : 0) : (won !== null && won !== p.team ? 1 : 0);
               const draw = isMulti ? 0 : (won === null ? 1 : 0);
-              // ratingBefore is the immutable snapshot taken when this match started.
-              let delta = 0;
               if (rated) {
+                // Eliminated FFA players can finish another game first. Calculate
+                // expectations at the start, then apply this result to the latest Elo.
+                before = current.rating;
+                let delta: number;
                 if (isMulti) {
                   delta = multiplayerEloDelta(p, humanParticipants);
                 } else {
@@ -225,10 +228,10 @@ export async function saveGameResult(
                   const average =
                     opponents.reduce((sum, o) => sum + o.ratingBefore, 0) /
                     opponents.length;
-                  delta = eloDelta(before, average, draw ? 0.5 : win ? 1 : 0);
+                  delta = eloDelta(p.ratingBefore, average, draw ? 0.5 : win ? 1 : 0);
                 }
+                after = Math.max(100, before + delta);
               }
-              after = Math.max(100, before + delta);
               await tx.modeRating.update({
                 where: { userId_mode: key },
                 data: rated
@@ -267,7 +270,7 @@ export async function saveGameResult(
             await tx.gameParticipant.update({
               where: { gameId_userId: { gameId: game.id, userId: p.uid } },
               data: {
-                ratingBefore: before,
+                ratingAtSettlement: before === p.ratingBefore ? null : before,
                 ratingAfter: after,
                 ...(guestChange ? {
                   guestRatingBefore: guestChange.guestBefore, guestRatingAfter: guestChange.guestAfter,

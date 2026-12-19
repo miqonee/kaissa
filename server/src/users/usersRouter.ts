@@ -372,6 +372,7 @@ type DbGame = {
     boardIndex: number;
     moveSlot: number;
     ratingBefore: number;
+    ratingAtSettlement?: number | null;
     ratingAfter: number | null;
     guestRatingBefore?: number | null;
     guestRatingAfter?: number | null;
@@ -412,7 +413,7 @@ function dbGameToSummary(game: DbGame): GameSummary {
         color: (p.color === 'b' ? 'b' : 'w') as 'w' | 'b',
         boardIndex: p.boardIndex as 0 | 1,
         moveSlot: p.moveSlot as 0 | 1,
-        ratingBefore: p.ratingBefore,
+        ratingBefore: p.ratingAtSettlement ?? p.ratingBefore,
         ratingAfter: p.ratingAfter,
         ...(p.guestRatingBefore != null && p.guestRatingAfter != null
           ? { guestRatingBefore: p.guestRatingBefore, guestRatingAfter: p.guestRatingAfter } : {}),

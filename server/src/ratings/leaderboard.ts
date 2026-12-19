@@ -9,6 +9,10 @@ type StoredRow = Omit<LeaderboardRow, 'provisional' | 'unarchivedGames'> & {
 
 /** Old lifetime counters may outlive archived games. Never infer their mode or Elo. */
 export async function leaderboard(mode: GameMode | 'all'): Promise<LeaderboardRow[]> {
+  // Only the all-mode activity table ranks players by the number of completed games.
+  const order = mode === 'all'
+    ? Prisma.sql`"totalGames" DESC`
+    : Prisma.sql`("hasCarriedRating" OR "ratedGames" > 0) DESC, rating DESC, "ratedGames" DESC`;
   const rows = await prisma.$queryRaw<StoredRow[]>(Prisma.sql`
     WITH stats AS (SELECT u.id AS "userId", u.username, u.rating AS "legacyRating",
       u.wins AS "storedWins", u.losses AS "storedLosses", u.draws AS "storedDraws",
@@ -37,9 +41,7 @@ export async function leaderboard(mode: GameMode | 'all'): Promise<LeaderboardRo
     FROM stats
     WHERE "archivedGames" > 0 OR (${mode} = 'all' AND "storedWins" + "storedLosses" + "storedDraws" > 0)
       OR (${mode} <> 'all' AND ("modeWins" + "modeLosses" + "modeDraws" > 0 OR "hasCarriedRating"))
-    ORDER BY ${mode} <> 'all' AND ("hasCarriedRating" OR "ratedGames" > 0) DESC,
-      CASE WHEN ${mode} = 'all' THEN 0 ELSE rating END DESC,
-      "totalGames" DESC, "userId" ASC
+    ORDER BY ${order}, "userId" ASC
     LIMIT 50
   `);
   return rows.map(({ storedWins, storedLosses, storedDraws, modeWins, modeLosses, modeDraws, hasCarriedRating, archivedGames, ...r }) => {

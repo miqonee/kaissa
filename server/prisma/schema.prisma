@@ -103,7 +103,8 @@ model GameParticipant {
   color         String  // 'w' | 'b'
   boardIndex    Int     // 0 для team, 0/1 для bughouse
   moveSlot      Int     @default(0) // порядок хода в team-режиме
-  ratingBefore  Int
+  ratingBefore  Int       // Elo at match start, used for expected scores
+  ratingAtSettlement Int? // Only set if another result changed Elo during this game
   ratingAfter   Int?
   guestRatingBefore Int?
   guestRatingAfter Int?

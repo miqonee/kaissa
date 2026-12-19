@@ -107,6 +107,24 @@ describe('GamesManager multiplayer FFA modes', () => {
     expect(game.status).toBe('finished');
   });
 
+  it('keeps the final FFA timeout rated after a non-terminal resignation and a late resign request', async () => {
+    const { saveGameResult } = await import('../src/ratings/service.js');
+    const m = new GamesManager();
+    const id = await m.createGame({
+      mode: 'three-player', timeControl: { kind: 'clock', baseMin: 1, incSec: 0 },
+      team1: [], team2: [], seats: [player(1), player(2), player(3)],
+    });
+    const game = m.getActive(id)!;
+    expect(await m.applyMultiMove(id, 1, { from: '0e2', to: '0e4' })).toEqual({ ok: true });
+    await m.resign(id, 3);
+    expect(saveGameResult).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 60_000);
+    await m.resign(id, 2);
+    expect(game.participants.map(p => p.outcome)).toEqual(['active', 'timeout', 'resigned']);
+    expect(saveGameResult).toHaveBeenCalledTimes(1);
+    expect(saveGameResult).toHaveBeenCalledWith(game, 'ffa', 'last-standing', 0, undefined);
+  });
+
   it('enforces 5-minute per-turn limit when timeControl is none and eliminates AFK player after 5 minutes', async () => {
     const m = new GamesManager();
     const id = await m.createGame({

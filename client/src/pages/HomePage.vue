@@ -240,7 +240,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
 
         <section v-if="!auth.user || auth.user.isGuest" class="home-guide" aria-labelledby="home-guide-title">
           <details class="home-guide-disclosure">
-            <summary><h2 id="home-guide-title"><span>{{ i18n.locale === 'en' ? 'About the modes and rules' : 'О режимах и правилах' }}</span><AppIcon name="chevron-down" :size="18" /></h2></summary>
+            <summary><h2 id="home-guide-title"><span>{{ seoPages['/'][i18n.locale].guideTitle }}</span><AppIcon name="chevron-down" :size="18" /></h2></summary>
             <div class="home-guide-content">
               <div class="guide-grid">
                 <article v-for="section in seoPages['/'][i18n.locale].sections" :key="section.heading">
@@ -289,29 +289,6 @@ function lobbyRosterTitle(l: LobbySummary): string {
     padding-inline-end: calc(5rem + env(safe-area-inset-right, 0px));
   }
 }
-.home {
-  display: flex;
-  flex-direction: column;
-  gap: var(--section-gap);
-}
-
-.banner-intro h1 {
-  font-size: 24px;
-  margin-bottom: var(--gap-xxs);
-}
-
-.banner-intro p {
-  font-size: 14px;
-  color: var(--ink-2);
-}
-
-.home-grid {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 20px;
-  align-items: start;
-}
-
 .live-col {
   display: flex;
   min-width: 0;
@@ -323,27 +300,6 @@ function lobbyRosterTitle(l: LobbySummary): string {
   flex-direction: column;
   min-height: auto;
   contain: layout style;
-}
-
-.lobbies-col {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--section-gap);
-}
-
-.tables-panel {
-  display: flex;
-  flex-direction: column;
-  scroll-margin-top: 120px;
-}
-
-/* Keep the proportions of the table panel independent of the live feed. */
-@media (min-width: 981px) {
-  .tables-panel {
-    width: 100%;
-    aspect-ratio: 8 / 5;
-    min-height: min-content;
-  }
 }
 
 .open-tables-title,
@@ -380,8 +336,6 @@ function lobbyRosterTitle(l: LobbySummary): string {
 }
 
 .tables-body {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -477,41 +431,17 @@ function lobbyRosterTitle(l: LobbySummary): string {
   font-weight: 600;
 }
 
-.home-guide summary { list-style: none; cursor: pointer; }
-.home-guide summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.home-guide summary::-webkit-details-marker { display: none; }
-.home-guide h2 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-m);
-  min-height: 48px;
-  font-size: 16px;
-}
-.home-guide h2 svg { color: var(--ink-2); flex: none; }
-.home-guide-disclosure[open] summary svg { transform: rotate(180deg); }
-.home-guide-content { padding-block: var(--gap-xs) var(--gap-m); }
 .guide-grid { display: grid; gap: var(--gap-m); }
 .guide-grid h3 { margin-bottom: var(--gap-xs); }
 .guide-grid p { font-size: 13px; color: var(--ink-2); line-height: 1.65; }
-.home-guide nav { display: flex; flex-wrap: wrap; gap: var(--gap-xs) var(--gap-m); margin-top: var(--gap-m); }
-.home-guide a { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
-
-@media (max-width: 980px) {
-  .home-grid { grid-template-columns: minmax(0, 1fr); }
-  .tables-body { min-height: clamp(188px, 42vw, 316px); }
-}
 
 @media (max-width: 740px) {
   .home {
     /* Avoid downloading two extra font subsets just for codes and counts. */
     --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   }
-  .home-grid { gap: 12px; }
   .live-col :deep(.empty p) { margin: 0; font-size: 12px; line-height: 1.5; }
   .empty-tables { font-size: 13px; }
-  .banner-intro h1 { font-size: 20px; }
-  .banner-intro p { font-size: 13px; }
 }
 
 @media (max-width: 560px) {

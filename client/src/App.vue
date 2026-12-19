@@ -33,7 +33,6 @@ const langTarget = computed(() => i18n.locale === 'en' ? 'Switch to Russian' : '
 watch(() => [auth.user?.id, auth.user?.isGuest, auth.user?.username], () => table.bind(getSocket(), auth.user?.id));
 
 onMounted(async () => {
-  theme.init();
   i18n.init();
   if (!auth.checked) {
     await auth.check();

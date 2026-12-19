@@ -64,7 +64,9 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
       html.includes(`<h1>${escape(variants[locale].heading)}</h1>`),
       `${file}: readable HTML`,
     );
-    const appContent = html.match(/<div id="app">([\s\S]*?)<\/div>/)?.[1] ?? '';
+    // These boundaries are also used by the profile renderer. Nested divs
+    // (e.g. the lobby header) belong to the same prerendered document.
+    const appContent = html.match(/<div id="app"><!--kaissa-prerender-start-->([\s\S]*?)<!--kaissa-prerender-end--><\/div>/)?.[1] ?? '';
     assert(appContent.includes(`<h1>${escape(variants[locale].heading)}</h1>`), `${file}: primary content is in app HTML`);
     for (const action of variants[locale].actions ?? []) {
       assert(appContent.includes(`<a href="${escape(action.href)}">${escape(action.label)}</a>`), `${file}: playable link`);
@@ -168,7 +170,36 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
       }
       assert.match(appContent, locale === "en" ? /account.*?archive/is : /архив[^.]*?аккаунт/i, `${file}: guest access does not promise the archive`);
     }
-    if (route === "/") assert(appContent.includes('href="/play/shuffled-chess'), `${file}: crawlable link to shuffled chess`);
+    if (route === "/") {
+      assert.equal(fragment.querySelectorAll("h1").length, 1);
+      assert.equal(fragment.querySelector("main .banner-intro h1 + p")?.textContent, variants[locale].intro);
+      const guide = fragment.querySelector("main details");
+      assert(guide?.open, `${file}: full guide visible without JavaScript`);
+      assert.equal(guide.querySelector("summary")?.textContent.trim(), variants[locale].guideTitle);
+      assert.deepEqual([...guide.querySelectorAll("section")].map(section => ({
+        heading: section.querySelector("h2")?.textContent,
+        paragraphs: [...section.querySelectorAll("p")].map(p => p.textContent),
+      })), variants[locale].sections, `${file}: all guide copy is available without JavaScript`);
+      for (const path of ["/", "/play/three-player", "/play/four-player", "/play/shuffled-chess", "/rules/duo",
+        "/rules/double", "/rules/bughouse", "/rules/crazyhouse", "/rules/multiplayer", "/leaderboard", "/history", "/about"]) {
+        const href = path + (locale === "en" ? "?lang=en" : "");
+        assert(guide.querySelector(`nav a[href="${href}"]`), `${file}: crawlable ${href}`);
+      }
+      for (const saved of [null, "light", "dark", "bad-value"]) {
+        const { window } = new JSDOM(html, {
+          url, runScripts: "dangerously",
+          beforeParse(w) { if (saved) w.localStorage.setItem("kaissa_theme", saved); },
+        });
+        assert.equal(window.document.documentElement.dataset.theme, saved === "light" ? "light" : "dark",
+          `${file}: theme is applied before the app module runs`);
+        assert.equal(window.document.querySelector("#app main details")?.open, false,
+          `${file}: guide starts collapsed before Vue mounts`);
+        assert(window.document.querySelector("#app .home-preview.starting .quick-loading[data-nosnippet]"));
+        window.close();
+      }
+    } else {
+      assert(!fragment.querySelector(".home-loading"), `${file}: no lobby placeholders on other pages`);
+    }
     // Favicons must be present and located before any <script> in <head>
     const faviconIcoIdx = html.indexOf('href="/favicon.ico"');
     const faviconSvgIdx = html.indexOf('href="/favicon.svg"');

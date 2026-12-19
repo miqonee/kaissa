@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="referrer" content="strict-origin" />
@@ -20,6 +20,15 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Use the saved theme before the first paint, even while the app is downloading. -->
+    <script>
+      try {
+        if (localStorage.getItem('kaissa_theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch { /* Storage can be blocked. Keep the default dark theme. */ }
+    </script>
 
     <link rel="canonical" href="https://duochess.ru/" />
     <link rel="alternate" hreflang="ru" href="https://duochess.ru/" />
@@ -113,10 +122,10 @@
     <!-- Critical layout stability styles (zero CLS) -->
     <style>
       :root {
-        --bg: #1a1816;
-        --ink: #ece5d8;
-        --surface: #22201c;
-        --line: #38342c;
+        --bg: #161512;
+        --ink: #e9e5dd;
+        --surface: #201e1a;
+        --line: #38342d;
       }
       [data-theme='light'] {
         --bg: #f2efe6;

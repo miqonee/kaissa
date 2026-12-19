@@ -85,12 +85,69 @@ function multiplayerRules(page, locale) {
     <h2>${escape(page.questions)}</h2>${questions}
     <h2>${escape(page.quick)}</h2><p>${escape(page.quickIntro)}</p>${quick}${links(locale)}</main>`;
 }
+// Match the public lobby while Vue loads. The guide is a native disclosure
+// so the complete text and navigation also work when scripts never run.
+function home(page, locale, sections) {
+  const en = locale === "en";
+  const suffix = en ? "?lang=en" : "";
+  return `<header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/${suffix}" aria-label="${escape(site.name)}" aria-current="page">
+        <svg width="26" height="26" viewBox="12 24 136 136" aria-hidden="true">
+          <rect x="24" y="42" width="46" height="46" rx="12" fill="var(--felt-2)"/>
+          <rect x="86" y="36" width="46" height="46" rx="12" fill="var(--accent-2)"/>
+          <rect x="24" y="98" width="46" height="46" rx="12" fill="var(--accent-2)"/>
+          <rect x="80" y="98" width="46" height="46" rx="12" fill="var(--felt-2)"/>
+        </svg>
+        <span class="brand-name">${escape(site.name)}</span>
+      </a>
+      <nav><a class="header-control header-nav-link" href="/leaderboard${suffix}">${en ? "Leaderboard" : "Рейтинг"}</a></nav>
+    </div>
+  </header>
+  <main>
+    <div class="home home-preview">
+      <section class="banner-intro"><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p></section>
+      <div class="panel home-loading quick-loading" role="status" data-nosnippet>
+        <h2>${en ? "Quick play" : "Быстрая игра"}</h2>
+        <span>${en ? "Loading…" : "Загрузка…"}</span>
+      </div>
+      <div class="home-grid">
+        <div class="lobbies-col">
+          <section class="panel tables-panel home-loading" aria-hidden="true" data-nosnippet>
+            <div class="panel-head"><h2>${en ? "Open Tables" : "Открытые столы"}</h2></div>
+            <div class="panel-body tables-body"></div>
+          </section>
+          <details class="home-guide home-guide-disclosure" open>
+            <summary><h2>${escape(page.guideTitle)}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></h2></summary>
+            <script>
+              // Collapse before the first paragraph is parsed. Without scripts the guide stays expanded.
+              document.currentScript.parentElement.open = false;
+              document.currentScript.closest('.home-preview').classList.add('starting');
+              document.querySelector('script[type="module"]')?.addEventListener('error', () => {
+                document.querySelector('.home-preview')?.classList.remove('starting');
+              });
+            </script>
+            <div class="home-guide-content">${sections}${links(locale)}</div>
+          </details>
+        </div>
+        <section class="panel home-loading" aria-hidden="true" data-nosnippet>
+          <div class="panel-head"><h2>${en ? "Now Playing" : "Сейчас в игре"}</h2></div>
+          <div class="panel-body"></div>
+        </section>
+      </div>
+    </div>
+  </main>`;
+}
 function content(page, route, locale) {
   if (route === "/rules/multiplayer") return multiplayerRules(page, locale);
   if (route === "/rules/crazyhouse") {
     const c = crazyhouse[locale];
     return `<main><h1>${escape(c.heading)}</h1><p>${escape(c.intro)}</p><h2>${escape(c.formatsTitle)}</h2><p>${escape(c.solo)}</p><p>${escape(c.team)}</p><p>${escape(c.difference)}</p><h2>${escape(c.rulesTitle)}</h2><ul>${c.rules.map((rule) => `<li>${escape(rule)}</li>`).join("")}</ul><h2>${escape(c.examplesTitle)}</h2>${c.examples.map((e) => `<section><h3>${escape(e.title)}</h3><p>${escape(e.caption)}</p></section>`).join("")}<h2>${escape(c.endTitle)}</h2><p>${escape(c.end)}</p><h2>${escape(c.startTitle)}</h2><p>${escape(c.start)}</p><a href="/?action=quick&amp;mode=crazyhouse${locale === "en" ? "&amp;lang=en" : ""}">${escape(c.playSolo)}</a> · <a href="/?action=quick&amp;mode=crazyhouse-team${locale === "en" ? "&amp;lang=en" : ""}">${escape(c.playTeam)}</a>${links(locale)}</main>`;
   }
+  const sections = page.sections.map(s =>
+    `<section><h2>${escape(s.heading)}</h2>${s.paragraphs.map(p => `<p>${escape(p)}</p>`).join("")}</section>`
+  ).join("");
+  if (route === "/") return home(page, locale, sections);
   const actions = (page.actions ?? []).map(action =>
     `<a href="${escape(action.href)}">${escape(action.label)}</a>`
   ).join(" · ");
@@ -99,7 +156,7 @@ function content(page, route, locale) {
   const aboutInvitation = route === "/about"
     ? `<section id="agent-invitation"><h2>${escape(invitation.heading)}</h2><p>${escape(invitation.beforeName)} <code>${escape(invitation.nameFormat)}</code>. ${escape(invitation.afterName)}</p></section>`
     : "";
-  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${page.sections.map((s) => `<section><h2>${escape(s.heading)}</h2>${s.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}</section>`).join("")}${links(locale)}${aboutInvitation}</main>`;
+  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${sections}${links(locale)}${aboutInvitation}</main>`;
 }
 function schemaFor(page, route, locale) {
   const url = canonical(route, locale);

@@ -15,7 +15,6 @@ export const useI18nStore = defineStore('i18n', () => {
       const searchParams = new URLSearchParams(window.location.search);
       const urlLang = searchParams.get('lang')?.toLowerCase();
       if (urlLang === 'en' || urlLang === 'ru') {
-        localStorage.setItem('kaissa_lang', urlLang);
         return urlLang;
       }
     } catch {}
@@ -31,8 +30,8 @@ export const useI18nStore = defineStore('i18n', () => {
   function setLocale(newLocale: Locale, updateUrl = true): void {
     locale.value = newLocale;
     if (typeof window !== 'undefined') {
-      localStorage.setItem('kaissa_lang', newLocale);
       document.documentElement.setAttribute('lang', newLocale);
+      try { localStorage.setItem('kaissa_lang', newLocale); } catch { /* The URL still selects the language. */ }
 
       if (updateUrl && window.history?.replaceState) {
         try {

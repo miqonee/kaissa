@@ -11,10 +11,17 @@ app.use(createPinia()).use(router);
 // Keep the public prerender in place until its async Home route shell is
 // available. Mounting earlier briefly paints an empty main with a footer.
 if (location.pathname === '/') {
-  void router.isReady().then(() => app.mount('#app'), (error: unknown) => {
-    // Preserve the previous recovery behavior if the initial route failed.
-    console.error(error);
+  void router.isReady().then(() => {
+    // A visitor can already use the native guide on a slow connection.
+    const guide = '#app details.home-guide-disclosure';
+    const wasOpen = document.querySelector<HTMLDetailsElement>(guide)?.open;
     app.mount('#app');
+    if (wasOpen) document.querySelector(guide)?.setAttribute('open', '');
+  }, (error: unknown) => {
+    console.error(error);
+    const preview = document.querySelector('#app .home-preview');
+    if (preview) preview.classList.remove('starting');
+    else app.mount('#app');
   });
 } else {
   app.mount('#app');

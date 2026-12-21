@@ -229,7 +229,16 @@ try {
     assert(archived.game.participants.every(p => p.guestRatingAfter == null));
     const rematch = await http(`/api/games/${match.id}/rematch`, { cookie: group[0].cookie, body: {} });
     assert(rematch.lobbyId);
-    assert.equal((await http(`/api/lobbies/${rematch.lobbyId}`)).lobby.startLayout, 'shuffled');
+    const rematchPath = `/api/lobbies/${rematch.lobbyId}`;
+    await http(rematchPath, { status: 404 });
+    await http(rematchPath, { cookie: outsider.cookie, status: 404 });
+    assert.equal((await http(rematchPath, { cookie: group[0].cookie })).lobby.startLayout, 'shuffled');
+    // Release the waiting seat before reusing this player in the next game.
+    const playerId = group[0].user.id;
+    const table = await ack(match.sockets[0], 'my-table:get', playerId);
+    assert.equal(table.lobby.id, rematch.lobbyId);
+    const left = await ack(match.sockets[0], 'my-table:action', { type: 'leave', playerId, revision: table.state.revision });
+    assert.equal(left.state.phase, 'none');
     if (mode === 'team') {
       const pgn = await fetch(new URL(`/api/games/${match.id}/pgn`, base), { headers: { Cookie: viewer.cookie } });
       assert.equal(pgn.status, 200);

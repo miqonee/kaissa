@@ -15,7 +15,7 @@ import { BughouseGame, type AnyMove } from 'shared/bughouse';
 vi.mock('../src/ai/engine.js', () => ({ chooseBotMove: vi.fn(), getBotThinkingDelayMs: () => 1 }));
 vi.mock('../src/ai/bughouse.js', () => ({ chooseBughouseMove: vi.fn(), bughouseThinkingDelay: () => 1 }));
 vi.mock('../src/prisma.js', () => ({ prisma: {
-  game: { create: vi.fn(), update: vi.fn() }, gameMove: { create: vi.fn() },
+  game: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn(async () => ({ count: 1 })) }, gameMove: { create: vi.fn() },
   gameParticipant: { update: vi.fn() }, user: { update: vi.fn() }, ratingHistory: { create: vi.fn() },
 } }));
 import { GamesManager } from '../src/game/manager.js';
@@ -295,16 +295,17 @@ describe('Solo training pause', () => {
     expect(emit.mock.calls.filter(([e]) => e === 'live:hide')).toHaveLength(1);
     expect(pacing()).toMatchObject({ paused: true, pauseUntil: deadline });
     expect(game.status).toBe('active');
-    expect(prisma.game.update).not.toHaveBeenCalled();
+    expect(prisma.game.updateMany).not.toHaveBeenCalled();
 
     vi.setSystemTime(deadline);
     await manager.checkFlags();
     expect(game).toMatchObject({ status: 'abandoned', reason: 'abandoned', result: '*', ply: 1 });
     expect(manager.activeGameOf(1)).toBeNull();
-    expect(prisma.game.update).toHaveBeenCalledWith({
-      where: { id }, data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date(deadline) },
+    expect(prisma.game.updateMany).toHaveBeenCalledWith({
+      where: { id, status: 'active' }, data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date(deadline) },
     });
     expect(emit).toHaveBeenCalledWith('game:end', expect.objectContaining({ gameId: id, status: 'abandoned', result: '*' }));
+    expect(prisma.game.update).not.toHaveBeenCalled();
     expect(prisma.ratingHistory.create).not.toHaveBeenCalled();
     expect((await manager.setPaused(id, 1, false)).ok).toBe(false);
   });
@@ -327,7 +328,7 @@ describe('Solo training pause', () => {
     vi.setSystemTime(deadline);
     await manager.checkFlags();
     expect(pacing()).toMatchObject({ paused: true, pauseUntil: deadline - 1 + 10 * hour });
-    expect(prisma.game.update).not.toHaveBeenCalled();
+    expect(prisma.game.updateMany).not.toHaveBeenCalled();
   });
 
   it.each(['resume', 'sweep', 'resign'])('settles once at the deadline with %s queued first', async first => {
@@ -339,16 +340,30 @@ describe('Solo training pause', () => {
     const [resume] = await Promise.all([manager.setPaused(id, 1, false), before, manager.checkFlags(), manager.resign(id, 1)]);
     expect(resume.ok).toBe(false);
     expect(game.status).toBe('abandoned');
-    expect(prisma.game.update).toHaveBeenCalledTimes(1);
+    expect(prisma.game.updateMany).toHaveBeenCalledTimes(1);
     expect(emit.mock.calls.filter(([e]) => e === 'game:end')).toHaveLength(1);
     expect(emit.mock.calls.some(([e]) => e === 'live:new')).toBe(false);
+  });
+
+  it('releases a deleted game without recreating it or retrying an absent row', async () => {
+    const { manager, id, game, emit, pacing } = await training(true);
+    await manager.setPaused(id, 1, true);
+    vi.mocked(prisma.game.updateMany).mockResolvedValueOnce({ count: 0 });
+    vi.setSystemTime(pacing().pauseUntil!);
+    await manager.checkFlags();
+    await manager.checkFlags();
+    expect(game.status).toBe('abandoned');
+    expect(manager.activeGameOf(1)).toBeNull();
+    expect(prisma.game.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.game.create).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.filter(([e]) => e === 'game:end')).toHaveLength(1);
   });
 
   it('keeps an expired training hidden and retries a failed write without allowing a resume', async () => {
     const { manager, id, game, pacing } = await training(true);
     await manager.setPaused(id, 1, true);
     vi.setSystemTime(pacing().pauseUntil! + 1);
-    vi.mocked(prisma.game.update).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(prisma.game.updateMany).mockRejectedValueOnce(new Error('offline'));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect((await manager.setPaused(id, 1, false)).ok).toBe(false);
@@ -357,7 +372,7 @@ describe('Solo training pause', () => {
     expect(manager.liveSnapshot()).toEqual([]);
     await manager.checkFlags();
     expect(game.status).toBe('abandoned');
-    expect(prisma.game.update).toHaveBeenCalledTimes(2);
+    expect(prisma.game.updateMany).toHaveBeenCalledTimes(2);
   });
 
   it('uses account limits only for new pauses after registration without changing guest history', async () => {

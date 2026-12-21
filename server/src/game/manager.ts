@@ -199,10 +199,11 @@ export class GamesManager {
   }
 
   private async expirePause(g: ActiveGame): Promise<void> {
-    // Keep the game paused and retry on the next sweep if storage is down.
+    // A deleted or already closed row only needs local cleanup. If the write
+    // fails, keep the pause in place and retry on the next sweep.
     try {
-      await prisma.game.update({
-        where: { id: g.id },
+      await prisma.game.updateMany({
+        where: { id: g.id, status: 'active' },
         data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date() },
       });
     } catch (error) {

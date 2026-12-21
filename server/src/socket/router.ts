@@ -70,7 +70,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
     socketAuth(socket).then(auth => { socket.data.auth = auth; next(); }, () => next(new Error('Authentication unavailable')));
   });
   authEvents.on('changed', (uid: number, username?: string) => {
-    if (username) { gamesManager.renamePlayer(uid, username); lobbies.renamePlayer(uid, username); }
+    if (username) { gamesManager.onGuestClaimed(uid, username); lobbies.renamePlayer(uid, username); }
     io.in(presence.userRoom(uid)).disconnectSockets(true);
   });
   io.on('connection', (socket) => {

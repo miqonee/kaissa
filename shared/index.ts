@@ -442,6 +442,7 @@ export type ServerToClientEvents = {
   // Live-трансляция на главной
   'live:new': (info: LiveGameInfo) => void;
   'live:update': (info: LiveGameInfo) => void;
+  'live:hide': (payload: { gameId: number }) => void;
   'live:end': (payload: { gameId: number; result: GameResult }) => void;
   'live:snapshot': (games: LiveGameInfo[]) => void;
 
@@ -479,7 +480,7 @@ export interface GameState {
   ratingKind?: RatingKind | null;
   endBoardIndex?: number | null;
   /** Server-owned pacing for a clock-free bughouse board occupied by bots. */
-  botPacing?: { controlledBoard: 0 | 1; waiting: boolean; paused: boolean; pauseAllowed: boolean };
+  botPacing?: { controlledBoard: 0 | 1; waiting: boolean; paused: boolean; pauseUntil?: number; pauseAllowed: boolean };
   gameId: number;
   rulesVersion?: number | null;
   /** Server-authoritative destinations for each board's side to move. */

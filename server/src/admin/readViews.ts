@@ -144,7 +144,7 @@ adminReadViews.get('/games', asyncRoute(async (req, res) => {
       && g.participants.length === 4 && new Set(g.participants.map(p => p.user.id)).size === 4
       && g.participants.every(p => p.wasGuest && !p.user.isBot
         && p.guestRatingBefore != null && p.guestRatingAfter != null);
-    const paused = Boolean(active?.pacing?.paused);
+    const paused = active?.pacing?.pauseUntil !== undefined;
     const pendingResult = Boolean(active?.pendingFinish);
     const disconnectedUserIds = active ? [...active.disconnected] : [];
     const offlineUserIds = g.status === 'active'

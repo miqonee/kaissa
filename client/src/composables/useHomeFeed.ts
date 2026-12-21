@@ -25,6 +25,9 @@ export function useHomeFeed(onInvite: (lobbyId?: string, name?: string, isRematc
       if (current()) loadingLobbies.value = false;
     }
   }
+  function removeLiveGame({ gameId }: { gameId: number }) {
+    liveGames.value = liveGames.value.filter((x) => x.gameId !== gameId);
+  }
   function subscribeLive() {
     // Реконнект сокета теряет комнаты live/lobby-list — подписаться заново
     offResync = onSocketResync(() => {
@@ -44,9 +47,8 @@ export function useHomeFeed(onInvite: (lobbyId?: string, name?: string, isRematc
       if (i >= 0) liveGames.value.splice(i, 1, g);
       else liveGames.value.unshift(g);
     });
-    socket.on('live:end', ({ gameId }) => {
-      liveGames.value = liveGames.value.filter((x) => x.gameId !== gameId);
-    });
+    socket.on('live:hide', removeLiveGame);
+    socket.on('live:end', removeLiveGame);
     socket.on('user:notif', (n) => {
       if (n.type === 'lobby_invite' || n.type === 're_match' || n.type === 'game_invite') {
         onInvite(n.lobbyId, n.lobbyName, n.type === 're_match');
@@ -64,7 +66,8 @@ export function useHomeFeed(onInvite: (lobbyId?: string, name?: string, isRematc
     socket.off('live:snapshot');
     socket.off('live:new');
     socket.off('live:update');
-    socket.off('live:end');
+    socket.off('live:hide', removeLiveGame);
+    socket.off('live:end', removeLiveGame);
     socket.off('user:notif');
   }
   onBeforeUnmount(unsubscribeLive);

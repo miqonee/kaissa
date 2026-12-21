@@ -5,6 +5,17 @@ import { createPinia } from 'pinia';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import type { GameMode, LiveGameInfo } from 'shared';
 import HomeLiveGames from '../src/components/HomeLiveGames.vue';
+import { useHomeFeed } from '../src/composables/useHomeFeed';
+
+const listeners = vi.hoisted(() => new Map<string, (data: unknown) => void>());
+vi.mock('../src/api/socket', () => ({
+  getSocket: () => ({
+    on: (event: string, handler: (data: unknown) => void) => listeners.set(event, handler),
+    off: (event: string) => listeners.delete(event),
+    emit: vi.fn(),
+  }),
+  onSocketResync: () => () => {},
+}));
 
 vi.mock('../src/components/MultiBoard.vue', () => ({ default: { props: ['mode', 'fen', 'mini'], template: '<div class="multi-board-wrap" :data-mode="mode" :data-mini="mini" />' } }));
 let app: App, root: HTMLElement;
@@ -13,8 +24,9 @@ const game = (mode: GameMode, gameId = 1): LiveGameInfo => ({
     userId: n + 1, username: `Длинное_имя_участника_${n + 1}`, rating: 1200 + n, team: (n % 2 + 1) as 1 | 2,
   })), fens: mode === 'bughouse' ? ['position-a', 'position-b'] : ['position'], moveNumber: 1, startedAt: 1,
 });
+const makeRouter = () => createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] });
 function mount(games: LiveGameInfo[], feed = ref(games)) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] });
+  const router = makeRouter();
   app = createApp({ render: () => h(HomeLiveGames, { games: feed.value, liveLoaded: true }) });
   app.use(createPinia()).use(router).mount(root);
   return router;
@@ -22,6 +34,31 @@ function mount(games: LiveGameInfo[], feed = ref(games)) {
 beforeEach(() => { localStorage.clear(); root = document.createElement('div'); document.body.appendChild(root); });
 afterEach(() => { app?.unmount(); root.remove(); });
 describe('live game previews', () => {
+  it('removes and restores just the paused preview on the mounted home feed', async () => {
+    const router = makeRouter();
+    app = createApp({ setup() {
+      const { liveGames, liveLoaded } = useHomeFeed(() => {});
+      return () => h(HomeLiveGames, { games: liveGames.value, liveLoaded: liveLoaded.value });
+    } });
+    app.use(createPinia()).use(router).mount(root);
+    const training = game('bughouse', 42);
+    listeners.get('live:snapshot')!([training, game('double', 12)]);
+    await nextTick();
+    expect(root.querySelectorAll('article.live-game')).toHaveLength(2);
+    listeners.get('live:hide')!({ gameId: 42 });
+    await nextTick();
+    expect(root.querySelectorAll('article.live-game')).toHaveLength(1);
+    expect(root.querySelector('.live-boards.double')).not.toBeNull();
+    listeners.get('live:new')!(training);
+    listeners.get('live:new')!(training);
+    await nextTick();
+    expect(root.querySelectorAll('article.live-game')).toHaveLength(2);
+    expect(root.querySelectorAll('.live-boards.two')).toHaveLength(1);
+    listeners.get('live:end')!({ gameId: 12, result: '*' });
+    await nextTick();
+    expect(root.querySelector('.live-boards.double')).toBeNull();
+    expect(root.querySelector('.live-boards.two')).not.toBeNull();
+  });
   it('keeps Double as one rectangular miniature with all four named players', () => {
     mount([game('double')]);
     expect(root.querySelector('.live-boards.double')).not.toBeNull();

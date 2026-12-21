@@ -187,7 +187,7 @@ describe('Read-only admin views', () => {
     expect(db.$queryRaw).not.toHaveBeenCalled();
   });
   it('filters games and reports runtime diagnostics without serializing or mutating state', async () => {
-    const active = { status: 'active', pacing: { paused: true, credits: 0 }, disconnected: new Set([5]), pendingFinish: undefined };
+    const active = { status: 'active', pacing: { pauseUntil: 36_000_000, credits: 0 }, disconnected: new Set([5]), pendingFinish: undefined };
     runtime.getActive.mockReturnValue(active);
     db.game.count.mockResolvedValue(1);
     db.game.findMany.mockResolvedValue([{
@@ -205,7 +205,7 @@ describe('Read-only admin views', () => {
     } }] });
     expect(db.game.findMany.mock.calls[0][0]).toMatchObject({ take: 25, skip: 0, where: { status: 'active', mode: 'bughouse', noClock: true } });
     expect(db.game.findMany.mock.calls[0][0].where.OR).toContainEqual({ id: 155 });
-    expect(active.pacing).toEqual({ paused: true, credits: 0 });
+    expect(active.pacing).toEqual({ pauseUntil: 36_000_000, credits: 0 });
     expect([...active.disconnected]).toEqual([5]);
   });
   it('flags only settled early resignations, not older results with identical move counts', async () => {

@@ -65,6 +65,8 @@ import { botStatsTracker } from '../ai/botStats.js';
 
 export const PREMOVE_LAG_COMPENSATION_MS = 100;
 export const FIRST_MOVE_TIMEOUT_MS = 30_000;
+const GUEST_PAUSE_MS = 10 * 60 * 60_000;
+const ACCOUNT_PAUSE_MS = 24 * 60 * 60_000;
 
 export interface ParticipantSetup {
   uid: number;
@@ -118,7 +120,12 @@ interface ActiveGame {
   pendingFinish?: { result: GameResult; reason: EndReason; board?: number; trigger?: 'resign' };
   instance: number;
   botEpoch: number;
-  pacing?: { board: Board; credits: number; paused: boolean };
+  pacing?: {
+    board: Board;
+    credits: number;
+    solo?: { uid: number; limitMs: number };
+    pauseUntil?: number;
+  };
   id: number;
   mode: GameMode;
   timeControl: TimeControl;
@@ -145,10 +152,14 @@ const TEAM_COLORS_BUGHOUSE: Record<1 | 2, Record<Board, SideColor>> = {
 };
 
 export class GamesManager {
-  renamePlayer(uid: number, username: string): void {
+  onGuestClaimed(uid: number, username: string): void {
     for (const g of this.games.values()) {
       const p = g.participants.find(p => p.uid === uid);
-      if (p) { p.username = username; this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g)); }
+      if (!p) continue;
+      p.username = username;
+      // Registration affects future pauses only, not the current deadline or guest-at-start rating.
+      if (g.pacing?.solo?.uid === uid) g.pacing.solo.limitMs = ACCOUNT_PAUSE_MS;
+      this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
     }
   }
   private startingUsers = new Set<number>();
@@ -179,31 +190,59 @@ export class GamesManager {
 
   private botMayMove(g: ActiveGame, board: Board): boolean {
     if (g.pendingFinish) return false;
-    return !g.pacing || (!g.pacing.paused && (board !== g.pacing.board || g.pacing.credits > 0));
+    return !g.pacing || (g.pacing.pauseUntil === undefined && (board !== g.pacing.board || g.pacing.credits > 0));
+  }
+
+  // Called inside the same per-game queue as resume and resignation.
+  private pauseExpired(g: ActiveGame): boolean {
+    return g.pacing?.pauseUntil !== undefined && Date.now() >= g.pacing.pauseUntil;
+  }
+
+  private async expirePause(g: ActiveGame): Promise<void> {
+    // Keep the game paused and retry on the next sweep if storage is down.
+    try {
+      await prisma.game.update({
+        where: { id: g.id },
+        data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date() },
+      });
+    } catch (error) {
+      console.error('[game] Failed to persist pause expiry', g.id, error);
+      return;
+    }
+    await this.abortUnrated(g, 'Срок паузы истёк. Тренировка завершена без изменения рейтинга.', false);
   }
 
   setPaused(gameId: number, uid: number, paused: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
     return this.serialize(gameId, async () => {
       const g = this.games.get(gameId);
-      const humans = g?.participants.filter(p => !p.isBot) ?? [];
-      if (!g || g.status !== 'active' || !g.pacing || humans.length !== 1 || humans[0].uid !== uid) {
+      if (!g || g.status !== 'active' || g.pendingFinish || g.pacing?.solo?.uid !== uid) {
         return { ok: false, error: 'Пауза доступна только единственному игроку в партии с ботами' };
       }
-      if (!paused && g.disconnected.has(uid)) return { ok: false, error: 'Сначала вернитесь в партию' };
-      if (g.pacing.paused !== paused) {
-        g.pacing.paused = paused;
-        g.botEpoch++;
-        this.cancelBotTimers(gameId);
-        this.io?.to(this.gameRoom(gameId)).emit('game:state', this.toGameState(g));
-        if (!paused) this.triggerBotTurn(gameId);
+      if (this.pauseExpired(g)) {
+        await this.expirePause(g);
+        return { ok: false, error: 'Срок паузы истёк' };
       }
+      if (!paused && g.disconnected.has(uid)) return { ok: false, error: 'Сначала вернитесь в партию' };
+      const wasPaused = g.pacing.pauseUntil !== undefined;
+      if (wasPaused === paused) return { ok: true };
+
+      if (paused) g.pacing.pauseUntil = Date.now() + g.pacing.solo.limitMs;
+      else delete g.pacing.pauseUntil;
+      g.botEpoch++;
+      this.cancelBotTimers(gameId);
+      this.io?.to(this.gameRoom(gameId)).emit('game:state', this.toGameState(g));
+      if (g.analyticsPublic) {
+        if (paused) this.io?.to('live').emit('live:hide', { gameId });
+        else this.io?.to('live').emit('live:new', this.liveInfo(g));
+      }
+      if (!paused) this.triggerBotTurn(gameId);
       return { ok: true };
     });
   }
 
   pauseForDisconnect(gameId: number, uid: number): void {
     const g = this.games.get(gameId);
-    if (g?.pacing && g.participants.filter(p => !p.isBot).length === 1 && !presence.isOnline(uid)) {
+    if (g?.pacing?.solo?.uid === uid && !presence.isOnline(uid)) {
       void this.setPaused(gameId, uid, true);
     }
   }
@@ -443,7 +482,14 @@ export class GamesManager {
       };
       if (opts.mode === 'bughouse' && noClock && !opts.isDemo && participants.some(p => !p.isBot)) {
         const board = ([0, 1] as Board[]).find(b => participants.filter(p => p.boardIndex === b).every(p => p.isBot));
-        if (board !== undefined) game.pacing = { board, credits: 0, paused: false };
+        if (board !== undefined) {
+          game.pacing = { board, credits: 0 };
+          const players = participants.filter(p => !p.isBot);
+          if (players.length === 1) {
+            const [player] = players;
+            game.pacing.solo = { uid: player.uid, limitMs: player.isGuest ? GUEST_PAUSE_MS : ACCOUNT_PAUSE_MS };
+          }
+        }
       }
       this.cancelBotTimers(game.id);
       this.games.set(game.id, game);
@@ -626,7 +672,7 @@ export class GamesManager {
     if (g.engine instanceof MultiChess) return { ok: false, error: 'Используйте game:multi-move' };
     const p = g.participants.find((x) => x.uid === uid);
     if (!p) return { ok: false, error: 'Вы не участник' };
-    if (g.pacing?.paused) return { ok: false, error: 'Партия на паузе' };
+    if (g.pacing?.pauseUntil !== undefined) return { ok: false, error: 'Партия на паузе' };
     if (p.isBot && !this.botMayMove(g, data?.boardIndex)) return { ok: false, error: 'Ожидание хода на доске людей' };
 
     if (!data || (data.boardIndex !== 0 && data.boardIndex !== 1) || (g.mode !== 'bughouse' && data.boardIndex !== 0)
@@ -822,6 +868,8 @@ export class GamesManager {
       if (g.pendingFinish) { await this.finish(g, g.pendingFinish.result, g.pendingFinish.reason, g.pendingFinish.board); return; }
       if (g.status !== 'active') return;
 
+      if (this.pauseExpired(g)) return this.expirePause(g);
+
       // 30 секунд на первый ход (если ход не сделан, матч отменяется без изменения рейтинга)
       if (!g.isDemo && this.isFirstMovePending(g)) {
         if (now - g.startedAt >= FIRST_MOVE_TIMEOUT_MS) {
@@ -866,6 +914,7 @@ export class GamesManager {
     if (!g || g.status !== 'active' || g.pendingFinish) return;
     const p = g.participants.find((x) => x.uid === uid);
     if (!p) return;
+    if (this.pauseExpired(g)) return this.expirePause(g);
     if (g.engine instanceof MultiChess) {
       if (p.seat === undefined || g.engine.seatStatus(p.seat) !== 'active') return;
       const now = Date.now();
@@ -1127,7 +1176,7 @@ export class GamesManager {
 
   liveSnapshot(): LiveGameInfo[] {
     return [...this.games.values()]
-      .filter((g) => g.status === 'active' && (g.analyticsPublic || g.isDemo))
+      .filter((g) => g.status === 'active' && g.pacing?.pauseUntil === undefined && (g.analyticsPublic || g.isDemo))
       .map((g) => this.liveInfo(g));
   }
 
@@ -1238,7 +1287,13 @@ export class GamesManager {
       endBoardIndex: g.endBoardIndex,
       savingResult: Boolean(g.pendingFinish),
       rulesVersion: g.rulesVersion,
-      ...(g.pacing ? { botPacing: { controlledBoard: g.pacing.board, waiting: g.pacing.credits === 0, paused: g.pacing.paused, pauseAllowed: g.participants.filter(p => !p.isBot).length === 1 } } : {}),
+      ...(g.pacing ? { botPacing: {
+        controlledBoard: g.pacing.board,
+        waiting: g.pacing.credits === 0,
+        paused: g.status === 'active' && g.pacing.pauseUntil !== undefined,
+        pauseUntil: g.status === 'active' ? g.pacing.pauseUntil : undefined,
+        pauseAllowed: !!g.pacing.solo,
+      } } : {}),
       ...(g.engine instanceof BughouseGame ? { legalDrops: isBug ? [g.engine.legalDrops(0), g.engine.legalDrops(1)] : [g.engine.legalDrops(0)] } : {}),
       mode: g.mode,
       status: g.status,

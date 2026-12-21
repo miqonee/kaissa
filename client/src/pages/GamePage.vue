@@ -143,6 +143,23 @@ const mobileTeamPremove = computed(() => mobileTeamTurn.value === 'opponent' &&
   !!state.value?.turnSlots && canPremoveOn(0));
 
 const pauseBusy = ref(false);
+const pauseDeadline = computed(() => {
+  const until = state.value?.botPacing?.pauseUntil;
+  if (until === undefined || !state.value?.moveNumber) return '';
+  return new Date(until).toLocaleString(i18n.locale === 'en' ? 'en-GB' : 'ru-RU', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
+});
+const pauseMessage = computed(() => {
+  const en = i18n.locale === 'en';
+  if (!state.value?.moveNumber) return en
+    ? 'Both boards are paused. The first-move timer is still running.'
+    : 'Обе доски на паузе. Время на первый ход продолжает идти.';
+  if (!pauseDeadline.value) return en ? 'Both boards are paused.' : 'Обе доски на паузе.';
+  return en
+    ? `Resume before ${pauseDeadline.value} or the game will end without affecting ratings.`
+    : `Если не продолжить до ${pauseDeadline.value}, тренировка завершится без изменения рейтинга.`;
+});
 async function toggleGamePause(): Promise<void> {
   if (!state.value?.botPacing || pauseBusy.value) return;
   pauseBusy.value = true;
@@ -155,7 +172,10 @@ function boardStatus(board: 0 | 1): string {
   const st = state.value;
   if (!st || st.status !== 'active') return '';
   const en = i18n.locale === 'en';
-  if (st.botPacing?.paused) return en ? 'Paused' : 'Партия на паузе';
+  if (st.botPacing?.paused) {
+    if (board === myBoard.value && pauseDeadline.value) return en ? `Paused until ${pauseDeadline.value}` : `Пауза до ${pauseDeadline.value}`;
+    return en ? 'Paused' : 'Партия на паузе';
+  }
   if (st.botPacing?.controlledBoard === board && st.botPacing.waiting) return en ? 'Waiting for a move on your board' : 'Ожидает хода на вашей доске';
   if (myTurnOn(board)) return en ? 'Your turn' : 'Ваш ход';
   const player = st.participants.find(p => p.userId === st.turnUserIds[board]);
@@ -846,7 +866,7 @@ function resultHeadline(): string {
       </aside>
       <p v-if="state.botPacing && state.status === 'active'" class="pacing-explanation" role="status">
         {{ state.botPacing.paused
-          ? (i18n.locale === 'en' ? 'Both boards are paused. Press Resume when ready.' : 'Обе доски на паузе. Нажмите «Продолжить», когда будете готовы.')
+          ? pauseMessage
           : (i18n.locale === 'en' ? 'The bots on the other board move in step with your board. Take your time.' : 'Боты на соседней доске ходят вслед за вашей доской. Можно спокойно подумать.') }}
       </p>
       <aside v-if="isCrazyhouse(state.mode) && isParticipant && state.status === 'active' && !crazyHintSeen" class="panel bughouse-help">

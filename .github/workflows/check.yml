@@ -47,6 +47,7 @@ jobs:
             if curl --fail --silent "$KAISSA_TEST_BASE_URL/api/health" > /dev/null; then break; fi
             sleep 0.2
           done
+          node scripts/smoke-leaderboard.mjs
           node --import tsx scripts/smoke-accounts-ratings.mjs
           node scripts/smoke-live-ux.mjs
           node scripts/smoke-game-regressions.mjs

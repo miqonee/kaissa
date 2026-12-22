@@ -1,67 +1,86 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { GAME_MODES, modeLabel, type GameMode, type LeaderboardRow } from "shared";
+import { GAME_MODES, modeLabel, type GameMode, type LeaderboardPage, type LeaderboardSort } from "shared";
 import { api } from "../api/rest";
 import { usePageSeo } from "../composables/useSeo";
 import { useI18n } from "../stores/i18n";
 
 import SortableHeader from '../components/SortableHeader.vue';
-import { useTableSort } from '../composables/useTableSort';
+import LeaderboardPager from '../components/LeaderboardPager.vue';
 
 const i18n = useI18n();
 const en = computed(() => i18n.locale === "en");
 usePageSeo({ canonical: '/leaderboard' });
 const mode = ref<GameMode | "all">("all");
-const rows = ref<LeaderboardRow[]>([]);
-const rankedRows = computed(() => rows.value.map((row, index) => ({
-  ...row, rank: index + 1,
-  archived: typeof row.unarchivedGames === 'number' ? Math.max(0, row.totalGames - row.unarchivedGames) : null,
-})));
-const { sortedRows, sortBy, sortDirection, key: sortKey, direction } = useTableSort(rankedRows, {
-  rank: r => r.rank,
-  username: r => r.username,
-  rating: r => (r.hasRating || r.ratedGames) ? r.rating : null,
-  totalGames: r => r.totalGames,
-  archived: r => r.archived,
-  wins: r => r.wins,
-  draws: r => r.draws,
-  losses: r => r.losses,
-}, 'rank');
-const columns = computed(() => [
+const data = ref<LeaderboardPage>();
+const top = ref<HTMLElement>();
+const sortKey = ref<LeaderboardSort>('rank');
+const direction = ref<'ascending' | 'descending'>('ascending');
+const columns = computed<{ key: LeaderboardSort; label: string; numeric: boolean }[]>(() => [
   { key: 'rank', label: '#', numeric: true },
   { key: 'username', label: en.value ? 'Player' : 'Игрок', numeric: false },
-  ...(mode.value === 'all' ? [] : [{ key: 'rating', label: 'Elo', numeric: true }]),
+  ...(mode.value === 'all' ? [] : [{ key: 'rating' as const, label: 'Elo', numeric: true }]),
   { key: 'totalGames', label: en.value ? 'Total games' : 'Всего партий', numeric: true },
   { key: 'archived', label: en.value ? 'In archive' : 'В архиве', numeric: true },
   { key: 'wins', label: en.value ? 'W' : 'Победы', numeric: true },
   { key: 'draws', label: en.value ? 'D' : 'Ничьи', numeric: true },
   { key: 'losses', label: en.value ? 'L' : 'Поражения', numeric: true },
 ]);
-watch(mode, () => { if (mode.value === 'all' && sortKey.value === 'rating') { sortKey.value = 'rank'; direction.value = 'ascending'; } });
 const loading = ref(false);
-const error = ref("");
+const error = ref(false);
 let version = 0;
-async function load() {
+const requestedPage = ref(1);
+
+async function load(page = 1) {
   const current = ++version;
+  requestedPage.value = page;
   loading.value = true;
-  error.value = "";
+  error.value = false;
   try {
-    const res = await api.get<{ leaderboard: LeaderboardRow[] }>(
-      `/api/users/leaderboard?mode=${mode.value}`,
+    const order = direction.value === 'ascending' ? 'asc' : 'desc';
+    const response = await api.get<LeaderboardPage>(
+      `/api/users/leaderboard?mode=${mode.value}&page=${page}&sort=${sortKey.value}&direction=${order}`,
     );
-    if (current === version) rows.value = res.leaderboard;
-  } catch (e) {
-    if (current === version) error.value = String(e);
+    if (current === version) {
+      if (response.mode !== mode.value || !response.pageSize || !Array.isArray(response.leaderboard)) {
+        throw new Error('Invalid leaderboard');
+      }
+      data.value = response;
+    }
+  } catch {
+    if (current === version) error.value = true;
   } finally {
     if (current === version) loading.value = false;
   }
 }
-watch(mode, load, { immediate: true });
+
+function sortBy(key: LeaderboardSort) {
+  direction.value = sortKey.value === key
+    ? (direction.value === 'ascending' ? 'descending' : 'ascending')
+    : (key === 'rank' || key === 'username' ? 'ascending' : 'descending');
+  sortKey.value = key;
+  void load();
+}
+
+function fromBottom(page: number) {
+  top.value?.focus({ preventScroll: true });
+  top.value?.scrollIntoView({ block: 'start' });
+  void load(page);
+}
+
+watch(mode, () => {
+  if (mode.value === 'all' && sortKey.value === 'rating') {
+    sortKey.value = 'rank';
+    direction.value = 'ascending';
+  }
+  data.value = undefined;
+  void load();
+}, { immediate: true });
 </script>
 <template>
   <section class="panel leaderboard-panel">
     <div class="panel-head">
-      <h1>{{ en ? "Player ratings" : "Рейтинг игроков" }}</h1>
+      <h1 id="ratings-title">{{ en ? "Player ratings" : "Рейтинг игроков" }}</h1>
     </div>
     <div class="rating-tabs" role="group" :aria-label="en ? 'Game mode' : 'Режим игры'">
       <button :aria-pressed="mode === 'all'" :class="{ primary: mode === 'all' }" @click="mode = 'all'">{{ en ? 'All games' : 'Все игры' }}</button>
@@ -70,31 +89,31 @@ watch(mode, load, { immediate: true });
     <div class="panel-body rating-rules">
       <p>{{ en ? 'Totals include stored results that may not have an archived game. “In archive” counts only finished games for the selected mode. Choose a mode to see its Elo rating.' : 'Итоги могут включать сохранённые результаты без записи партии. «В архиве» показывает только завершённые партии для выбранного режима. Elo показывается по режимам.' }}</p>
     </div>
-    <p v-if="loading" class="empty" role="status">
-      {{ en ? "Loading…" : "Загрузка…" }}
-    </p>
-    <div v-else-if="error" class="empty" role="alert">
-      <p>
-        {{ en ? "Could not load ratings." : "Не удалось загрузить рейтинг." }}
+    <div ref="top" class="standings-start" tabindex="-1">
+      <LeaderboardPager v-if="data && !error" :page="loading ? requestedPage : data.page" :page-size="data.pageSize" :total="data.total" @change="load" />
+      <p v-if="loading" class="empty" role="status">{{ en ? "Loading…" : "Загрузка…" }}</p>
+      <div v-else-if="error" class="empty" role="alert">
+        <p>{{ en ? "Could not load ratings." : "Не удалось загрузить рейтинг." }}</p>
+        <button @click="load(requestedPage)">{{ en ? "Try again" : "Повторить" }}</button>
+      </div>
+      <p v-else-if="!data?.total" class="empty">
+        {{ mode === 'all'
+          ? (en ? "No registered players yet." : "Пока нет зарегистрированных игроков.")
+          : (en ? "No results in this mode yet." : "В этом режиме пока нет результатов.") }}
       </p>
-      <button @click="load">{{ en ? "Try again" : "Повторить" }}</button>
     </div>
-    <p v-else-if="!rows.length" class="empty">
-      {{
-        en
-          ? "No completed games in this mode yet."
-          : "В этом режиме пока нет завершённых партий."
-      }}
-    </p>
-    <div v-else class="table-wrap">
+    <div v-if="data?.total && !error" class="table-wrap" tabindex="0" role="region" aria-labelledby="ratings-title" :aria-busy="loading">
       <table class="club">
         <thead>
           <tr>
-            <SortableHeader v-for="column in columns" :key="column.key" :numeric="column.numeric" :direction="sortDirection(column.key)" @sort="sortBy(column.key, column.numeric && column.key !== 'rank' ? 'descending' : 'ascending')">{{ column.label }}</SortableHeader>
+            <SortableHeader v-for="column in columns" :key="column.key" :numeric="column.numeric"
+              :direction="sortKey === column.key ? direction : undefined" @sort="sortBy(column.key)">
+              {{ column.label }}
+            </SortableHeader>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="r in sortedRows" :key="r.userId">
+          <tr v-for="r in loading ? [] : data.leaderboard" :key="r.userId">
             <td>{{ r.rank }}</td>
             <td>
               <router-link :to="`/players/${encodeURIComponent(r.username)}${mode === 'all' ? '' : `?mode=${mode}`}`">{{
@@ -106,7 +125,7 @@ watch(mode, load, { immediate: true });
               <span v-if="r.ratedGames && r.provisional" class="provisional" :title="en ? 'Preliminary rating' : 'Предварительный рейтинг'" :aria-label="en ? 'Preliminary rating' : 'Предварительный рейтинг'">?</span>
             </td>
             <td><strong>{{ r.totalGames }}</strong></td>
-            <td>{{ r.archived ?? '—' }}</td>
+            <td>{{ r.totalGames - r.unarchivedGames }}</td>
             <td>{{ r.wins }}</td>
             <td>{{ r.draws }}</td>
             <td>{{ r.losses }}</td>
@@ -114,6 +133,8 @@ watch(mode, load, { immediate: true });
         </tbody>
       </table>
     </div>
+    <LeaderboardPager v-if="data && !loading && !error && data.total > data.pageSize" bottom
+      :page="data.page" :page-size="data.pageSize" :total="data.total" @change="fromBottom" />
   </section>
 </template>
 <style scoped>
@@ -131,7 +152,9 @@ watch(mode, load, { immediate: true });
 h1 { font-size: 22px; }
 .leaderboard-panel .rating-rules { padding-top: 0; }
 .rating-rules p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.standings-start { scroll-margin-top: 80px; }
 .table-wrap { overflow-x: auto; }
+.table-wrap:focus-visible, .standings-start:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 table { min-width: 560px; }
 td { text-align: right; font-variant-numeric: tabular-nums; }
 td:nth-child(2) { text-align: left; overflow-wrap: anywhere; min-width: 140px; }
@@ -141,6 +164,7 @@ td:nth-child(2) { text-align: left; overflow-wrap: anywhere; min-width: 140px; }
   .rating-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
+  .standings-start { scroll-margin-top: 128px; }
   .rating-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

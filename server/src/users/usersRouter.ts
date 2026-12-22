@@ -1,4 +1,4 @@
-import { leaderboard } from '../ratings/leaderboard.js';
+import { leaderboardPage } from '../ratings/leaderboard.js';
 import { archiveFilters } from './archiveFilters.js';
 import { GAME_MODES, UNRATED_KINDS, isMultiplayer, normalizedResult, SEAT_COLORS, type GameMode, type MultiMode } from 'shared';
 import type { Prisma } from '@prisma/client';
@@ -11,7 +11,7 @@ import { TableAdmissionError } from '../lobby/lobbies.js';
 import { presence } from '../socket/presence.js';
 import { buildPgn, type PgnGame, type PgnMove } from '../games/pgn.js';
 import { TeamGame } from '../game/teamGame.js';
-import type { GameSummary, GuestMatchReceipt, LeaderboardRow, ProfilePayload } from 'shared';
+import type { GameSummary, GuestMatchReceipt, ProfilePayload } from 'shared';
 
 export const usersRouter = Router();
 
@@ -20,7 +20,7 @@ function selectedMode(value: unknown): GameMode {
 }
 usersRouter.get('/leaderboard', asyncRoute(async (req, res) => {
   const mode = req.query.mode === 'all' ? 'all' : selectedMode(req.query.mode);
-  res.json({ mode, leaderboard: await leaderboard(mode) });
+  res.json(await leaderboardPage(mode, req.query));
 }));
 usersRouter.get('/search', asyncRoute(async (req, res) => {
   const q = String(req.query.q ?? '').trim().slice(0, 30);

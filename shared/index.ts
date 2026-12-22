@@ -543,7 +543,19 @@ export interface ProfilePayload {
   recentGames: GameSummary[];
 }
 
+export type LeaderboardSort = 'rank' | 'username' | 'rating' | 'totalGames' | 'archived' | 'wins' | 'draws' | 'losses';
+
+export interface LeaderboardPage {
+  mode: GameMode | 'all';
+  page: number;
+  pageSize: number;
+  total: number;
+  leaderboard: LeaderboardRow[];
+}
+
 export interface LeaderboardRow {
+  /** Position in the default standings, independent of the selected column or page. */
+  rank: number;
   hasRating?: boolean;
   unarchivedGames: number;
   totalGames: number;

@@ -26,6 +26,16 @@ const columns = computed<{ key: LeaderboardSort; label: string; numeric: boolean
   { key: 'draws', label: en.value ? 'D' : 'Ничьи', numeric: true },
   { key: 'losses', label: en.value ? 'L' : 'Поражения', numeric: true },
 ]);
+const compactSort = computed<LeaderboardSort>({
+  get: () => sortKey.value,
+  set: (key) => sortBy(key),
+});
+const forms = new Intl.PluralRules('ru');
+function gameUnit(count: number) {
+  if (en.value) return count === 1 ? 'game' : 'games';
+  const form = forms.select(count);
+  return form === 'one' ? 'партия' : form === 'few' ? 'партии' : 'партий';
+}
 const loading = ref(false);
 const error = ref(false);
 let version = 0;
@@ -86,8 +96,23 @@ watch(mode, () => {
       <button :aria-pressed="mode === 'all'" :class="{ primary: mode === 'all' }" @click="mode = 'all'">{{ en ? 'All games' : 'Все игры' }}</button>
       <button v-for="m in GAME_MODES" :key="m" :aria-pressed="mode === m" :class="{ primary: mode === m }" @click="mode = m">{{ modeLabel(m, i18n.locale) }}</button>
     </div>
+    <div class="mobile-filters">
+      <select v-model="mode" :aria-label="en ? 'Game mode' : 'Режим игры'">
+        <option value="all">{{ en ? 'All games' : 'Все игры' }}</option>
+        <option v-for="m in GAME_MODES" :key="m" :value="m">{{ modeLabel(m, i18n.locale) }}</option>
+      </select>
+      <select v-model="compactSort" :aria-label="en ? 'Sort by' : 'Сортировка'">
+        <option v-for="col in columns" :key="col.key" :value="col.key">
+          {{ col.key === 'rank' ? (en ? 'Rank' : 'Место') : col.label }}
+        </option>
+      </select>
+      <button type="button" @click="sortBy(sortKey)"
+        :aria-label="direction === 'ascending' ? (en ? 'Sort descending' : 'По убыванию') : (en ? 'Sort ascending' : 'По возрастанию')">
+        {{ direction === 'ascending' ? '↑' : '↓' }}
+      </button>
+    </div>
     <div class="panel-body rating-rules">
-      <p>{{ en ? 'All finished games count, including games with bots and guests. “In archive” shows games with a saved record. Only rated games affect Elo.' : 'Считаем все завершённые партии, включая игры с ботами и гостями. «В архиве» — партии с сохранённой записью. На Elo влияют только рейтинговые игры.' }}</p>
+      <p>{{ en ? 'Finished games with bots and guests count too. Only rated games affect Elo.' : 'Завершённые партии с ботами и гостями тоже в зачёте. На Elo влияют только рейтинговые игры.' }}</p>
     </div>
     <div ref="top" class="standings-start" tabindex="-1">
       <LeaderboardPager v-if="data && !error" :page="loading ? requestedPage : data.page" :page-size="data.pageSize" :total="data.total" @change="load" />
@@ -114,21 +139,22 @@ watch(mode, () => {
         </thead>
         <tbody>
           <tr v-for="r in loading ? [] : data.leaderboard" :key="r.userId">
-            <td>{{ r.rank }}</td>
-            <td>
+            <td class="position">{{ r.rank }}</td>
+            <td class="player-name">
               <router-link :to="`/players/${encodeURIComponent(r.username)}${mode === 'all' ? '' : `?mode=${mode}`}`">{{
                 r.username
               }}</router-link>
             </td>
             <td v-if="mode !== 'all'" class="rating-cell">
+              <span class="compact">Elo </span>
               <strong>{{ (r.hasRating || r.ratedGames) ? r.rating : "—" }}</strong>
               <span v-if="r.ratedGames && r.provisional" class="provisional" :title="en ? 'Preliminary rating' : 'Предварительный рейтинг'" :aria-label="en ? 'Preliminary rating' : 'Предварительный рейтинг'">?</span>
             </td>
-            <td><strong>{{ r.totalGames }}</strong></td>
-            <td>{{ r.totalGames - r.unarchivedGames }}</td>
-            <td>{{ r.wins }}</td>
-            <td>{{ r.draws }}</td>
-            <td>{{ r.losses }}</td>
+            <td class="games"><strong>{{ r.totalGames }}</strong><span class="compact">{{ gameUnit(r.totalGames) }}</span></td>
+            <td class="archived"><span class="compact">{{ en ? 'In archive' : 'В архиве' }}</span>{{ r.totalGames - r.unarchivedGames }}</td>
+            <td class="wins" :aria-label="(en ? 'Wins ' : 'Победы ') + r.wins"><abbr class="compact" :title="en ? 'Wins' : 'Победы'">+</abbr>{{ r.wins }}</td>
+            <td class="draws" :aria-label="(en ? 'Draws ' : 'Ничьи ') + r.draws"><abbr class="compact" :title="en ? 'Draws' : 'Ничьи'">=</abbr>{{ r.draws }}</td>
+            <td class="losses" :aria-label="(en ? 'Losses ' : 'Поражения ') + r.losses"><abbr class="compact" :title="en ? 'Losses' : 'Поражения'">−</abbr>{{ r.losses }}</td>
           </tr>
         </tbody>
       </table>
@@ -163,8 +189,48 @@ td:nth-child(2) { text-align: left; overflow-wrap: anywhere; min-width: 140px; }
 @media (max-width: 1180px) {
   .rating-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (max-width: 640px) {
+.mobile-filters, .compact { display: none; }
+@media (max-width: 760px) {
   .standings-start { scroll-margin-top: 128px; }
-  .rating-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rating-tabs { display: none; }
+  .mobile-filters {
+    padding: var(--panel-pad);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr) 44px;
+    gap: var(--gap-xs);
+  }
+  .mobile-filters select { min-width: 0; padding-inline: 6px; min-height: 44px; font-size: 13px; }
+  .mobile-filters button { height: 44px; padding: 0; justify-content: center; font-size: 19px; }
+  .rating-rules p { font-size: 13px; }
+  .compact { display: inline; text-decoration: none; }
+  table.club, tbody { display: block; min-width: 0; }
+  thead { display: none; }
+  tbody tr {
+    display: grid;
+    grid-template-columns: 2em auto auto 1fr auto auto;
+    align-items: baseline;
+    gap: 5px 10px;
+    border-top: 1px solid var(--line);
+    padding: 12px var(--panel-pad);
+  }
+  table.club td { border: 0; padding: 0; white-space: nowrap; }
+  .position { grid-column: 1; color: var(--ink-3); }
+  table.club .player-name { grid-column: 2 / 5; min-width: 0; font-size: 15px; font-weight: 600; white-space: normal; }
+  .rating-cell { grid-column: 5; }
+  .rating-cell .compact { color: var(--ink-2); font-size: 12px; }
+  .games { grid-column: 6; min-width: 6.1em; }
+  .games .compact { margin-left: 0.28em; }
+  .archived .compact { margin-right: 0.28em; }
+  .archived { grid-row: 2; grid-column: 5 / 7; color: var(--ink-2); font-size: 12.5px; }
+  .wins, .draws, .losses { grid-row: 2; font-size: 13px; }
+  .wins { grid-column: 2; color: var(--ok); }
+  .draws { grid-column: 3; color: var(--ink-2); }
+  .losses { grid-column: 4; color: var(--bad); text-align: left; }
+}
+@media (max-width: 389px) {
+  tbody tr { column-gap: 6px; grid-template-columns: 1.65em auto auto 1fr auto auto; }
+  .games { min-width: 5.2em; }
+  .mobile-filters { grid-template-columns: minmax(0, 1fr) 44px; }
+  .mobile-filters select:first-child { grid-column: 1 / -1; }
 }
 </style>

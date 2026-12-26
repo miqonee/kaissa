@@ -16,7 +16,7 @@ const current = () => root.querySelector('[aria-current=page]')?.textContent;
 const request = () => new URL(mock.get.mock.lastCall![0], 'http://localhost').searchParams;
 const response = (mode = 'all', page = 1, rank = 1) => ({
   mode, page, total: 201, pageSize: 100,
-  leaderboard: [{ rank, username: 'Test' + rank, userId: rank, totalGames: 0, unarchivedGames: 0 }],
+  leaderboard: [{ rank, username: 'Test' + rank, userId: rank, totalGames: 45, unarchivedGames: 31, wins: 7, draws: 0, losses: 38 }],
 });
 async function mount() {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: LeaderboardPage }] });
@@ -104,4 +104,20 @@ it('retries the same page in English and handles an empty or clamped response', 
   button('.rating-tabs button:nth-child(2)').click();
   await vi.waitFor(() => expect(root.textContent).toContain('No results in this mode yet.'));
   expect(root.querySelector('table')).toBeNull();
+});
+
+it('uses the same filters and results in the compact standings', async () => {
+  await mount();
+  const [mode, sort] = Array.from(root.querySelectorAll<HTMLSelectElement>('.mobile-filters select'));
+  mode.value = 'team';
+  mode.dispatchEvent(new Event('change'));
+  await vi.waitFor(() => expect(request().get('mode')).toBe('team'));
+  expect(root.querySelector('.games strong')?.textContent).toBe('45');
+  expect(root.querySelector('.archived')?.textContent).toContain('14');
+  sort.value = 'totalGames';
+  sort.dispatchEvent(new Event('change'));
+  expect(request().get('sort')).toBe('totalGames');
+  expect(request().get('direction')).toBe('desc');
+  button('.mobile-filters button').click();
+  expect(request().get('direction')).toBe('asc');
 });

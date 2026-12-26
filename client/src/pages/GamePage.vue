@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrizeNotice from "../collection/PrizeNotice.vue";
 import MyTableGameHost from '../components/MyTableGameHost.vue';
 import RematchAction from '../components/RematchAction.vue';
 import { applyMoveUpdate, applyEndUpdate } from '../game/sync';
@@ -1411,6 +1412,8 @@ function resultHeadline(): string {
             <p v-if="gameId < 0 && !isParticipant" class="dim next-game-hint">{{ i18n.locale === 'en' ? 'Next auto-game starts automatically…' : 'Следующая автопартия начнётся автоматически…' }}</p>
           </div>
 
+          <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
+            place="result" :game-id="state.gameId" />
           <MatchCard :game="{ ...state, id: state.gameId, startedAt: new Date(state.startedAt).toISOString(), endedAt: null }" :viewer-id="auth.user?.id" compact />
           <GuestNotice v-if="auth.user?.isGuest && isParticipant" />
           <router-link v-else-if="!canViewArchive" class="button" :to="archiveLogin">{{ i18n.locale === 'en' ? 'Sign in or save account to view replays' : 'Войдите или сохраните аккаунт для просмотра архива' }}</router-link>

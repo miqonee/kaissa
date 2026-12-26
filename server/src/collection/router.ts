@@ -1,0 +1,114 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { currentUser } from '../auth/auth.js';
+import { asyncRoute } from '../http/asyncRoute.js';
+import { prisma } from '../prisma.js';
+import { loadCollection, recap } from './service.js';
+import { seasonYear } from './rules.js';
+
+export const collectionRouter = Router();
+const id = z.number().int().min(1).max(16);
+const slots = z.object({ ids: z.array(id).min(1).max(3) }).strict();
+const seen = z.object({ id, grade: z.number().int().min(1).max(3) }).strict();
+const progress = z
+  .object({ year: z.number().int(), step: z.number().int().min(0).max(5), hidden: z.boolean() })
+  .strict();
+collectionRouter.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  next();
+});
+collectionRouter.get(
+  '/player/:id',
+  asyncRoute(async (req, res) => {
+    const uid = Number(req.params.id);
+    if (!Number.isInteger(uid) || uid < 1 || uid > 2147483647) return void res.sendStatus(400);
+    const target = await prisma.user.findFirst({
+      where: { id: uid, isGuest: false, isBot: false },
+      select: { id: true },
+    });
+    if (!target) return void res.sendStatus(404);
+    res.json(await loadCollection(target.id, false));
+  }),
+);
+collectionRouter.use(
+  asyncRoute(async (req, res, next) => {
+    const user = await currentUser(req);
+    if (!user || user.isGuest || user.isBot) return void res.sendStatus(403);
+    if (req.get('X-DuoChess-Player') !== String(user.id)) return void res.sendStatus(409);
+    res.locals.playerId = user.id;
+    next();
+  }),
+);
+collectionRouter.get(
+  '/me',
+  asyncRoute(async (_req, res) => {
+    res.json(await loadCollection(res.locals.playerId, true));
+  }),
+);
+collectionRouter.post(
+  '/seen',
+  asyncRoute(async (req, res) => {
+    const input = seen.safeParse(req.body);
+    if (!input.success) return void res.sendStatus(400);
+    const { id: piece, grade } = input.data;
+    await prisma.pieceGrant.updateMany({
+      where: { userId: res.locals.playerId, piece, grade, seenAt: null },
+      data: { seenAt: new Date() },
+    });
+    res.sendStatus(204);
+  }),
+);
+collectionRouter.post(
+  '/pins',
+  asyncRoute(async (req, res) => {
+    const input = slots.safeParse(req.body);
+    if (!input.success) return void res.sendStatus(400);
+    const userId: number = res.locals.playerId;
+    const { ids } = input.data;
+    const earned = await prisma.pieceGrant.findMany({
+      where: { userId },
+      select: { piece: true },
+      distinct: ['piece'],
+    });
+    if (
+      ids.length !== Math.min(3, earned.length) ||
+      new Set(ids).size !== ids.length ||
+      ids.some((piece) => !earned.some((a) => a.piece === piece))
+    )
+      return void res.sendStatus(400);
+    await prisma.playerCollection.update({ where: { userId }, data: { pinned: ids } });
+    res.json({ pinned: ids });
+  }),
+);
+collectionRouter.get(
+  '/year',
+  asyncRoute(async (req, res) => {
+    const year = seasonYear(new Date());
+    if (!year) return void res.sendStatus(404);
+    const tz = typeof req.query.zone === 'string' && req.query.zone.length < 70 ? req.query.zone : undefined;
+    const data = await recap(res.locals.playerId, year, tz);
+    if (!data.games || seasonYear(new Date()) !== year) return void res.sendStatus(404);
+    res.json(data);
+  }),
+);
+collectionRouter.post(
+  '/year',
+  asyncRoute(async (req, res) => {
+    const input = progress.safeParse(req.body);
+    if (!input.success) return void res.sendStatus(400);
+    const { year, step, hidden } = input.data;
+    if (seasonYear(new Date()) !== year) return void res.sendStatus(404);
+    await prisma.playerCollection.updateMany({
+      where: {
+        userId: res.locals.playerId,
+        ...(hidden
+          ? {}
+          : {
+              OR: [{ recapYear: null }, { recapYear: { not: year } }, { recapHidden: false }],
+            }),
+      },
+      data: { recapYear: year, recapStep: step, recapHidden: hidden },
+    });
+    res.sendStatus(204);
+  }),
+);

@@ -6,6 +6,10 @@ import { useI18nStore } from '../stores/i18n';
 import type { PublicUser } from 'shared';
 defineProps<{ user: PublicUser; connection: string; connectionLabel: string }>();
 defineEmits<{ logout: [] }>();
+import { useCollection } from '../collection/store';
+import { useMyTableStore } from '../stores/myTable';
+const collection = useCollection();
+const table = useMyTableStore();
 const i18n = useI18nStore();
 const t = (ru: string, en: string) => i18n.locale === 'en' ? en : ru;
 </script>
@@ -24,6 +28,13 @@ const t = (ru: string, en: string) => i18n.locale === 'en' ? en : ru;
         <router-link class="account-row" :to="i18n.localizedPage('/players/' + encodeURIComponent(user.username))" @click="close(false)">
           <AppIcon name="user" :size="16" /> {{ t('Профиль', 'Profile') }}
         </router-link>
+        <button v-if="collection.mine?.season && table.connected && table.snapshot.state.phase==='none'" class="account-row year-link"
+          type="button" aria-haspopup="dialog" @click="close(true); collection.yearOpen = true">
+          <AppIcon name="book-open" :size="16" />
+          <span>{{ t('Итоги года','Year in review') }}
+            <small>{{ t('По 10 января','Through January 10') }}</small>
+          </span>
+        </button>
         <hr />
         <button class="account-row sign-out" type="button" @click="$emit('logout')">
           <AppIcon name="log-out" :size="16" /> {{ t('Выйти', 'Sign out') }}
@@ -40,5 +51,7 @@ const t = (ru: string, en: string) => i18n.locale === 'en' ? en : ru;
 .account-row.sign-out svg {color:var(--bad);}
 .account-row.sign-out:hover {color:var(--bad);background:var(--bad-soft);}
 hr {margin:0 6px;border:0;border-top:1px solid var(--line);}
+.year-link { line-height:1.28; text-align:left; white-space:normal; min-height:54px }
+.year-link small { display:block; color:var(--ink-2); font-size:12px; margin-top:3px; font-weight:400 }
 </style>
 

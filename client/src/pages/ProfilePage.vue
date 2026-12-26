@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import {
   GAME_MODES,
@@ -19,6 +19,12 @@ import FeedbackLink from "../components/FeedbackLink.vue";
 import ModeTabs from "../components/ModeTabs.vue";
 import MatchCard from "../components/MatchCard.vue";
 import GameReplayModal from "../components/GameReplayModal.vue";
+import { useCollection } from '../collection/store';
+import { useCabinet } from '../collection/cabinet';
+import ProfileShowcase from '../collection/ProfileShowcase.vue';
+import PublicCollection from '../collection/PublicCollection.vue';
+import CabinetDialog from '../collection/CabinetDialog.vue';
+import PrizeNotice from '../collection/PrizeNotice.vue';
 const route = useRoute();
 const auth = useAuthStore();
 const settings = useSettingsStore();
@@ -41,6 +47,19 @@ const mode = ref<GameMode>(
     : "team",
 );
 const profile = ref<ProfilePayload | null>(null);
+const collection = useCollection();
+const shelf = useCabinet(profile);
+const cabinet = ref<InstanceType<typeof CabinetDialog> | null>(null);
+let opened = false;
+watch(shelf, async record => {
+  if (!record?.mine || opened || !route.query.piece) return;
+  const piece = record.pieces.find(p => p.grade && p.id === Number(route.query.piece));
+  if (piece) {
+    opened = true;
+    await nextTick();
+    await cabinet.value?.open(piece);
+  }
+});
 const error = ref("");
 const loading = ref(true);
 const replayId = ref<number | null>(null);
@@ -98,7 +117,14 @@ const sparkPath = computed(() => {
 </script>
 <template>
   <div class="profile">
-    <header class="panel profile-head">
+    <template v-if="shelf && profile">
+      <PrizeNotice v-if="shelf.mine" place="profile" :open-piece="piece => cabinet?.open(piece)" />
+      <ProfileShowcase :user="profile.user" :record="shelf" @inspect="cabinet?.open($event)" />
+      <PublicCollection v-if="!shelf.mine && shelf.remaining.length" :pieces="shelf.remaining" @inspect="cabinet?.open($event)" />
+      <CabinetDialog ref="cabinet" :key="profile.user.id + '-' + shelf.mine + '-' + i18n.locale" :pieces="shelf.pieces"
+        :pinned="shelf.pinned" :player="profile.user.username" :mine="shelf.mine" :total="shelf.total" @save="collection.savePins" />
+    </template>
+    <header v-else class="panel profile-head">
       <h1>{{ route.params.username }}</h1>
       <span v-if="profile?.user.isGuest" class="badge">{{
         en ? "Guest" : "Гость"

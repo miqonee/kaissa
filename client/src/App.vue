@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import BrandMark from './components/BrandMark.vue';
 import GuestNotice from './components/GuestNotice.vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from './stores/auth';
 import { useThemeStore } from './stores/theme';
@@ -15,6 +15,10 @@ import AccountMenu from './components/AccountMenu.vue';
 import MyTableControl from './components/MyTableControl.vue';
 import { useMyTableStore } from './stores/myTable';
 
+import PrizeNotice from './collection/PrizeNotice.vue';
+import { useCollection } from './collection/store';
+const YearCards = defineAsyncComponent(() => import('./collection/YearCards.vue'));
+const collection = useCollection();
 const auth = useAuthStore();
 const theme = useThemeStore();
 const conn = useConnectionStore();
@@ -24,6 +28,22 @@ const route = useRoute(), table = useMyTableStore();
 const desktopSpot = ref<HTMLElement | null>(null), phoneSpot = ref<HTMLElement | null>(null);
 const compact = ref(false), gameBar = ref(false);
 const target = computed(() => gameBar.value && table.gameHost ? table.gameHost : compact.value ? phoneSpot.value : desktopSpot.value);
+const freeHome = computed(() => !!collection.uid && route.name === 'home' && table.connected && table.snapshot.state.phase === 'none');
+watch([freeHome, () => collection.uid, () => table.connected], () => {
+  if (freeHome.value || (collection.uid && table.connected && !collection.mine &&
+    table.snapshot.state.phase === 'none' && route.name !== 'game' && !route.path.startsWith('/players/'))) {
+    void collection.refresh();
+  }
+}, { immediate: true });
+watch(() => table.snapshot.state.phase, phase => {
+  if (phase !== 'none') collection.close();
+});
+watch(() => route.fullPath, () => collection.close());
+function onReturn() {
+  if (collection.uid && !document.hidden && (freeHome.value || route.path.startsWith('/players/'))) void collection.refresh();
+}
+onMounted(() => document.addEventListener('visibilitychange', onReturn));
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onReturn));
 let media: MediaQueryList[] = [];
 function measure() {
   compact.value = media[0]?.matches ?? false;
@@ -91,6 +111,7 @@ const connLabel = computed(() => {
             <AppIcon name="crown" :size="18" />
             <span>{{ i18n.t.nav.admin }}</span>
           </router-link>
+          <PrizeNotice v-if="freeHome && collection.mine?.pending.length" place="header" />
         </nav>
         <span ref="phoneSpot" class="my-table-phone" />
 
@@ -120,6 +141,7 @@ const connLabel = computed(() => {
 
     <Teleport v-if="target" :to="target"><MyTableControl /></Teleport>
 
+    <YearCards v-if="collection.yearOpen && collection.mine?.season && table.snapshot.state.phase === 'none'" />
     <main class="page">
       <GuestNotice v-if="$route.name !== 'login' && $route.name !== 'game'" class="ym-disable-clickmap" compact />
       <router-view :key="$route.fullPath" />

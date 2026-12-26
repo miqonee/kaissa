@@ -506,6 +506,20 @@ td strong.player-name {
   padding: var(--modal-pad);
 }
 
+/* The rematch action stays in reach when the result contains awards or long player names. */
+.modal.result-modal {
+  max-height: 92dvh;
+  overflow: hidden;
+}
+.result-modal > .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-height: 440px) {
+  .result-modal > .modal-foot { max-height: 42dvh; overflow-y: auto; }
+}
+
 .modal-body.flush {
   padding: 0;
 }

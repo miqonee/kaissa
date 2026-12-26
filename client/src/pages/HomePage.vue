@@ -17,6 +17,16 @@ import { useI18n } from '../stores/i18n';
 import AppIcon from '../components/AppIcon.vue';
 import { usePageSeo } from '../composables/useSeo';
 
+import YearInvitation from '../collection/YearInvitation.vue';
+import { useCollection } from '../collection/store';
+import { useMyTableStore } from '../stores/myTable';
+
+const table = useMyTableStore();
+const collection = useCollection();
+const invite = computed(() => {
+  const season = collection.mine?.season;
+  return table.connected && table.snapshot.state.phase === 'none' && season && !season.hidden ? season : null;
+});
 const i18n = useI18n();
 
 const router = useRouter();
@@ -150,7 +160,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
 </script>
 
 <template>
-  <div class="home">
+  <div class="home" :class="{ offering: invite }">
     <section class="home-banner" :aria-label="i18n.t.home.quickStartChip">
       <div class="banner-intro">
         <h1 ref="homeTitle" tabindex="-1">{{ seoPages['/'][i18n.locale].heading }}</h1>
@@ -169,6 +179,9 @@ function lobbyRosterTitle(l: LobbySummary): string {
         @retry="loadLobbies"
       />
     </div>
+
+    <YearInvitation v-if="invite" :year="invite.year" :step="invite.step" @show="collection.yearOpen = true"
+      @hide="collection.saveYear(invite.step, true)" />
 
     <div class="home-grid">
       <div class="lobbies-col">
@@ -449,5 +462,11 @@ function lobbyRosterTitle(l: LobbySummary): string {
   .join-input { flex: 1; }
   .lobby-card { flex-direction: column; align-items: stretch; }
   .lobby-card-meta { justify-content: space-between; }
+}
+.offering { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; }
+@media(min-width:1110px) {
+  .offering { grid-template-columns:minmax(0,1fr) auto; }
+  .offering .invitation { grid-area:1/2; align-self:stretch; }
+  .offering .play-panel,.offering .home-grid { grid-column:1/-1; }
 }
 </style>

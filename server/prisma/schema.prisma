@@ -30,6 +30,7 @@ model User {
   modeRatings    ModeRating[]
   feedback       FeedbackThread[]
   feedbackPosts  FeedbackMessage[]
+  collection     PlayerCollection?
 
   @@index([rating])
   @@index([isBot])
@@ -109,6 +110,7 @@ model GameParticipant {
   guestRatingAfter Int?
   wasGuest      Boolean @default(false)
   geoStartCounted Boolean @default(false)
+  collectionCounted Boolean @default(false)
   seat          Int?
   score         Int?
   place         Int?
@@ -193,4 +195,30 @@ model FeedbackMessage {
 
   @@id([threadId, seq])
   @@index([authorId])
+}
+
+// Completed participations are the durable work queue. Progress and the per-level
+// grants are committed together, never on the move / rematch critical path.
+model PlayerCollection {
+  userId    Int      @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  progress  Json     @default("{}")
+  pinned    Int[]    @default([])
+  recapYear Int?
+  recapStep Int      @default(0)
+  recapHidden Boolean @default(false)
+  grants    PieceGrant[]
+}
+
+model PieceGrant {
+  userId     Int
+  collection PlayerCollection @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  piece      Int
+  grade      Int
+  gameId     Int
+  earnedAt   DateTime
+  seenAt     DateTime?
+  version    Int      @default(1)
+
+  @@id([userId, piece, grade])
 }

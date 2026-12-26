@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrizeNotice from "../collection/PrizeNotice.vue";
 import MyTableGameHost from '../components/MyTableGameHost.vue';
 import RematchAction from '../components/RematchAction.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -748,6 +749,8 @@ onBeforeUnmount(() => {
           <div class="headline-box">
             <h3>{{ resultHeadline() }}</h3>
           </div>
+          <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
+            place="result" :game-id="state.gameId" />
           <MatchCard
             :game="{
               ...state,
@@ -762,16 +765,16 @@ onBeforeUnmount(() => {
             v-if="isParticipant"
             :save-guest-rating="state.participants.some(p => p.userId === auth.user?.id && p.guestRatingAfter != null)"
           />
-          <div class="modal-actions">
-            <RematchAction v-if="isParticipant" :game-id="gameId" />
-            <button v-if="canViewArchive" @click="showResult = false; showReplay = true">
-              <AppIcon name="play" :size="14" />
-              {{ i18n.locale === 'en' ? 'Replay' : 'Смотреть повтор' }}
-            </button>
-            <router-link to="/" class="button ghost">
-              {{ i18n.locale === 'en' ? 'To Lobby' : 'К столам' }}
-            </router-link>
-          </div>
+        </div>
+        <div class="modal-foot">
+          <RematchAction v-if="isParticipant" :game-id="gameId" />
+          <button v-if="canViewArchive" @click="showResult = false; showReplay = true">
+            <AppIcon name="play" :size="14" />
+            {{ i18n.locale === 'en' ? 'Replay' : 'Смотреть повтор' }}
+          </button>
+          <router-link to="/" class="button ghost">
+            {{ i18n.locale === 'en' ? 'To Lobby' : 'К столам' }}
+          </router-link>
         </div>
       </div>
     </div>
@@ -1001,13 +1004,6 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
-.modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap-xs);
-  justify-content: flex-end;
-  margin-top: var(--gap-s);
-}
 
 @media (max-width: 768px) {
   .board-stage {

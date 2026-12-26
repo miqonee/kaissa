@@ -1176,3 +1176,4 @@ export function modeGuide(mode: GameMode, locale = 'ru') {
   return { name: modeLabel(mode, locale), summary: en ? info.shortEn ?? fallback[mode] ?? info.short : info.short,
     board: details[0], players: details[1], goal: details[2], rules: en ? info.rulesEn ?? [] : info.rules, path: modeRulesPath(mode) };
 }
+export * from './collection.js';

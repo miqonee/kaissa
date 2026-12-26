@@ -1,0 +1,237 @@
+#ceremony {
+  width: min(540px, calc((100dvh - 26px) * 0.65), calc(100vw - 24px));
+  margin: auto;
+  min-width: 0;
+  border: 1px solid #e8c07788;
+  background: #081f1c;
+  box-shadow:
+    0 12px 110px #000a,
+    0 0 52px #eac57818;
+  max-height: calc(100dvh - 16px);
+  border-radius: 24px;
+  color: var(--txt);
+  overscroll-behavior: contain;
+}
+#ceremony::backdrop {
+  background: #04110fee;
+  backdrop-filter: blur(11px);
+}
+#ceremony .theatre {
+  position: relative;
+}
+#ceremony .theatre canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 540/702;
+}
+#ceremony .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(100%);
+}
+#ceremony .theatre:after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  pointer-events: none;
+  border: 1px solid #e7bd6940;
+  border-radius: 17px;
+}
+#ceremony .theatre button {
+  position: relative;
+  z-index: 1;
+}
+#ceremony .theatre #leave,
+#ceremony .player-controls button:not(.primary) {
+  border: 1px solid #ffefce33;
+  border-radius: 50%;
+  width: 43px;
+  height: 43px;
+  color: #ffe9bb;
+}
+#ceremony .theatre #leave {
+  position: absolute;
+  right: 13px;
+  top: 13px;
+  width: 37px;
+  height: 37px;
+}
+#ceremony .theatre #leave:hover,
+#ceremony .player-controls button:not(.primary):hover {
+  background: #ffde831c;
+}
+#ceremony .theatre #leave .icon {
+  width: 18px;
+  height: 18px;
+}
+#ceremony .player-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 2px 6% 0;
+}
+#ceremony #finish {
+  width: 56%;
+  max-width: 245px;
+  background: linear-gradient(90deg, #ebbf6d, #ffe1a3, #efc878);
+  min-height: 45px;
+  padding: 10px 12px;
+}
+#ceremony #finish:hover {
+  filter: brightness(1.09);
+}
+#ceremony .scene-foot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0 17px;
+  font:
+    500 13px/1.3 Mono,
+    monospace;
+  color: #fbdc9a;
+}
+#ceremony .scene-foot > span {
+  width: 50px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e6bf6e77);
+}
+#ceremony .scene-foot > span:last-child {
+  transform: rotate(180deg);
+}
+#ceremony .theatre .preparing {
+  position: absolute;
+  inset: 0 0 15%;
+  display: none;
+  place-items: center;
+  text-align: center;
+  padding: 20px;
+  font:
+    700 26px/1.2 Spectral,
+    serif;
+  color: #ffdd97;
+}
+#ceremony.loading canvas {
+  opacity: 0;
+}
+#ceremony.loading .preparing {
+  display: grid;
+}
+@media (max-height: 680px), (max-width: 480px) {
+  #ceremony .player-controls {
+    gap: 9px;
+    padding-inline: 5%;
+  }
+  #ceremony .theatre #leave {
+    right: 7px;
+    top: 7px;
+    border-color: transparent;
+    width: 34px;
+    height: 34px;
+  }
+  #ceremony #finish {
+    font-size: 14px;
+    min-height: 40px;
+  }
+  #ceremony .scene-foot {
+    font-size: 12px;
+    padding: 10px 0 16px;
+  }
+  #ceremony .player-controls button:not(.primary) {
+    width: 39px;
+    height: 39px;
+  }
+}
+@media (orientation: landscape) and (max-height: 590px) {
+  #ceremony {
+    width: min(640px, 95vw);
+    max-height: 96dvh;
+  }
+  #ceremony .theatre {
+    display: grid;
+    grid-template-columns: auto 150px;
+    align-items: center;
+  }
+  #ceremony .theatre canvas {
+    height: min(95dvh, 520px);
+    justify-self: center;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
+  #ceremony .player-controls {
+    flex-wrap: wrap;
+    padding: 6px;
+    gap: 8px;
+  }
+  #ceremony #finish {
+    width: 100%;
+    order: -1;
+  }
+  #ceremony .scene-foot {
+    position: absolute;
+    right: 0;
+    width: 150px;
+    bottom: 6px;
+  }
+  #ceremony .theatre .preparing {
+    right: 150px;
+  }
+}
+
+html:has(#ceremony[open], .year-cards[open]) {
+  overflow: hidden;
+}
+#ceremony {
+  padding: 0;
+  --txt: #fff4db;
+  box-sizing: border-box;
+}
+#ceremony .icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#ceremony button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0;
+  box-shadow: none;
+}
+#ceremony button:not(.primary) {
+  background-color: transparent;
+}
+#ceremony button:not(.primary):hover {
+  background-color: #ffde831c;
+}
+#ceremony button:focus-visible {
+  outline: 2px solid #ffdc8a;
+  outline-offset: 2px;
+}
+#ceremony #finish {
+  color: #133326;
+  border-radius: 26px;
+  font: 600 15px/1.2 var(--font-ui);
+  padding: 11px 8px;
+  white-space: normal;
+  min-height: 44px;
+  border: none;
+}
+#ceremony .scene-foot {
+  font-family: var(--font-mono);
+}
+@media (max-width: 410px) {
+  #ceremony #finish {
+    font-size: 13px;
+  }
+}

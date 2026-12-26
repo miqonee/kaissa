@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { GAME_MODES, PIECES } from 'shared';
+import {
+  annualStats,
+  countMatch,
+  initialProgress,
+  levels,
+  seasonYear,
+  titles,
+  type Match,
+} from '../src/collection/rules.js';
+
+const end = Date.UTC(2026, 11, 14);
+function match(changes: Partial<Match> = {}): Match {
+  return {
+    id: 1,
+    mode: 'team',
+    status: 'finished',
+    result: '1-0',
+    reason: 'checkmate',
+    ratingKind: 'rated',
+    startedAt: new Date(end - 300000),
+    endedAt: new Date(end),
+    noClock: false,
+    baseMin: 3,
+    incSec: 0,
+    endBoardIndex: 0,
+    participants: [1, 2, 3, 4].map((userId) => ({
+      userId,
+      team: userId % 2 ? 1 : 2,
+      ratingBefore: userId % 2 ? 1200 : 1350,
+      place: null,
+      user: { isBot: false },
+    })),
+    moves: [1, 2, 3, 4].map((userId) => ({
+      userId,
+      boardIndex: 0,
+      from: 'a2',
+      to: 'a3',
+      promotion: null,
+      dropPiece: null,
+    })),
+    ...changes,
+  };
+}
+describe('player collection', () => {
+  it('uses inclusive cumulative thresholds, including all seven modes and the dependent cup', () => {
+    const p = initialProgress();
+    expect(levels(p).every((a) => a.grade === 0)).toBe(true);
+    for (let grade = 1; grade <= 3; grade++) {
+      for (const { id, key, goals } of PIECES.slice(0, -1)) {
+        const n = goals[grade - 1];
+        if (key === 'complete') continue;
+        if (key === 'modeWins') {
+          for (const m of GAME_MODES) p.modeWins[m] = n;
+          p.modeWins.double--;
+        } else p[key] = n - 1;
+        expect(levels(p)[id - 1].grade).toBe(grade - 1);
+        expect(levels(p)[15].grade).toBe(grade - 1);
+        if (key === 'modeWins') p.modeWins.double++;
+        else p[key]++;
+        expect(levels(p)[id - 1].grade).toBe(grade);
+      }
+      expect(levels(p)[15].grade).toBe(grade);
+    }
+  });
+
+  it('rejects unfinished games, short resignations, bots and participants who never moved', () => {
+    const p = initialProgress(),
+      mixed = match();
+    mixed.participants[3].user.isBot = true;
+    for (const g of [
+      mixed,
+      match({ status: 'active' }),
+      match({ status: 'abandoned' }),
+      match({ reason: 'resign' }),
+      match({ ratingKind: 'early-resign' }),
+      match({ moves: match().moves.slice(1) }),
+    ])
+      expect(countMatch(p, g, 1)).toBe(false);
+    expect(p.games).toBe(0);
+    expect(countMatch(p, match({ reason: 'resign', moves: Array(10).fill(match().moves[0]) }), 1)).toBe(true);
+    expect(countMatch(p, match(), 1)).toBe(true);
+    expect(p).toMatchObject({ games: 2, moves: 11, wins: 2, speedWins: 2, pairWins: 2, upsets: 2, teamGames: 2 });
+  });
+
+  it('uses the moving player, actual knight type and deciding board in bughouse', () => {
+    const p = initialProgress();
+    const move = match().moves[0];
+    const moves = [
+      { ...move, userId: 2, from: 'b8', to: 'c6' },
+      { ...move, from: 'd5', to: 'c6' },
+      { ...move, userId: 2, from: 'a2', to: 'a1', promotion: 'n' },
+      { ...move, from: 'b2', to: 'a1' },
+      { ...move, userId: 2, from: '-', to: 'c4', dropPiece: 'n' },
+      { ...move, from: 'b3', to: 'c4' },
+      { ...move, from: '-', to: 'c7', dropPiece: 'q' },
+      { ...move, boardIndex: 1, userId: 3, promotion: 'q' },
+    ];
+    countMatch(p, match({ mode: 'bughouse', moves }), 1);
+    expect(p).toMatchObject({ knightPasses: 2, dropMates: 1, games: 1, promotions: 0, moves: 4 });
+    for (const endBoardIndex of [1, null]) countMatch(p, match({ mode: 'bughouse', moves, endBoardIndex }), 1);
+    expect(p.dropMates).toBe(1);
+  });
+
+  it('counts rematches at fifteen minutes with swapped colours but not after intervening games', () => {
+    const p = initialProgress();
+    const next = match({ result: '0-1', startedAt: new Date(end + 900000), endedAt: new Date(end + 920000) });
+    next.participants.forEach((a) => (a.team = 3 - a.team));
+    countMatch(p, match({ result: '0-1' }), 1);
+    countMatch(p, next, 1);
+    expect(p.rematchWins).toBe(1);
+    for (const other of [
+      match({ status: 'abandoned' }),
+      match({ ratingKind: 'bots' }),
+      match({ result: '1/2-1/2' }),
+    ]) {
+      countMatch(p, match({ result: '0-1' }), 1);
+      countMatch(p, other, 1);
+      countMatch(p, next, 1);
+    }
+    expect(p.rematchWins).toBe(1);
+  });
+
+  it('uses Monday UTC, breaks win streaks on draws, recognizes first place, and ignores unrated upsets', () => {
+    const p = initialProgress();
+    for (const delta of [-1, 0, 100, 604800000, 2 * 604800000]) {
+      countMatch(
+        p,
+        match({
+          endedAt: new Date(end + delta),
+          result: delta === 100 ? '1/2-1/2' : '1-0',
+          incSec: 2,
+          ratingKind: 'guest',
+        }),
+        1,
+      );
+    }
+    expect(p).toMatchObject({ weekStreak: 4, winStreak: 2, wins: 4, upsets: 0, speedWins: 0 });
+    const game = match({ mode: 'four-player', result: 'ffa' });
+    game.participants[0].place = 1;
+    countMatch(p, game, 1);
+    expect(p).toMatchObject({ arenaWins: 1, teamGames: 5, wins: 5, upsets: 0 });
+  });
+
+  it('selects independently qualified titles in priority order starting at 20 games', () => {
+    const p = initialProgress(),
+      year = annualStats('UTC');
+    for (let i = 0; i < 20; i++) {
+      expect(titles(p, year)).toEqual([]);
+      countMatch(p, match({ startedAt: new Date(end + i * 86400000) }), 1, year);
+    }
+    expect(titles(p, year).map((t) => t.id)).toEqual([3, 8, 9]);
+  });
+  it('limits each release to December 26 through January 10 UTC', () => {
+    for (let year = 2025; year <= 2031; year++) {
+      const first = Date.UTC(year, 11, 26),
+        expires = Date.UTC(year + 1, 0, 11);
+      expect(seasonYear(new Date(first - 1))).toBe(null);
+      expect(seasonYear(new Date(first))).toBe(year);
+      expect(seasonYear(new Date(expires - 1))).toBe(year);
+      expect(seasonYear(new Date(expires))).toBe(null);
+    }
+  });
+});

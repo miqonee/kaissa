@@ -30,6 +30,7 @@ import {
   SEAT_COLORS,
   type DropPieceType,
 } from 'shared';
+import { collect } from '../collection/service.js';
 import { loadPlayerRatings, ratingKind, saveGameResult } from '../ratings/service.js';
 import { prisma } from '../prisma.js';
 import { captureGeographyStart } from '../geo/geography.js';
@@ -995,6 +996,14 @@ export class GamesManager {
     });
     for (const p of g.participants) if (!p.isBot) presence.tableChanged(p.uid);
     if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:end', { gameId: g.id, result });
+
+    // The committed participation remains pending if the process exits or this fails.
+    // Never delay game:end, rating settlement or a rematch for the collection.
+    if (!g.isDemo && !g.participants.some(p => p.isBot)) {
+      for (const p of g.participants) {
+        if (!p.isGuest) void collect(p.uid).catch(error => console.warn('[collection] Will retry on next read', error));
+      }
+    }
 
     setTimeout(() => { if (this.games.get(g.id) === g) this.games.delete(g.id); }, g.isDemo ? 10_000 : 30 * 60_000);
   }

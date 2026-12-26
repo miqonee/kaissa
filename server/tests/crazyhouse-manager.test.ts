@@ -1,4 +1,6 @@
+import { collect } from '../src/collection/service.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../src/collection/service.js', () => ({ collect: vi.fn(async () => {}) }));
 vi.mock('../src/ratings/service.js', async importOriginal => ({
   ...await importOriginal<typeof import('../src/ratings/service.js')>(),
   loadPlayerRatings: vi.fn(async players => players),
@@ -72,6 +74,9 @@ describe('Crazyhouse manager', () => {
     const states: any[] = [];
     (m as any).io = { to: () => ({ emit: (event: string, value: any) => { if (event === 'game:state') states.push(value); } }) };
     expect((await m.applyMove(id, 1, { boardIndex: 0, from: '-', to: 'f7', dropPiece: 'n' })).ok).toBe(true);
+    expect(collect).toHaveBeenCalledTimes(2);
+    expect(collect).toHaveBeenCalledWith(1);
+    expect(collect).toHaveBeenCalledWith(3);
     expect(states).toHaveLength(1); expect(states[0].status).toBe('finished'); expect(states[0].turnUserIds).toEqual([0]);
   });
   it('aborts game unrated if 30 seconds pass without a first move', async () => {

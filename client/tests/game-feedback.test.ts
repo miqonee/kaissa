@@ -19,7 +19,10 @@ vi.mock('../src/api/socket', () => {
   };
   return { getSocket: () => socket, onSocketResync: () => () => {}, resetSocket: vi.fn() };
 });
-vi.mock('../src/api/rest', () => ({ api: { get: vi.fn().mockResolvedValue({}) } }));
+vi.mock('../src/api/rest', () => ({
+  accountApi: (userId: number) => ({ get: vi.fn().mockResolvedValue({ userId, pending: [], season: null }) }),
+  api: { get: vi.fn().mockResolvedValue({}) },
+}));
 vi.mock('../src/utils/haptics', () => ({ vibrateMove: vi.fn() }));
 vi.mock('../src/composables/useSeo', () => ({ usePageSeo: vi.fn() }));
 vi.mock('../src/audio/sounds', () => ({ playMoveSound: vi.fn(), playCaptureSound: vi.fn(), playCheckSound: vi.fn(), playCastleSound: vi.fn(), playDropSound: vi.fn(), playQueenLossSound: vi.fn(), playGameEndSound: vi.fn() }));

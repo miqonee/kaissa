@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../src/collection/service.js', () => ({ collect: vi.fn(async () => {}) }));
 vi.mock('../src/ratings/service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/ratings/service.js')>()),
   loadPlayerRatings: vi.fn(async (players) => players),

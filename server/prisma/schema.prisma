@@ -215,7 +215,7 @@ model PieceGrant {
   collection PlayerCollection @relation(fields: [userId], references: [userId], onDelete: Cascade)
   piece      Int
   grade      Int
-  gameId     Int
+  gameId     Int? // No game link for a silent grant from aggregate history.
   earnedAt   DateTime
   seenAt     DateTime?
   version    Int      @default(1)

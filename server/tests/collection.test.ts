@@ -65,12 +65,11 @@ describe('player collection', () => {
     }
   });
 
-  it('rejects unfinished games, short resignations, bots and participants who never moved', () => {
+  it('rejects unfinished games, short resignations, bot accounts and participants who never moved', () => {
     const p = initialProgress(),
       mixed = match();
     mixed.participants[3].user.isBot = true;
     for (const g of [
-      mixed,
       match({ status: 'active' }),
       match({ status: 'abandoned' }),
       match({ reason: 'resign' }),
@@ -78,10 +77,67 @@ describe('player collection', () => {
       match({ moves: match().moves.slice(1) }),
     ])
       expect(countMatch(p, g, 1)).toBe(false);
+    expect(countMatch(p, mixed, 4)).toBe(false);
     expect(p.games).toBe(0);
     expect(countMatch(p, match({ reason: 'resign', moves: Array(10).fill(match().moves[0]) }), 1)).toBe(true);
     expect(countMatch(p, match(), 1)).toBe(true);
     expect(p).toMatchObject({ games: 2, moves: 11, wins: 2, speedWins: 2, pairWins: 2, upsets: 2, teamGames: 2 });
+  });
+
+  it('recovers ordinary activity at mixed tables without treating bots as partners or opponents', () => {
+    const p = initialProgress();
+    const mixed = match();
+    for (const seat of [2, 3]) {
+      mixed.participants[seat].user.isBot = true;
+      mixed.participants[seat].ratingBefore = seat === 2 ? 2000 : 800;
+    }
+    expect(countMatch(p, mixed, 1)).toBe(true);
+    expect(p).toMatchObject({ games: 1, wins: 1, speedWins: 1, teamGames: 0, pairWins: 0, upsets: 1 });
+    const practice = match({ ratingKind: 'bots' });
+    for (const seat of practice.participants.slice(1)) seat.user.isBot = true;
+    for (let i = 0; i < 44; i++) expect(countMatch(p, practice, 1)).toBe(true);
+    expect(p).toMatchObject({
+      games: 45,
+      moves: 45,
+      wins: 45,
+      byYear: { 2026: 45 },
+      speedWins: 1,
+      winStreak: 1,
+      modeWins: { team: 1 },
+      pairWins: 0,
+      teamGames: 0,
+      upsets: 1,
+    });
+    expect(levels(p)[0]).toMatchObject({ grade: 2, current: 45 });
+    expect(countMatch(p, match({ ratingKind: null, participants: practice.participants.slice(0, 1) }), 1)).toBe(
+      true,
+    );
+    expect(p).toMatchObject({ games: 46, wins: 46, speedWins: 1, winStreak: 1 });
+  });
+
+  it('does not turn saved counters into fictitious moves, streaks or dated games', () => {
+    const p = initialProgress({ games: 35, wins: 7, year: null });
+    expect(
+      levels(p)
+        .filter((a) => a.grade)
+        .map((a) => [a.id, a.grade]),
+    ).toEqual([
+      [1, 2],
+      [3, 1],
+    ]);
+    expect(p).toMatchObject({ moves: 0, byYear: {}, winStreak: 0, teamGames: 0 });
+    expect(Object.keys(p.byYear)).toHaveLength(0);
+    const year = annualStats();
+    for (const game of [
+      match({ status: 'abandoned' }),
+      match({ ratingKind: 'early-resign' }),
+      match({ moves: [] }),
+    ]) {
+      expect(countMatch(p, game, 1, year)).toBe(false);
+    }
+    expect(year).toMatchObject({ games: 2, wins: 2 });
+    expect(p).toMatchObject({ games: 35, wins: 7, byYear: { 2026: 2 } });
+    expect(titles(p, year)).toEqual([]);
   });
 
   it('uses the moving player, actual knight type and deciding board in bughouse', () => {

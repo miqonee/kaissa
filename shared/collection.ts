@@ -26,12 +26,14 @@ export type MyCollection = PublicCollection & {
   pieces: PieceProgress[];
   pending: AwardNotice[];
   moves: number;
+  unarchivedGames: number;
   season: null | { year: number; step: number; hidden: boolean; expires: number; now: number };
 };
 
 export type YearReview = {
   year: number;
   games: number;
+  recordedGames: number;
   moves: number;
   wins: number;
   bestStreak: number;

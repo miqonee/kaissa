@@ -17,32 +17,43 @@ export function yearCards(r: YearReview, en: boolean, character: number, pinned:
   const n = (value: number) => value.toLocaleString(en ? 'en-US' : 'ru-RU');
   const figure = (id: number) => `/collection/v1/trophies/${String(id).padStart(2, '0')}-3.png`;
   const trait = r.titles[character];
-  const cards = [
-    {
+  const partial = r.recordedGames < r.games;
+  const cards = [];
+  if (r.recordedGames) {
+    cards.push({
       title: t('Твои ходы', 'Your moves'),
       value: n(r.moves),
       images: [figure(2)],
-      note: t('Завершено партий', 'Games played') + '  ·  ' + n(r.games),
-    },
-    {
-      title: t('Твои победы', 'Your wins'),
-      value: n(r.wins),
-      images: [figure(3)],
-      note: t('Партий с напарником', 'Games with a partner') + '  ·  ' + n(r.teamGames),
-    },
-    {
+      note: partial
+        ? t('Партий с записью ходов', 'Games with move data') +
+          '  ·  ' +
+          n(r.recordedGames) +
+          t(' из ', ' of ') +
+          n(r.games)
+        : t('Завершено партий', 'Games played') + '  ·  ' + n(r.games),
+    });
+  }
+  cards.push({
+    title: t('Твои победы', 'Your wins'),
+    value: n(r.wins),
+    images: [figure(3)],
+    note: t('Завершено партий', 'Games played') + '  ·  ' + n(r.games),
+  });
+  if (r.bestStreak) {
+    cards.push({
       title: t('Лучшая серия', 'Best streak'),
       value: n(r.bestStreak),
       images: [figure(8)],
-      note: t('Побед подряд', 'Consecutive wins'),
-    },
-    {
+      note: t('Побед подряд против людей', 'Consecutive wins against people'),
+    });
+  }
+  if (r.clubGames)
+    cards.push({
       title: t('За досками клуба', 'Around the club'),
       value: n(r.clubGames),
       images: [figure(4)],
       note: t('Публичные партии. Ходов', 'Public matches. Moves') + '  ·  ' + n(r.clubMoves),
-    },
-  ];
+    });
   if (trait) {
     const [ru, english, id] = titles[trait.id - 1];
     const v = n(trait.value),
@@ -64,7 +75,7 @@ export function yearCards(r: YearReview, en: boolean, character: number, pinned:
       images: [figure(id)],
       note: explanations[trait.id - 1] + '  ·  ' + ([1, 4, 7].includes(trait.id) ? v : ratio),
     });
-  } else {
+  } else if (r.teamGames) {
     cards.push({
       title: t('За одной доской', 'Together'),
       value: n(r.teamGames),
@@ -83,7 +94,13 @@ export function yearCards(r: YearReview, en: boolean, character: number, pinned:
     title: t('Итоги года', 'Year in review'),
     value: n(r.games) + ' ' + games,
     images: pinned.length ? pinned : [figure(1)],
-    note: t('Побед', 'Wins') + ' · ' + n(r.wins) + '     ' + t('Ходов', 'Moves') + ' · ' + n(r.moves),
+    note:
+      t('Побед', 'Wins') +
+      ' · ' +
+      n(r.wins) +
+      (r.recordedGames
+        ? '     ' + (partial ? t('Ходов в архиве', 'Moves on record') : t('Ходов', 'Moves')) + ' · ' + n(r.moves)
+        : ''),
   });
   return cards;
 }

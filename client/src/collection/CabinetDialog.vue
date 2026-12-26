@@ -232,9 +232,14 @@ defineExpose({ open });
             <p v-if="mine" class="eligibility">
               {{
                 en
-                  ? 'Finish a game with human players and make at least one move. Resignations before 10 moves do not count.'
-                  : 'Заверши партию с людьми и сделай хотя бы один ход. Сдачи до 10 ходов не учитываются.'
+                  ? 'Games with bots count for basic achievements. Make at least one move. Resignations before 10 moves do not count.'
+                  : 'Для первых фигурок подходят и игры с ботами. Сделай хотя бы один ход. Сдачи до 10 ходов не учитываются.'
               }}
+              <span v-if="collection.mine?.unarchivedGames" class="carried">{{
+                en
+                  ? `Games without a replay (${collection.mine.unarchivedGames}) count towards games and wins only.`
+                  : `Партий без записи в архиве — ${collection.mine.unarchivedGames}. Для них учитываем только число партий и побед.`
+              }}</span>
             </p>
             <button
               type="button"
@@ -262,6 +267,10 @@ defineExpose({ open });
   </dialog>
 </template>
 <style scoped>
+.carried {
+  display: block;
+  margin-top: 4px;
+}
 .eligibility {
   grid-column: 1/-1;
   color: var(--text-muted);

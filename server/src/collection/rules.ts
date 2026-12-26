@@ -42,11 +42,16 @@ export type Match = {
   moves: Move[];
 };
 type Counts = Record<string, number>;
-export function initialProgress() {
+// Only the gap between the profile and the archive can seed lifetime totals.
+// Stored results do not prove any moves, partners, dates or winning streaks.
+export type History = { games: number; wins: number; year: number | null };
+export function initialProgress(history: History = { games: 0, wins: 0, year: null }) {
   return {
-    games: 0,
+    history,
+    priorGrades: {} as Counts,
+    games: history.games,
     moves: 0,
-    wins: 0,
+    wins: history.wins,
     teamGames: 0,
     pairWins: 0,
     promotions: 0,
@@ -58,7 +63,7 @@ export function initialProgress() {
     weekStreak: 0,
     upsets: 0,
     dropMates: 0,
-    byYear: {} as Counts,
+    byYear: (history.year === null ? {} : { [history.year]: history.games }) as Counts,
     modeWins: {} as Counts,
     pairs: {} as Counts,
     streak: 0,
@@ -78,7 +83,7 @@ export function levels(p: Progress) {
           ? pieces.map((a) => a.grade)
           : null;
     const value = key === 'complete' || key === 'modeWins' ? Math.min(...parts!) : p[key];
-    const grade = goals.filter((n) => n <= value).length;
+    const grade = Math.max(p.priorGrades[id] ?? 0, goals.filter((n) => n <= value).length);
     const next = goals[Math.min(2, grade)];
     pieces.push({
       id,
@@ -126,6 +131,8 @@ export function annualStats(zone?: string) {
   }
   return {
     clock,
+    games: 0,
+    wins: 0,
     nights: new Set<string>(),
     nightGames: 0,
     pocketGames: 0,
@@ -149,25 +156,31 @@ export function countMatch(
   const prev = p.loss;
   p.loss = null; // An intervening game, even an abandoned one, breaks a rematch.
   const mode = g.mode as GameMode;
-  if (
-    !GAME_MODES.includes(mode) ||
-    g.status !== 'finished' ||
-    !g.endedAt ||
-    g.ratingKind === 'bots' ||
-    g.ratingKind === 'early-resign' ||
-    (g.reason === 'resign' && g.moves.length < 10) ||
-    g.participants.length !== lobbyCapacity(mode) ||
-    g.participants.some((a) => a.user.isBot)
-  )
-    return false;
+  if (!GAME_MODES.includes(mode) || g.status !== 'finished' || !g.endedAt) return false;
   const me = g.participants.find((a) => a.userId === uid);
-  const own = g.moves.filter((m) => m.userId === uid);
-  if (!me || !own.length) return false;
+  if (!me || me.user.isBot) return false;
   const arena = isFreeForAll(mode);
   const won = arena ? me.place === 1 : g.result === (me.team === 1 ? '1-0' : '0-1');
+
+  // Personal year totals follow the profile. A short resignation or a game
+  // without a personal move must not unlock an achievement or a style.
+  inc(p.byYear, g.endedAt.getUTCFullYear());
+  if (year) {
+    year.games++;
+    if (won) year.wins++;
+  }
+  if (g.ratingKind === 'early-resign' || (g.reason === 'resign' && g.moves.length < 10)) return false;
+  const own = g.moves.filter((m) => m.userId === uid);
+  if (!own.length) return false;
   const allies = g.participants.filter((a) => a.team === me.team);
   const foes = g.participants.filter((a) => a.team !== me.team);
-  const partner = !arena && allies.find((a) => a !== me);
+  // Mixed tables can be rated. A bot filling a seat is not a human partner
+  // or opponent. In older archives retired bots may be missing altogether.
+  const partner = !arena && allies.find((a) => a !== me && !a.user.isBot);
+  const competitive =
+    g.ratingKind !== 'bots' &&
+    g.participants.length === lobbyCapacity(mode) &&
+    g.participants.some((a) => a !== me && (arena || a.team !== me.team) && !a.user.isBot);
   const ids = (players: Player[]) =>
     players
       .map((a) => a.userId)
@@ -175,10 +188,15 @@ export function countMatch(
       .join(',');
   const sides = `${mode}:${ids(allies)}/${ids(foes)}`;
   const elapsed = g.startedAt.getTime() - (prev?.end ?? 0);
-  const rematch = !arena && prev?.sides === sides && elapsed >= 0 && elapsed <= 900_000;
-  if (!arena && !won && (g.result === '0-1' || g.result === '1-0')) p.loss = { sides, end: g.endedAt.getTime() };
-  const average = (players: Player[]) => players.reduce((n, a) => n + a.ratingBefore, 0) / players.length;
+  const rematch = competitive && !arena && prev?.sides === sides && elapsed >= 0 && elapsed <= 900_000;
+  if (competitive && !arena && !won && (g.result === '0-1' || g.result === '1-0'))
+    p.loss = { sides, end: g.endedAt.getTime() };
+  const average = (players: Player[]) => {
+    const humans = players.filter((a) => !a.user.isBot);
+    return humans.reduce((n, a) => n + a.ratingBefore, 0) / humans.length;
+  };
   const underdog =
+    competitive &&
     !arena &&
     g.ratingKind === 'rated' &&
     g.participants.every((a) => Number.isFinite(a.ratingBefore)) &&
@@ -191,19 +209,18 @@ export function countMatch(
     p.weekStreak = Math.max(p.weekStreak, p.weeks);
   }
   p.games++;
-  inc(p.byYear, g.endedAt.getUTCFullYear());
   p.moves += own.length;
   p.promotions += own.filter((m) => m.promotion && !m.dropPiece).length;
   if (partner) p.teamGames++;
-  if (mode === 'bughouse') {
+  if (competitive && partner && mode === 'bughouse') {
     const rank = (g.shuffledRank ?? 'rnbqkbnr').toLowerCase();
     const knights = [...rank].flatMap((piece, i) =>
       piece === 'n' ? ['abcdefgh'[i] + '1', 'abcdefgh'[i] + '8'] : [],
     );
     p.knightPasses += knightPasses(g.moves, uid, knights);
   }
-  if (won) {
-    p.wins++;
+  if (won) p.wins++;
+  if (competitive && won) {
     inc(p.modeWins, mode);
     p.winStreak = Math.max(p.winStreak, ++p.streak);
     if (arena) p.arenaWins++;
@@ -219,15 +236,15 @@ export function countMatch(
         year?.mateDays.add(Math.floor(g.endedAt.getTime() / day));
       }
     }
-  } else p.streak = 0;
+  } else if (competitive) p.streak = 0;
   if (year) {
     inc(year.modes, mode);
     if (partner) inc(year.partners, partner.userId);
-    if (arena) year.arenaGames++;
+    if (competitive && arena) year.arenaGames++;
     if (fast) year.fast++;
     if (underdog) year.upsetGames++;
     if (rematch) year.rematches++;
-    if (hasPockets(mode)) year.pocketGames++;
+    if (competitive && hasPockets(mode)) year.pocketGames++;
     if (year.clock) {
       const [date, hour] = year.clock.format(g.startedAt).split(' ');
       if (+hour >= 22 || +hour < 4) {

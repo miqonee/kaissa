@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
         <button @click="load">{{ t('Повторить', 'Try again') }}</button>
       </p>
       <button
-        v-if="data && data.titles.length > 1 && page === 4"
+        v-if="data && data.titles.length > 1 && page === cards.length - 2"
         class="ghost another"
         @click="character = (character + 1) % data.titles.length"
       >

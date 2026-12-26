@@ -28,8 +28,9 @@ async function call(actor, path, status, body, claim = actor?.id) {
   if (status === 200) return res.json();
   await res.text();
 }
-async function match(endedAt, winner) {
-  const participants = people.slice(0, 2).map((u, i) => ({
+async function match(endedAt, winner, players = people.slice(0, 2), counted = false) {
+  const participants = players.map((u, i) => ({
+    collectionCounted: counted && !u.isBot,
     userId: u.id,
     team: i + 1,
     color: i ? 'b' : 'w',
@@ -50,7 +51,7 @@ async function match(endedAt, winner) {
       mode: 'crazyhouse',
       result: winner,
       reason: 'checkmate',
-      ratingKind: 'rated',
+      ratingKind: players.some((player) => player.isBot) ? 'bots' : 'rated',
       startedAt: new Date(endedAt.getTime() - 15000),
       endedAt,
       baseMin: 3,
@@ -60,6 +61,84 @@ async function match(endedAt, winner) {
     },
   });
   games.push(game.id);
+}
+
+async function checkOldProfiles() {
+  const now = new Date();
+  const year = now.getUTCFullYear() - (now.getUTCMonth() === 0 ? 1 : 0);
+  const createdAt = new Date(Date.UTC(year, 0, 1));
+  const updatedAt = new Date(Date.UTC(year, 0, 2));
+  const player = await db.user.create({
+    data: {
+      username: 'archive' + Date.now(),
+      wins: 8,
+      losses: 50,
+      createdAt,
+      updatedAt,
+      collection: { create: { progress: { games: 0, moves: 0 } } },
+    },
+  });
+  people.push(player);
+  const bot = await db.user.create({ data: { username: 'bot' + Date.now(), isBot: true } });
+  people.push(bot);
+  // 23 finished games marked as processed under v1, plus 35 without replays.
+  for (let i = 0; i < 23; i++) {
+    await match(new Date(+createdAt + 60000 * (i + 1)), i === 0 ? '1-0' : '0-1', [player, bot], true);
+  }
+  const snapshots = await Promise.all(Array.from({ length: 4 }, () => call(player, 'me', 200)));
+  for (const row of snapshots) {
+    assert.equal(row.unarchivedGames, 35);
+    assert.equal(row.moves, 46);
+    assert.equal(row.pieces[0].grade, 2);
+    assert.equal(row.pieces[0].current, 58);
+    assert.equal(row.pieces[2].current, 8);
+    assert.equal(row.pieces[7].current, 0);
+    assert.deepEqual(row.pending, []);
+  }
+  const data = await db.playerCollection.findUniqueOrThrow({ where: { userId: player.id } });
+  assert.equal(data.progress.byYear[year], 58);
+  const backfill = await db.pieceGrant.findMany({ where: { userId: player.id } });
+  assert.equal(backfill.length, 3);
+  assert(backfill.every((g) => g.seenAt && g.gameId === null));
+  if (snapshots[0].season) {
+    const review = await call(player, 'year?zone=UTC', 200);
+    assert.deepEqual(
+      [review.year, review.games, review.recordedGames, review.wins, review.moves],
+      [year, 58, 23, 8, 46],
+    );
+  }
+  // An older multi-year profile with no replays must retain awards and
+  // preferences but must never receive this year's results from a guess.
+  const legacy = await db.user.create({
+    data: {
+      username: 'older' + Date.now(),
+      wins: 3,
+      losses: 42,
+      createdAt: new Date('2018-01-01'),
+      updatedAt,
+      collection: {
+        create: {
+          progress: { winStreak: 3 },
+          pinned: [8],
+          recapHidden: true,
+          recapYear: year,
+          grants: { create: { piece: 8, grade: 1, earnedAt: createdAt, seenAt: updatedAt, gameId: 12345 } },
+        },
+      },
+    },
+  });
+  people.push(legacy);
+  const restored = await call(legacy, 'me', 200);
+  assert.deepEqual(restored.pinned, [8, 1, 3]);
+  assert.equal(restored.pieces[0].current, 45);
+  assert.equal(restored.moves, 0);
+  assert.equal(restored.season, null);
+  assert.deepEqual(restored.pending, []);
+  await call(legacy, 'pins', 200, { ids: [3, 8, 1] });
+  const retained = await db.playerCollection.findUniqueOrThrow({ where: { userId: legacy.id } });
+  assert.equal(retained.recapHidden, true);
+  assert.equal(retained.recapYear, year);
+  assert.equal(await db.pieceGrant.count({ where: { userId: legacy.id } }), 4);
 }
 
 try {
@@ -116,7 +195,10 @@ try {
     await call(a, 'year', 204, { year, hidden: true, step: 2 });
     assert.equal((await call(a, 'me', 200)).season.hidden, true);
   } else await call(a, 'year', 404);
-  console.log('Collection: backfill, concurrent reads, privacy, ownership, pins, acknowledgements and season OK');
+  await checkOldProfiles();
+  console.log(
+    'Collection: saved counters, v1 rebuild, mixed archive, backfill, concurrent reads, privacy, ownership, pins, acknowledgements and season OK',
+  );
 } finally {
   await db.game.deleteMany({ where: { id: { in: games } } });
   await db.user.deleteMany({ where: { id: { in: people.map((u) => u.id) } } });

@@ -16,10 +16,7 @@ const emit = defineEmits<{ show: []; hide: [] }>();
       <span class="timepiece"><img src="/collection/v1/clock.webp" alt="" /></span>
       <span class="facts">
         <strong id="annual-heading">{{ i18n.locale === 'ru' ? 'Твои итоги' : 'Your year' }} {{ year }}</strong>
-        <span v-if="step > 0"
-          >{{ i18n.locale === 'ru' ? 'Карточка' : 'Card' }} {{ step + 1 }}
-          {{ i18n.locale === 'ru' ? 'из' : 'of' }} 6</span
-        >
+        <span v-if="step > 0">{{ i18n.locale === 'ru' ? 'Карточка' : 'Card' }} {{ step + 1 }}</span>
         <span v-else>{{ i18n.locale === 'ru' ? 'Доступны по 10 января' : 'Through January 10' }}</span>
       </span>
       <span class="see"

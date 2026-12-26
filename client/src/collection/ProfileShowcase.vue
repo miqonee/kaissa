@@ -64,8 +64,8 @@ const size = computed(() => display.value.length);
           <dd>{{ format(user.wins) }}</dd>
         </div>
         <div v-if="record.mine">
-          <dt>{{ en ? 'My moves' : 'Мои ходы' }}</dt>
-          <dd>{{ format(record.moves) }}</dd>
+          <dt>{{ en ? 'Moves on record' : 'Ходы в архиве' }}</dt>
+          <dd>{{ record.moves ? format(record.moves) : '—' }}</dd>
         </div>
         <div v-else>
           <dt>{{ en ? 'Win rate' : 'Доля побед' }}</dt>

@@ -1,7 +1,16 @@
 import type { Prisma } from '@prisma/client';
 import type { MyCollection, PublicCollection, YearReview } from 'shared';
 import { prisma } from '../prisma.js';
-import { annualStats, countMatch, initialProgress, levels, seasonYear, titles, type Progress } from './rules.js';
+import {
+  annualStats,
+  countMatch,
+  initialProgress,
+  levels,
+  seasonYear,
+  titles,
+  type History,
+  type Progress,
+} from './rules.js';
 
 const batchSize = 48;
 const select = {
@@ -39,6 +48,41 @@ function progress(json: Prisma.JsonValue): Progress {
   return { ...initialProgress(), ...(json as Partial<Progress>) };
 }
 
+// Read the counters and the archive from a single snapshot. Subtract every
+// finished result, even a short resignation we will exclude from achievements.
+// A move, streak or date cannot be reconstructed from a lifetime counter.
+async function savedHistory(tx: Prisma.TransactionClient, userId: number): Promise<History> {
+  const [row] = await tx.$queryRaw<
+    {
+      games: number;
+      wins: number;
+      createdAt: Date;
+      updatedAt: Date;
+    }[]
+  >`
+    SELECT u.wins + u.losses + u.draws - count(g.id)::int AS games,
+      u.wins - count(*) FILTER (WHERE (g.result = '1-0' AND p.team = 1)
+        OR (g.result = '0-1' AND p.team = 2) OR (g.result = 'ffa' AND p.place = 1))::int AS wins,
+      u."createdAt", u."updatedAt"
+    FROM "User" u
+    LEFT JOIN "GameParticipant" p ON p."userId" = u.id
+    LEFT JOIN "Game" g ON g.id = p."gameId" AND g.status = 'finished'
+    WHERE u.id = ${userId}
+    GROUP BY u.id
+  `;
+  const games = Math.max(0, row.games);
+  const wins = Math.max(0, Math.min(games, row.wins));
+  // Every settlement updates User. Only attribute undated results when the
+  // account's full history at this snapshot fits in one UTC calendar year.
+  const joined = row.createdAt.getUTCFullYear();
+  const year = joined === row.updatedAt.getUTCFullYear() ? joined : null;
+  return { games, wins, year };
+}
+
+function needsHistory(json: Prisma.JsonValue) {
+  return !(json as Partial<Progress>).history;
+}
+
 // Settlement already commits status and moves before game:end. A finished,
 // uncounted participation is a durable job even if nobody is online. Serialize
 // by player, not by game, and never hold a lock while waiting for the browser.
@@ -46,34 +90,52 @@ async function processBatch(userId: number, launched: Date) {
   return prisma.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT "userId" FROM "PlayerCollection" WHERE "userId" = ${userId} FOR UPDATE`;
-      const row = await tx.playerCollection.findUniqueOrThrow({ where: { userId } });
+      const row = await tx.playerCollection.findUniqueOrThrow({ where: { userId }, select: { progress: true } });
+      const rebuild = needsHistory(row.progress);
+      if (rebuild) {
+        // v1 marked even skipped tables as processed. Invalidate once under
+        // the player lock. Later batches can resume after any interruption.
+        await tx.gameParticipant.updateMany({
+          where: { userId, collectionCounted: true },
+          data: { collectionCounted: false },
+        });
+      }
       const batch = await tx.gameParticipant.findMany({
         where: pending(userId),
         orderBy: byEnd,
         take: batchSize,
         select: { id: true, game: { select } },
       });
-      if (!batch.length) return false;
-      const p = progress(row.progress);
-      let before = levels(p);
+      if (!rebuild && !batch.length) return false;
+      const p = rebuild ? initialProgress(await savedHistory(tx, userId)) : progress(row.progress);
+      if (rebuild) {
+        // A replay can disappear or a newly included loss can split an old
+        // streak. Keep every awarded grade without inventing match facts.
+        const existing = await tx.pieceGrant.findMany({ where: { userId }, select: { piece: true, grade: true } });
+        for (const { piece, grade } of existing) p.priorGrades[piece] = Math.max(p.priorGrades[piece] ?? 0, grade);
+      }
+      let before = levels(rebuild ? initialProgress() : p);
       const grants: Prisma.PieceGrantCreateManyInput[] = [];
-      for (const { game } of batch) {
-        if (!countMatch(p, game, userId)) continue;
+      function record(gameId: number | null, earnedAt: Date) {
         const after = levels(p);
-        const earnedAt = game.endedAt!;
         for (const [i, a] of after.entries()) {
           for (let grade = before[i].grade + 1; grade <= a.grade; grade++) {
             grants.push({
               userId,
               piece: a.id,
               grade,
-              gameId: game.id,
+              gameId,
               earnedAt,
-              seenAt: earnedAt < launched ? launched : null,
+              version: 2,
+              seenAt: gameId === null || earnedAt < launched ? launched : null,
             });
           }
         }
         before = after;
+      }
+      if (rebuild) record(null, launched);
+      for (const { game } of batch) {
+        if (countMatch(p, game, userId)) record(game.id, game.endedAt!);
       }
       if (grants.length) await tx.pieceGrant.createMany({ data: grants, skipDuplicates: true });
       await tx.playerCollection.update({ where: { userId }, data: { progress: p } });
@@ -89,11 +151,15 @@ async function processBatch(userId: number, launched: Date) {
 
 const running = new Map<number, Promise<void>>();
 async function sync(userId: number) {
-  if (!(await prisma.playerCollection.findUnique({ where: { userId }, select: { userId: true } }))) {
+  const row = await prisma.playerCollection.findUnique({ where: { userId }, select: { progress: true } });
+  if (!row) {
     await prisma.playerCollection.createMany({ data: [{ userId }], skipDuplicates: true });
-  }
-  if (!(await prisma.gameParticipant.findFirst({ where: pending(userId), select: { id: true } }))) return;
-  const launch = await prisma.dataPatch.findUnique({ where: { key: 'player-collection-v1' } });
+  } else if (
+    !needsHistory(row.progress) &&
+    !(await prisma.gameParticipant.findFirst({ where: pending(userId), select: { id: true } }))
+  )
+    return;
+  const launch = await prisma.dataPatch.findUnique({ where: { key: 'player-collection-v2' } });
   while (await processBatch(userId, launch?.appliedAt ?? new Date(0))) {
     /* bounded transactions for older accounts */
   }
@@ -132,7 +198,10 @@ export async function loadCollection(userId: number, mine: boolean): Promise<Pub
     pinned,
     pieces,
     moves: p.moves,
-    pending: notices.map(({ piece, ...rest }) => ({ id: piece, ...rest })),
+    unarchivedGames: p.history.games,
+    pending: notices.flatMap(({ piece, grade, gameId }) =>
+      gameId === null ? [] : [{ id: piece, grade, gameId }],
+    ),
     season:
       year === null || !p.byYear[year]
         ? null
@@ -170,6 +239,10 @@ function clubTotals(year: number, range: { gte: Date; lt: Date }) {
 
 export async function recap(userId: number, year: number, zone?: string): Promise<YearReview> {
   const range = { gte: new Date(Date.UTC(year, 0)), lt: new Date(Date.UTC(year + 1, 0)) };
+  await collect(userId);
+  const row = await prisma.playerCollection.findUniqueOrThrow({ where: { userId }, select: { progress: true } });
+  const { history } = progress(row.progress);
+  const carried = history.year === year ? history : null;
   const p = initialProgress(),
     extra = annualStats(zone);
   let cursor: number | undefined;
@@ -187,9 +260,10 @@ export async function recap(userId: number, year: number, zone?: string): Promis
   }
   return {
     year,
-    games: p.games,
+    games: extra.games + (carried?.games ?? 0),
+    recordedGames: p.games,
     moves: p.moves,
-    wins: p.wins,
+    wins: extra.wins + (carried?.wins ?? 0),
     bestStreak: p.winStreak,
     teamGames: p.teamGames,
     titles: titles(p, extra),

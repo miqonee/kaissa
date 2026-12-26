@@ -999,9 +999,9 @@ export class GamesManager {
 
     // The committed participation remains pending if the process exits or this fails.
     // Never delay game:end, rating settlement or a rematch for the collection.
-    if (!g.isDemo && !g.participants.some(p => p.isBot)) {
+    if (!g.isDemo) {
       for (const p of g.participants) {
-        if (!p.isGuest) void collect(p.uid).catch(error => console.warn('[collection] Will retry on next read', error));
+        if (!p.isGuest && !p.isBot) void collect(p.uid).catch(error => console.warn('[collection] Will retry on next read', error));
       }
     }
 

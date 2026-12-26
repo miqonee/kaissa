@@ -87,7 +87,7 @@ watch(mode, () => {
       <button v-for="m in GAME_MODES" :key="m" :aria-pressed="mode === m" :class="{ primary: mode === m }" @click="mode = m">{{ modeLabel(m, i18n.locale) }}</button>
     </div>
     <div class="panel-body rating-rules">
-      <p>{{ en ? 'Totals include stored results that may not have an archived game. “In archive” counts only finished games for the selected mode. Choose a mode to see its Elo rating.' : 'Итоги могут включать сохранённые результаты без записи партии. «В архиве» показывает только завершённые партии для выбранного режима. Elo показывается по режимам.' }}</p>
+      <p>{{ en ? 'All finished games count, including games with bots and guests. “In archive” shows games with a saved record. Only rated games affect Elo.' : 'Считаем все завершённые партии, включая игры с ботами и гостями. «В архиве» — партии с сохранённой записью. На Elo влияют только рейтинговые игры.' }}</p>
     </div>
     <div ref="top" class="standings-start" tabindex="-1">
       <LeaderboardPager v-if="data && !error" :page="loading ? requestedPage : data.page" :page-size="data.pageSize" :total="data.total" @change="load" />
@@ -98,7 +98,7 @@ watch(mode, () => {
       </div>
       <p v-else-if="!data?.total" class="empty">
         {{ mode === 'all'
-          ? (en ? "No registered players yet." : "Пока нет зарегистрированных игроков.")
+          ? (en ? "No finished games yet." : "Пока нет завершённых партий.")
           : (en ? "No results in this mode yet." : "В этом режиме пока нет результатов.") }}
       </p>
     </div>

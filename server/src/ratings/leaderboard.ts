@@ -39,16 +39,31 @@ export async function leaderboardPage(mode: Mode, query: { page?: unknown; sort?
   const direction = validSort && query.direction === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
 
   // Choose lifetime or mode counters before sorting. Old results may outlive the archive.
+  const lifetime = Prisma.sql`${mode} = 'all' AND u.wins + u.losses + u.draws >=
+    COALESCE(MAX(r.wins + r.losses + r.draws), 0)`;
   const rows = await prisma.$queryRaw<StoredRow[]>(Prisma.sql`
-    WITH stats AS (SELECT u.id AS "userId", u.username, u.rating AS "legacyRating",
-      COALESCE(MAX(r.rating), 1200)::int AS rating,
+    WITH results AS (
+      -- Sum counters before joining individual games. Compare the three
+      -- sources (profile, modes and archive) without adding them together.
+      SELECT "userId", MAX(rating) AS rating,
+        SUM(wins + "trainingWins" + "carriedWins")::int AS wins,
+        SUM(losses + "trainingLosses" + "carriedLosses")::int AS losses,
+        SUM(draws + "trainingDraws" + "carriedDraws")::int AS draws,
+        SUM(wins + losses + draws)::int AS rated,
+        SUM("trainingWins" + "trainingLosses" + "trainingDraws")::int AS training,
+        BOOL_OR("carriedRating" IS NOT NULL) AS carried
+      FROM "ModeRating"
+      WHERE ${mode} = 'all' OR mode = ${mode}
+      GROUP BY "userId"
+    ), stats AS (SELECT u.id AS "userId", u.username, u.rating AS "legacyRating",
+      CASE WHEN ${mode} = 'all' THEN 1200 ELSE COALESCE(MAX(r.rating), 1200) END AS rating,
       COUNT(g.id)::int AS "archivedGames",
-      CASE WHEN ${mode} = 'all' THEN u.wins ELSE COALESCE(MAX(r.wins + r."trainingWins" + r."carriedWins"), 0) END::int AS "savedWins",
-      CASE WHEN ${mode} = 'all' THEN u.losses ELSE COALESCE(MAX(r.losses + r."trainingLosses" + r."carriedLosses"), 0) END::int AS "savedLosses",
-      CASE WHEN ${mode} = 'all' THEN u.draws ELSE COALESCE(MAX(r.draws + r."trainingDraws" + r."carriedDraws"), 0) END::int AS "savedDraws",
-      COALESCE(BOOL_OR(r."carriedRating" IS NOT NULL), false) AS "hasCarriedRating",
-      GREATEST(COALESCE(MAX(r.wins + r.losses + r.draws), 0), COUNT(g.id) FILTER (WHERE g."ratingKind" = 'rated'))::int AS "ratedGames",
-      COUNT(g.id) FILTER (WHERE g."ratingKind" IN (${Prisma.join(UNRATED_KINDS)}))::int AS "trainingGames",
+      CASE WHEN ${lifetime} THEN u.wins ELSE COALESCE(MAX(r.wins), 0) END AS "savedWins",
+      CASE WHEN ${lifetime} THEN u.losses ELSE COALESCE(MAX(r.losses), 0) END AS "savedLosses",
+      CASE WHEN ${lifetime} THEN u.draws ELSE COALESCE(MAX(r.draws), 0) END AS "savedDraws",
+      ${mode} <> 'all' AND COALESCE(BOOL_OR(r.carried), false) AS "hasCarriedRating",
+      GREATEST(MAX(r.rated), COUNT(g.id) FILTER (WHERE g."ratingKind" = 'rated'))::int AS "ratedGames",
+      GREATEST(MAX(r.training), COUNT(g.id) FILTER (WHERE g."ratingKind" IN (${Prisma.join(UNRATED_KINDS)})))::int AS "trainingGames",
       COUNT(g.id) FILTER (WHERE g."ratingKind" IS NULL)::int AS "legacyGames",
       COUNT(g.id) FILTER (WHERE (g.result = '1-0' AND p.team = 1) OR (g.result = '0-1' AND p.team = 2) OR (g.result = 'ffa' AND p.place = 1))::int AS wins,
       COUNT(g.id) FILTER (WHERE (g.result = '1-0' AND p.team = 2) OR (g.result = '0-1' AND p.team = 1) OR (g.result = 'ffa' AND p.place > 1))::int AS losses,
@@ -57,7 +72,7 @@ export async function leaderboardPage(mode: Mode, query: { page?: unknown; sort?
     LEFT JOIN "GameParticipant" p ON p."userId" = u.id
     LEFT JOIN "Game" g ON g.id = p."gameId" AND g.status = 'finished'
       AND (${mode} = 'all' OR g.mode = ${mode})
-    LEFT JOIN "ModeRating" r ON r."userId" = u.id AND r.mode = ${mode}
+    LEFT JOIN results r ON r."userId" = u.id
     WHERE NOT u."isBot" AND NOT u."isGuest"
     GROUP BY u.id
     ), counted AS (
@@ -72,7 +87,7 @@ export async function leaderboardPage(mode: Mode, query: { page?: unknown; sort?
         CASE WHEN saved > "archivedGames" THEN "savedDraws" ELSE draws END AS draws,
         CASE WHEN saved > "archivedGames" THEN "savedLosses" ELSE losses END AS losses
       FROM counted
-      WHERE ${mode} = 'all' OR "archivedGames" > 0 OR saved > 0 OR "hasCarriedRating"
+      WHERE "archivedGames" > 0 OR saved > 0
     ), ranked AS (
       -- Compute positions before applying user-selected order, using rank to break ties.
       SELECT *, ROW_NUMBER() OVER (ORDER BY

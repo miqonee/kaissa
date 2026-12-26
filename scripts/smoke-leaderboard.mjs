@@ -70,10 +70,10 @@ try {
   const suffix = i => ({ 90: '-A', 91: '_a', 92: '.2', 93: '02' })[i] ?? i;
   let count = 0;
   for (const n of [1, 99, 100, 101, 201, 207]) {
-    await db.user.createMany({ data: Array.from({ length: n - count }, (_, i) => ({ username: prefix + suffix(count + i + 1) })) });
+    await db.user.createMany({ data: Array.from({ length: n - count }, (_, i) => ({ username: prefix + suffix(count + i + 1), draws: 1 })) });
     count = n;
     const rows = await pages('all', n);
-    assert(rows.every((r, i) => r.totalGames === 0 && r.rank === i + 1 && (!i || r.userId > rows[i - 1].userId)));
+    assert(rows.every((r, i) => r.totalGames === 1 && r.rank === i + 1 && (!i || r.userId > rows[i - 1].userId)));
     const last = await get('all', { page: 999999 });
     assert.equal(last.page, Math.ceil(n / 100));
     assert.deepEqual(last.leaderboard.at(-1), rows.at(-1));
@@ -81,6 +81,8 @@ try {
   for (const page of ['0', '-2', '1.5', 'xyz', '99999999999999999999']) assert.equal((await get('all', { page })).page, 1);
   const players = await db.user.findMany({ where: { isBot: false, isGuest: false }, orderBy: { id: 'asc' } });
   const [zero, aborted, historical, early, carried, practice, ...rated] = players;
+  await db.user.updateMany({ where: { id: { in: players.map(p => p.id) } }, data: { draws: 0 } });
+  assert.equal((await get()).total, 0, 'Registration alone must not create a ranked row');
   await game(aborted.id, 'bots', 'abandoned');
   await game(historical.id, 'bots');
   await db.user.update({ where: { id: historical.id }, data: { wins: 21, losses: 3, draws: 7 } });
@@ -91,13 +93,18 @@ try {
   await db.modeRating.createMany({ data: rated.map(({ id }, i) => ({
     userId: id, mode: 'team', rating: 1240 - i % 13, wins: 1 + i % 5, draws: i % 7, losses: i % 3, trainingWins: i % 2,
   })) });
-  const all = await pages('all', count);
+  const all = await pages('all', count - 3);
   assert.deepEqual([all[0].userId, all[0].totalGames, all[0].unarchivedGames, all[0].wins], [historical.id, 31, 30, 21]);
-  assert.deepEqual(ids(all.slice(0, 4)), [historical.id, practice.id, early.id, zero.id]);
+  assert(!ids(all).some(id => [zero.id, aborted.id, carried.id].includes(id)));
+  assert(all.every(row => row.totalGames > 0));
+  const training = all.find(row => row.userId === practice.id);
+  assert.deepEqual([training.totalGames, training.trainingGames, training.ratedGames], [2, 2, 0]);
+  const countersOnly = all.find(row => row.userId === rated[1].id);
+  assert.deepEqual([countersOnly.totalGames, countersOnly.trainingGames, countersOnly.ratedGames], [5, 1, 4]);
   assert.deepEqual(Object.keys(all[0]).sort(), ['userId', 'username', 'rank', 'rating', 'legacyRating', 'wins', 'draws',
     'losses', 'hasRating', 'ratedGames', 'trainingGames', 'legacyGames', 'totalGames', 'unarchivedGames', 'provisional'].sort());
-  const team = await pages('team', count - 2);
-  assert.equal(team[0].userId, carried.id);
+  const team = await pages('team', count - 3);
+  assert(!ids(team).includes(carried.id));
   assert.equal(team[0].hasRating, true);
   assert(!ids(team).includes(zero.id) && !ids(team).includes(aborted.id));
   const resign = team.find(r => r.userId === early.id);

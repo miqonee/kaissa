@@ -208,6 +208,19 @@ describe('player collection', () => {
     }
     expect(titles(p, year).map((t) => t.id)).toEqual([3, 8, 9]);
   });
+  it('groups recorded games in local time and pairs wins with the actual teammate', () => {
+    const year = annualStats('Asia/Novosibirsk');
+    const p = initialProgress();
+    countMatch(p, match({ startedAt: new Date('2026-10-01T16:55:00Z') }), 1, year);
+    countMatch(p, match({ startedAt: new Date('2026-10-01T17:05:00Z'), result: '0-1' }), 1, year);
+    countMatch(p, match({ moves: [] }), 1, year);
+    expect(year.days).toEqual(new Set(['2026-10-01', '2026-10-02']));
+    expect([year.hours[23], year.hours[0], year.nights.size]).toEqual([1, 1, 1]);
+    expect(year.partners).toEqual({ 3: 2 });
+    expect(year.duoWins).toEqual({ 3: 1 });
+    expect([year.games, p.games]).toEqual([3, 2]);
+  });
+
   it('limits each release to December 26 through January 10 UTC', () => {
     for (let year = 2025; year <= 2031; year++) {
       const first = Date.UTC(year, 11, 26),

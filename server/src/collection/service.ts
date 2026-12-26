@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { MyCollection, PublicCollection, YearReview } from 'shared';
+import { GAME_MODES, type MyCollection, type PublicCollection, type YearReview } from 'shared';
 import { prisma } from '../prisma.js';
 import {
   annualStats,
@@ -215,26 +215,33 @@ export async function loadCollection(userId: number, mine: boolean): Promise<Pub
   };
 }
 
-// Club cards only use games explicitly approved for public analytics.
-let club: { year: number; until: number; data: Promise<{ clubGames: number; clubMoves: number }> } | undefined;
-function clubTotals(year: number, range: { gte: Date; lt: Date }) {
-  if (club && club.year === year && club.until > Date.now()) return club.data;
-  const data = prisma.$queryRaw<{ clubGames: number; clubMoves: number }[]>`
-    SELECT count(*)::int AS "clubGames", coalesce(sum(m.n),0)::int AS "clubMoves"
-    FROM "Game" g
-    CROSS JOIN LATERAL (SELECT count(*) n FROM "GameMove" WHERE "gameId" = g.id) m
-    WHERE g.status = 'finished' AND g."analyticsPublic" AND g."endedAt" >= ${range.gte} AND g."endedAt" < ${range.lt}
-      AND coalesce(g."ratingKind",'') NOT IN ('bots','early-resign') AND m.n > 0
-      AND (g.reason IS DISTINCT FROM 'resign' OR m.n >= 10)
-      AND NOT EXISTS (SELECT 1 FROM "GameParticipant" gp JOIN "User" u ON u.id = gp."userId" WHERE gp."gameId" = g.id AND u."isBot")
-  `
-    .then((rows) => rows[0])
-    .catch((error) => {
-      club = undefined;
-      throw error;
-    });
-  club = { year, until: Date.now() + 300_000, data };
-  return data;
+// A replay may be gone while the player's dated rating ledger still exists.
+async function yearRating(userId: number, range: { gte: Date; lt: Date }) {
+  const [rating] = await prisma.$queryRaw<NonNullable<YearReview['rating']>[]>`
+    WITH history AS (
+      SELECT mode, count(*) OVER w AS games,
+        first_value(value - delta) OVER w AS start, last_value(value) OVER w AS "end"
+      FROM "RatingHistory"
+      WHERE "userId" = ${userId} AND "gameId" IS NOT NULL AND mode IS NOT NULL
+        AND "createdAt" >= ${range.gte} AND "createdAt" < ${range.lt}
+      WINDOW w AS (PARTITION BY mode ORDER BY "createdAt", id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+    )
+    SELECT mode, games::int, start, "end" FROM history ORDER BY games DESC, mode LIMIT 1
+  `;
+  return rating && GAME_MODES.includes(rating.mode) ? rating : null;
+}
+
+async function yearPartner(stats: ReturnType<typeof annualStats>) {
+  const top = Object.entries(stats.partners)
+    .filter(([, n]) => n >= 2)
+    .sort((a, b) => b[1] - a[1])[0];
+  if (!top) return null;
+  const [id, games] = top;
+  const user = await prisma.user.findFirst({
+    where: { id: Number(id), isGuest: false, isBot: false },
+    select: { username: true },
+  });
+  return user ? { username: user.username, games, wins: stats.duoWins[id] ?? 0 } : null;
 }
 
 export async function recap(userId: number, year: number, zone?: string): Promise<YearReview> {
@@ -267,6 +274,10 @@ export async function recap(userId: number, year: number, zone?: string): Promis
     bestStreak: p.winStreak,
     teamGames: p.teamGames,
     titles: titles(p, extra),
-    ...(await clubTotals(year, range)),
+    activeDays: extra.days.size,
+    hours: extra.hours,
+    knightPasses: p.knightPasses,
+    duo: await yearPartner(extra),
+    rating: await yearRating(userId, range),
   };
 }

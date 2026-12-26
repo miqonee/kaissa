@@ -1,6 +1,6 @@
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
-import { type MyCollection } from 'shared';
+import { seasonYear, type MyCollection } from 'shared';
 import { ApiError, accountApi } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
@@ -14,9 +14,28 @@ export const useCollection = defineStore('collection', () => {
   const uid = computed(() => (auth.user && !auth.user.isGuest && !auth.user.isBot ? auth.user.id : null));
   const mine = shallowRef<MyCollection | null>(null);
   const yearOpen = ref(false);
+  // Guests have no personal collection. Keep their club entry seasonal even
+  // when the tab stays open over midnight. The API checks UTC independently.
+  const currentYear = ref(seasonYear(new Date()));
+  const clubYear = computed(() =>
+    auth.user && !auth.user.isBot ? (mine.value?.season?.year ?? currentYear.value) : null,
+  );
+  let rollover: number | undefined, expiration: number | undefined;
+  let closeScene: (() => void) | undefined;
+  function refreshDate() {
+    const now = new Date();
+    currentYear.value = seasonYear(now);
+    if (!clubYear.value) yearOpen.value = false;
+    const nextDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    rollover = window.setTimeout(refreshDate, nextDay - now.getTime());
+  }
+  if (typeof window !== 'undefined') refreshDate();
+  onScopeDispose(() => {
+    clearTimeout(rollover);
+    clearTimeout(expiration);
+  });
   let request = 0,
     sceneSession = 0;
-  let expiration: number | undefined, closeScene: (() => void) | undefined;
 
   function close() {
     sceneSession++;
@@ -24,7 +43,7 @@ export const useCollection = defineStore('collection', () => {
     yearOpen.value = false;
   }
   watch(
-    uid,
+    [uid, () => auth.user?.id],
     () => {
       request++;
       mine.value = null;
@@ -51,7 +70,7 @@ export const useCollection = defineStore('collection', () => {
           },
           Math.max(0, row.season.expires - row.season.now),
         );
-      } else yearOpen.value = false;
+      } else if (!clubYear.value) yearOpen.value = false;
     } catch (error) {
       if (token === request && error instanceof ApiError && [401, 403, 409].includes(error.status)) {
         mine.value = null;
@@ -116,5 +135,5 @@ export const useCollection = defineStore('collection', () => {
       .catch(failed);
     return writing;
   }
-  return { uid, mine, refresh, savePins, watchPrizes, close, yearOpen, saveYear };
+  return { uid, mine, clubYear, refresh, savePins, watchPrizes, close, yearOpen, saveYear };
 });

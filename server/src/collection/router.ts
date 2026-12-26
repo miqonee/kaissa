@@ -5,6 +5,7 @@ import { asyncRoute } from '../http/asyncRoute.js';
 import { prisma } from '../prisma.js';
 import { loadCollection, recap } from './service.js';
 import { seasonYear } from './rules.js';
+import { clubReview } from './club.js';
 
 export const collectionRouter = Router();
 const id = z.number().int().min(1).max(16);
@@ -28,6 +29,20 @@ collectionRouter.get(
     });
     if (!target) return void res.sendStatus(404);
     res.json(await loadCollection(target.id, false));
+  }),
+);
+// Signed-in guests and accounts without games can view the club deck too.
+collectionRouter.get(
+  '/club',
+  asyncRoute(async (req, res) => {
+    const year = seasonYear(new Date());
+    if (!year) return void res.sendStatus(404);
+    const user = await currentUser(req);
+    if (!user || user.isBot) return void res.sendStatus(403);
+    if (req.get('X-DuoChess-Player') !== String(user.id)) return void res.sendStatus(409);
+    const data = await clubReview(year);
+    if (seasonYear(new Date()) !== year) return void res.sendStatus(404);
+    res.json(data);
   }),
 );
 collectionRouter.use(

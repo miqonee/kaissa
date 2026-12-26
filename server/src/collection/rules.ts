@@ -135,6 +135,9 @@ export function annualStats(zone?: string) {
     wins: 0,
     nights: new Set<string>(),
     nightGames: 0,
+    days: new Set<string>(),
+    hours: Array<number>(24).fill(0),
+    duoWins: {} as Counts,
     pocketGames: 0,
     mateDays: new Set<number>(),
     rematches: 0,
@@ -239,18 +242,23 @@ export function countMatch(
   } else if (competitive) p.streak = 0;
   if (year) {
     inc(year.modes, mode);
-    if (partner) inc(year.partners, partner.userId);
+    if (partner) {
+      inc(year.partners, partner.userId);
+      if (won) inc(year.duoWins, partner.userId);
+    }
     if (competitive && arena) year.arenaGames++;
     if (fast) year.fast++;
     if (underdog) year.upsetGames++;
     if (rematch) year.rematches++;
     if (competitive && hasPockets(mode)) year.pocketGames++;
-    if (year.clock) {
-      const [date, hour] = year.clock.format(g.startedAt).split(' ');
-      if (+hour >= 22 || +hour < 4) {
-        year.nightGames++;
-        year.nights.add(String(Date.parse(date) - (+hour < 4 ? day : 0)));
-      }
+    const local = year.clock?.format(g.startedAt) ?? g.startedAt.toISOString();
+    const date = local.slice(0, 10);
+    const hour = Number(local.slice(11, 13));
+    year.days.add(date);
+    year.hours[hour]++;
+    if (year.clock && (hour >= 22 || hour < 4)) {
+      year.nightGames++;
+      year.nights.add(String(Date.parse(date) - (hour < 4 ? day : 0)));
     }
   }
   return true;
@@ -273,9 +281,4 @@ export function titles(p: Progress, s: Year) {
   return result;
 }
 
-export function seasonYear(now: Date) {
-  const year = now.getUTCFullYear();
-  if (now.getUTCMonth() === 11 && now.getUTCDate() >= 26) return year;
-  if (now.getUTCMonth() === 0 && now.getUTCDate() <= 10) return year - 1;
-  return null;
-}
+export { seasonYear } from 'shared';

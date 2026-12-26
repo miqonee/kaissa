@@ -1,3 +1,5 @@
+import type { GameMode } from './index.js';
+
 /** Stable IDs are persisted with grants and address the three artwork variants. */
 export const PIECES = [
   { id: 1, key: 'games', tier: 0, goals: [1, 25, 100] },
@@ -39,6 +41,26 @@ export type YearReview = {
   bestStreak: number;
   teamGames: number;
   titles: { id: number; value: number; total: number }[];
-  clubGames: number;
-  clubMoves: number;
+  activeDays: number;
+  hours: number[];
+  knightPasses: number;
+  duo: { username: string; games: number; wins: number } | null;
+  rating: { mode: GameMode; games: number; start: number; end: number } | null;
 };
+
+export type ClubReview = {
+  year: number;
+  games: number;
+  moves: number;
+  humanMoves: number;
+  players: number;
+  modes: { mode: GameMode; games: number }[];
+  record: { mode: GameMode; moves: number; day: string; minutes: number } | null;
+};
+
+export function seasonYear(now: Date) {
+  const year = now.getUTCFullYear();
+  if (now.getUTCMonth() === 11 && now.getUTCDate() >= 26) return year;
+  if (now.getUTCMonth() === 0 && now.getUTCDate() <= 10) return year - 1;
+  return null;
+}

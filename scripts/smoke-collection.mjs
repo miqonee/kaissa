@@ -1,13 +1,15 @@
 // Run against the migrated, local integration database and a running test server.
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
+import { prisma as db } from '../server/dist/prisma.js';
+import { seasonYear } from '../server/dist/collection/rules.js';
+import { clubReview } from '../server/dist/collection/club.js';
+import { recap } from '../server/dist/collection/service.js';
 
 const base = process.env.KAISSA_TEST_BASE_URL;
 const url = new URL(process.env.DATABASE_URL);
 assert(['localhost', '127.0.0.1'].includes(url.hostname) && url.pathname.includes('test'));
 assert(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base));
-const db = new PrismaClient();
 const people = [],
   games = [];
 
@@ -32,8 +34,8 @@ async function match(endedAt, winner, players = people.slice(0, 2), counted = fa
   const participants = players.map((u, i) => ({
     collectionCounted: counted && !u.isBot,
     userId: u.id,
-    team: i + 1,
-    color: i ? 'b' : 'w',
+    team: (i % 2) + 1,
+    color: i % 2 ? 'b' : 'w',
     boardIndex: 0,
     ratingBefore: 1200,
   }));
@@ -48,10 +50,14 @@ async function match(endedAt, winner, players = people.slice(0, 2), counted = fa
   const game = await db.game.create({
     data: {
       status: 'finished',
-      mode: 'crazyhouse',
+      mode: players.length === 4 ? 'team' : 'crazyhouse',
       result: winner,
       reason: 'checkmate',
-      ratingKind: players.some((player) => player.isBot) ? 'bots' : 'rated',
+      ratingKind: players.some((player) => player.isGuest)
+        ? 'guest'
+        : players.some((player) => player.isBot)
+          ? 'bots'
+          : 'rated',
       startedAt: new Date(endedAt.getTime() - 15000),
       endedAt,
       baseMin: 3,
@@ -61,6 +67,89 @@ async function match(endedAt, winner, players = people.slice(0, 2), counted = fa
     },
   });
   games.push(game.id);
+}
+
+async function checkClub() {
+  const [a, b, guest] = people;
+  const bot = people.find((u) => u.isBot);
+  const other = await db.user.create({ data: { username: 'otherBot' + Date.now(), isBot: true } });
+  people.push(other);
+  const at = new Date('2019-10-18T12:15:00Z');
+  await match(at, '1-0');
+  const first = games.at(-1);
+  await db.game.update({ where: { id: first }, data: { analyticsPublic: true } });
+  await match(at, '0-1');
+  const second = games.at(-1);
+  await db.ratingHistory.createMany({
+    data: [
+      { userId: a.id, gameId: first, mode: 'crazyhouse', delta: 12, value: 1212, createdAt: at },
+      {
+        userId: a.id,
+        gameId: second,
+        mode: 'crazyhouse',
+        delta: -13,
+        value: 1199,
+        createdAt: new Date(+at + 30000),
+      },
+      { userId: a.id, mode: 'crazyhouse', delta: 1, value: 1200, createdAt: new Date(+at + 40000) },
+    ],
+  });
+  // A private training game is longer than the public record.
+  await match(at, '1-0', [a, bot]);
+  await db.gameMove.create({
+    data: {
+      userId: bot.id,
+      gameId: games.at(-1),
+      boardIndex: 0,
+      ply: 5,
+      from: 'a7',
+      to: 'a6',
+      fenAfter: 'fixture',
+    },
+  });
+  await match(at, '1-0', [a, guest, b, bot]);
+  await match(at, '0-1', [a, guest, b, bot]);
+  await match(at, '1-0', [bot, other]);
+  await match(at, '1-0');
+  await db.game.update({ where: { id: games.at(-1) }, data: { status: 'abandoned' } });
+  await match(at, '1-0', [guest, bot]);
+  await db.gameMove.deleteMany({ where: { gameId: games.at(-1) } });
+  const data = await clubReview(2019);
+  assert.deepEqual(data, {
+    year: 2019,
+    games: 5,
+    players: 3,
+    moves: 21,
+    humanMoves: 18,
+    modes: [
+      { mode: 'crazyhouse', games: 3 },
+      { mode: 'team', games: 2 },
+    ],
+    record: { mode: 'crazyhouse', moves: 4, day: '2019-10-18', minutes: 0 },
+  });
+  assert.equal((await clubReview(2017)).record, null);
+  const own = await recap(a.id, 2019, 'UTC');
+  assert.deepEqual(own.rating, { mode: 'crazyhouse', start: 1200, end: 1199, games: 2 });
+  assert.deepEqual(own.duo, { username: b.username, games: 2, wins: 1 });
+  assert.equal(own.activeDays, 1);
+  assert.equal(own.hours[12], 5);
+  const year = seasonYear(new Date());
+  if (year) {
+    await call(null, 'club', 403);
+    await call(b, 'club', 409, undefined, a.id);
+    const shared = await call(guest, 'club', 200);
+    assert.deepEqual(await call(a, 'club', 200), shared);
+    assert.equal(shared.year, year);
+    assert.deepEqual(Object.keys(shared).sort(), [
+      'games',
+      'humanMoves',
+      'modes',
+      'moves',
+      'players',
+      'record',
+      'year',
+    ]);
+  } else await call(guest, 'club', 404);
 }
 
 async function checkOldProfiles() {
@@ -196,8 +285,9 @@ try {
     assert.equal((await call(a, 'me', 200)).season.hidden, true);
   } else await call(a, 'year', 404);
   await checkOldProfiles();
+  await checkClub();
   console.log(
-    'Collection: saved counters, v1 rebuild, mixed archive, backfill, concurrent reads, privacy, ownership, pins, acknowledgements and season OK',
+    'Collection: saved counters, v1 rebuild, mixed archive, backfill, concurrent reads, privacy, ownership, pins, acknowledgements, club, partner, rating and season OK',
   );
 } finally {
   await db.game.deleteMany({ where: { id: { in: games } } });

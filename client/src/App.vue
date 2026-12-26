@@ -141,7 +141,7 @@ const connLabel = computed(() => {
 
     <Teleport v-if="target" :to="target"><MyTableControl /></Teleport>
 
-    <YearCards v-if="collection.yearOpen && collection.mine?.season && table.snapshot.state.phase === 'none'" />
+    <YearCards v-if="collection.yearOpen && collection.clubYear && table.snapshot.state.phase === 'none'" />
     <main class="page">
       <GuestNotice v-if="$route.name !== 'login' && $route.name !== 'game'" class="ym-disable-clickmap" compact />
       <router-view :key="$route.fullPath" />

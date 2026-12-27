@@ -5,7 +5,7 @@ import MyTableGameHost from '../components/MyTableGameHost.vue';
 import RematchAction from '../components/RematchAction.vue';
 import { applyMoveUpdate, applyEndUpdate } from '../game/sync';
 import { createPositionAnalysis } from '../game/positionAnalysis';
-import { ratingLabel } from '../utils/match';
+import { ratingLabel, resultPlayerName } from '../utils/match';
 import MatchCard from '../components/MatchCard.vue';
 import GuestNotice from '../components/GuestNotice.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue';
@@ -825,7 +825,11 @@ function resultHeadline(): string {
   if (s.result === '*' || s.result === '1/2-1/2') return isEn ? `Draw (${reason || 'by rules'})` : `Ничья (${reason || 'по правилам'})`;
   const winnerTeam = s.result === '1-0' ? 1 : (s.result === '0-1' ? 2 : null);
   if (!winnerTeam) return reason ? (isEn ? `Game over (${reason})` : `Партия завершена (${reason})`) : (isEn ? 'Game over' : 'Партия завершена');
-  const winners = s.participants.filter((p) => p.team === winnerTeam).map((p) => p.username);
+  if (s.mode === 'crazyhouse') {
+    const win = winnerTeam === 1 ? (isEn ? 'White won' : 'Победа белых') : (isEn ? 'Black won' : 'Победа чёрных');
+    return reason ? `${win} · ${reason}` : win;
+  }
+  const winners = s.participants.filter((p) => p.team === winnerTeam).map((p) => resultPlayerName(p, s.participants, isEn));
   const sideColor = s.mode === 'bughouse' ? (isEn ? `Team ${winnerTeam}` : `Команда ${winnerTeam}`) : winnerTeam === 1 ? (isEn ? 'White' : 'Белые') : (isEn ? 'Black' : 'Чёрные');
   const reasonSuffix = reason ? ` (${reason})` : '';
   const prefix = isEn ? 'Victory' : 'Победа';
@@ -1415,10 +1419,10 @@ function resultHeadline(): string {
 
           <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
             place="result" :game-id="state.gameId" />
-          <GuestReward v-if="auth.user?.isGuest && isParticipant && state.status === 'finished'" place="result" :game-id="gameId">
-            <GuestNotice />
-          </GuestReward>
           <MatchCard :game="{ ...state, id: state.gameId, startedAt: new Date(state.startedAt).toISOString(), endedAt: null }" :viewer-id="auth.user?.id" compact />
+          <GuestReward v-if="auth.user?.isGuest && isParticipant && state.status === 'finished'" place="result" :game-id="gameId">
+            <GuestNotice compact />
+          </GuestReward>
           <router-link v-if="!canViewArchive && !(auth.user?.isGuest && isParticipant && state.status === 'finished')" class="button" :to="archiveLogin">{{ i18n.locale === 'en' ? 'Sign in or save account to view replays' : 'Войдите или сохраните аккаунт для просмотра архива' }}</router-link>
           <!-- Блок анализа партии -->
           <div v-if="canViewArchive" class="analysis-box">

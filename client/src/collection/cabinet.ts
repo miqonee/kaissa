@@ -39,14 +39,10 @@ export function useCabinet(profile: Ref<ProfilePayload | null>) {
     const pieces = row.pieces.map((a) => pieceInfo(a, i18n.locale === 'en'));
     const earned = pieces.filter((a) => a.grade);
     const display = row.pinned.flatMap((id) => earned.filter((a) => a.id === id));
-    const remaining = earned
-      .filter((a) => !row.pinned.includes(a.id))
-      .sort((a, b) => b.grade - a.grade || b.tier - a.tier || a.id - b.id);
     return {
       mine: own.value,
       pieces,
       display,
-      remaining,
       pinned: row.pinned,
       total: PIECES.length,
       count: earned.length,

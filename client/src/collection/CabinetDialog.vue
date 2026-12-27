@@ -266,12 +266,27 @@ defineExpose({ open });
               <span>{{ piece.metal }}</span>
             </button>
           </div>
+          <router-link class="guide-link" :to="i18n.localizedPage('/achievements')">
+            {{ en ? `How to earn all ${total} pieces` : `Как получить все ${total} фигурок` }}
+            <AppIcon name="arrow-right" :size="16" />
+          </router-link>
         </template>
       </div>
     </article>
   </dialog>
 </template>
 <style scoped>
+.guide-link {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  text-align: center;
+}
 .carried {
   display: block;
   margin-top: 4px;

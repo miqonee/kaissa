@@ -67,6 +67,8 @@ beforeEach(async () => {
     { path: '/game/:id', component: GamePage },
     { path: '/', component: placeholder },
     { path: '/login', name: 'login', component: placeholder },
+    { path: '/rules/bughouse', component: placeholder },
+    { path: '/rules/crazyhouse', component: placeholder },
     { path: '/players/:name', component: placeholder },
   ] });
   await router.push('/game/1'); await router.isReady();
@@ -79,6 +81,27 @@ beforeEach(async () => {
 afterEach(() => { app?.unmount(); root?.remove(); vi.unstubAllGlobals(); });
 
 describe('finished game actions', () => {
+  it('keeps guest ids out of the result copy while linking to the right profiles', async () => {
+    const game = state();
+    game.mode = 'crazyhouse';
+    game.pockets = game.participants.map(() => ({ p: 0, n: 0, b: 0, r: 0, q: 0, k: 0 }));
+    game.status = 'finished';
+    game.result = '0-1';
+    game.reason = 'checkmate';
+    game.participants.forEach((p, index) => {
+      p.isGuest = true;
+      p.username = 'Guest_' + String(index).repeat(16);
+    });
+    wire.handlers.get('game:state')!(game);
+    await nextTick();
+    const modal = root.querySelector('.result-modal')!;
+    expect(modal.textContent).toContain('Победа чёрных');
+    expect(modal.textContent).not.toContain('Guest_');
+    const links = Array.from(modal.querySelectorAll<HTMLAnchorElement>('.match-card .player-identity a'));
+    expect(links.map(a => a.textContent?.trim())).toEqual(['Гость 1', 'Гость 2']);
+    expect(links.map(a => a.getAttribute('href'))).toEqual(game.participants.map(p => '/players/' + p.username));
+  });
+
   it('offers guest players one way to save their account and return to the game', async () => {
     useAuthStore().user!.isGuest = true;
     wire.handlers.get('game:state')!({ ...state(), status: 'finished', result: '1-0' });
@@ -88,7 +111,9 @@ describe('finished game actions', () => {
     await vi.waitFor(() => expect(modal.querySelector('.guest-notice')).not.toBeNull());
     const links = modal.querySelectorAll<HTMLAnchorElement>('a[href^="/login"]');
     expect(links).toHaveLength(1);
-    expect(links[0].closest('.guest-notice')).not.toBeNull();
+    expect(links[0].closest('.match-card + .guest-notice.compact')).not.toBeNull();
+    expect(links[0].classList.contains('primary')).toBe(false);
+    expect(modal.querySelector('.modal-foot .rematch-action')).not.toBeNull();
     const params = new URL(links[0].href).searchParams;
     expect(params.get('claim')).toBe('1');
     expect(params.get('redirect')).toBe('/game/1');
@@ -108,6 +133,7 @@ describe('finished game actions', () => {
     await vi.waitFor(() => expect(root.querySelector('.keepsake h3')?.textContent).toBe('Путь пешки'));
     const modal = root.querySelector('.result-modal')!;
     expect(modal.querySelector('.guest-notice')).toBeNull();
+    expect(modal.querySelector('.match-card + .keepsake.result')).not.toBeNull();
     expect(modal.querySelector('.rematch-action button')).not.toBeNull();
     expect(modal.querySelector('.keepsake a')?.getAttribute('href')).toBe('/login?claim=1&piece=1');
     useAuthStore().user = null;

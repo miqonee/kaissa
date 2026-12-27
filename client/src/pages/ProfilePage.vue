@@ -23,7 +23,6 @@ import { profileCopy } from 'shared/figures';
 import { useCollection } from '../collection/store';
 import { useCabinet } from '../collection/cabinet';
 import ProfileShowcase from '../collection/ProfileShowcase.vue';
-import PublicCollection from '../collection/PublicCollection.vue';
 import CabinetDialog from '../collection/CabinetDialog.vue';
 import PrizeNotice from '../collection/PrizeNotice.vue';
 const route = useRoute();
@@ -144,7 +143,6 @@ const sparkPath = computed(() => {
     <template v-if="shelf && profile">
       <PrizeNotice v-if="shelf.mine" place="profile" :open-piece="piece => cabinet?.open(piece)" />
       <ProfileShowcase :user="profile.user" :record="shelf" @inspect="cabinet?.open($event)" />
-      <PublicCollection v-if="!shelf.mine && shelf.remaining.length" :pieces="shelf.remaining" @inspect="cabinet?.open($event)" />
       <CabinetDialog v-if="shelf.pieces.length" ref="cabinet" :key="profile.user.id + '-' + shelf.mine + '-' + i18n.locale" :pieces="shelf.pieces"
         :pinned="shelf.pinned" :player="profile.user.username" :mine="shelf.mine" :total="shelf.total" @save="collection.savePins" />
     </template>
@@ -159,7 +157,6 @@ const sparkPath = computed(() => {
       <FeedbackLink v-if="auth.user && !auth.user.isGuest && !auth.user.isBot && auth.user.id === profile?.user.id"
         :key="auth.user.id" :player-id="auth.user.id" class="profile-feedback" />
     </header>
-    <router-link v-if="profile && !profile.user.isBot" class="guide-link" :to="i18n.localizedPage('/achievements')">{{ en ? 'How to earn all 16 pieces' : 'Как получить все 16 фигурок' }} →</router-link>
     <section class="panel">
       <ModeTabs v-model="mode" />
       <div v-if="loading" class="empty" role="status">
@@ -178,20 +175,12 @@ const sparkPath = computed(() => {
           }}</strong>
           <div>
             <strong>{{ modeLabel(mode, i18n.locale) }} · Elo</strong>
-            <p class="dim">
-              {{
-                profile.user.isGuest || profile.user.isBot
-                  ? en
-                    ? "Not in public rankings"
-                    : "Не участвует в публичном рейтинге"
-                  : stats.carriedRating == null && ratedGames < PROVISIONAL_GAMES
-                    ? en
-                      ? `Preliminary · ${ratedGames}/${PROVISIONAL_GAMES} games`
-                      : `Предварительный · ${ratedGames}/${PROVISIONAL_GAMES} партий`
-                    : en
-                      ? `${totalModeGames} games`
-                      : `${totalModeGames} партий`
-              }}
+            <p v-if="profile.user.isGuest || profile.user.isBot" class="dim">
+              {{ en ? "Not in public rankings" : "Не участвует в публичном рейтинге" }}
+            </p>
+            <p v-else-if="stats.carriedRating == null && ratedGames < PROVISIONAL_GAMES" class="dim">
+              {{ en ? `Preliminary · ${ratedGames}/${PROVISIONAL_GAMES} rated games`
+                    : `Предварительный · ${ratedGames}/${PROVISIONAL_GAMES} рейтинговых партий` }}
             </p>
           </div>
         </div>
@@ -199,7 +188,7 @@ const sparkPath = computed(() => {
           <strong>{{ en ? 'Preliminary guest Elo' : 'Предварительный гостевой Elo' }}: {{ profile.guestRating }}</strong>
           <p class="dim">{{ en ? 'Saved separately from the public ladder.' : 'Сохраняется отдельно от публичного рейтинга.' }}</p>
         </div>
-        <p><strong>{{ en ? 'Total games, all modes' : 'Всего партий во всех режимах' }}: {{ completedGames }}</strong></p>
+        <p v-if="!shelf?.display.length"><strong>{{ en ? 'Total games, all modes' : 'Всего партий во всех режимах' }}: {{ completedGames }}</strong></p>
         <div class="stat-groups">
           <div><h2>{{ en ? 'Total games in this mode' : 'Всего партий в этом режиме' }}</h2><strong>{{ totalModeGames }}</strong></div>
           <div><h2>{{ en ? 'Wins / Draws / Losses' : 'Победы / Ничьи / Поражения' }}</h2><strong>{{ totals.wins }} / {{ totals.draws }} / {{ totals.losses }}</strong></div>
@@ -207,8 +196,8 @@ const sparkPath = computed(() => {
         <p class="dim">
           {{
             en
-              ? "Each mode has its own Elo. Your rating carries over from game to game."
-              : "У каждого режима свой Elo. Накопленный рейтинг сохраняется и продолжается в следующих партиях."
+              ? "Each mode has its own Elo rating."
+              : "У каждого режима свой рейтинг Elo."
           }}
           <router-link to="/leaderboard">{{
             en ? "How ratings work" : "Как считается рейтинг"
@@ -313,7 +302,6 @@ const sparkPath = computed(() => {
   </div>
 </template>
 <style scoped>
-.guide-link{align-self:flex-start;font-size:14px;color:var(--ink-2);text-underline-offset:3px}
 .profile {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

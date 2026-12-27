@@ -57,36 +57,40 @@ function play() {
 </script>
 
 <template>
-  <aside v-if="checked && eligible" class="keepsake ym-disable-clickmap" :class="place" :aria-label="pawn.name">
-    <img :src="pawn.thumb" alt="" width="76" height="76" />
-    <div class="info">
-      <small>{{ en ? 'Temporary piece' : 'Временная фигурка' }}</small>
-      <h3>{{ pawn.name }}</h3>
-      <button
-        v-if="place !== 'claim'"
-        class="ghost small watch"
-        type="button"
-        aria-haspopup="dialog"
-        @click="play"
-      >
-        <AppIcon name="play" :size="13" />{{ en ? 'Watch ceremony' : 'Награждение' }}
-      </button>
+  <div v-if="place === 'claim'" class="claim-summary ym-disable-clickmap" aria-live="polite">
+    <div v-if="checked && eligible" class="keepsake claim">
+      <img :src="pawn.thumb" :alt="pawn.name" width="48" height="48" />
+      <p>
+        {{
+          en
+            ? 'Registration keeps this pawn on your profile and your games in the archive.'
+            : 'После регистрации пешка появится в профиле, а партии сохранятся в архиве.'
+        }}
+      </p>
     </div>
-    <p v-if="place !== 'lobby'">
-      {{
-        en
-          ? 'Register to keep this pawn on your profile and save your games.'
-          : 'После регистрации пешка появится в профиле, а партии сохранятся в архиве.'
-      }}
-      <span v-if="saveGuestRating">{{
-        en
-          ? 'Your guest rating stays separate from your public Elo.'
-          : 'Гостевой рейтинг сохранится отдельно от публичного Elo.'
-      }}</span>
-    </p>
-    <router-link v-if="place !== 'claim'" class="button small keep" :to="save">
-      {{ en ? 'Keep pawn and games' : 'Сохранить пешку и партии' }}
-    </router-link>
+    <slot v-else />
+  </div>
+  <aside
+    v-else-if="checked && eligible"
+    class="keepsake ym-disable-clickmap"
+    :class="place"
+    :aria-label="pawn.name"
+  >
+    <img :src="pawn.thumb" alt="" width="50" height="50" />
+    <div class="info">
+      <h3>{{ pawn.name }}</h3>
+      <p>
+        {{
+          place === 'result'
+            ? en
+              ? 'For your first game'
+              : 'За первую партию'
+            : en
+              ? 'Temporary piece'
+              : 'Временная фигурка'
+        }}
+      </p>
+    </div>
     <button
       v-if="place === 'lobby'"
       type="button"
@@ -96,6 +100,39 @@ function play() {
     >
       <AppIcon name="close" />
     </button>
+    <p v-if="place === 'result'" class="explanation">
+      {{
+        en
+          ? 'Your pawn is temporary. Create an account to keep it and your games.'
+          : 'Пешка временная. При регистрации она и ваши партии сохранятся в профиле.'
+      }}
+      <span v-if="saveGuestRating">{{
+        en
+          ? 'Your guest rating stays separate from your public Elo.'
+          : 'Гостевой рейтинг сохранится отдельно от публичного Elo.'
+      }}</span>
+    </p>
+    <div class="actions">
+      <button class="ghost watch" type="button" aria-haspopup="dialog" @click="play">
+        <AppIcon name="play" :size="13" />{{ en ? 'Watch award' : 'Награждение' }}
+      </button>
+      <router-link
+        class="keep"
+        :to="save"
+        :title="en ? 'Register to keep this pawn and your games' : 'Регистрация с сохранением пешки и партий'"
+      >
+        {{
+          place === 'result'
+            ? en
+              ? 'Create account'
+              : 'Создать аккаунт'
+            : en
+              ? 'Keep on profile'
+              : 'Сохранить в профиле'
+        }}
+        <AppIcon name="arrow-right" :size="14" />
+      </router-link>
+    </div>
   </aside>
   <slot v-else-if="checked" />
 </template>
@@ -103,114 +140,117 @@ function play() {
 <style scoped>
 .keepsake {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 14px;
   align-items: center;
-  background: linear-gradient(115deg, var(--accent-soft), var(--surface) 85%);
-  border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line));
-  border-radius: var(--r-m);
-  padding: 12px 16px;
-  margin: var(--gap-m) 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
   color: var(--ink);
   text-align: left;
 }
 img {
   object-fit: contain;
-  filter: drop-shadow(0 5px 5px #36230020);
-}
-small {
-  font: 500 11px/1.35 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--accent);
 }
 h3 {
-  font: 700 23px/1.17 var(--font-display);
-  letter-spacing: -0.03em;
-  margin: 3px 0 0;
+  font: 700 20px/1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  margin: 0;
 }
 p {
-  grid-column: 1/-1;
+  margin: 0;
   color: var(--ink-2);
   font-size: 14px;
-  line-height: 1.45;
-  margin: 8px 0 13px;
+  line-height: 1.4;
 }
-.watch {
-  padding: 2px 0;
-  min-height: 31px;
-  color: var(--accent);
-  border: none;
-  gap: 6px;
-}
-.keep {
-  grid-column: 1/-1;
-  min-height: 38px;
-  color: var(--ink);
-  border-color: var(--accent);
-  background: var(--surface);
-}
-.keep:hover {
-  background: var(--accent-soft);
+.info p {
+  font-size: 13px;
 }
 .lobby {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  padding: 10px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
 }
-.lobby .keep {
-  grid-column: auto;
+.result {
+  margin-top: var(--gap-m);
+  padding-top: var(--gap-m);
+  border-top: 1px solid var(--line);
 }
-.claim p {
-  margin-bottom: 0;
+.explanation {
+  grid-column: 1/-1;
+  margin: 8px 0 2px;
 }
-.lobby img,
-.claim img {
-  height: 64px;
-  width: 64px;
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.result .actions {
+  grid-column: 1/-1;
+}
+.watch,
+.keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  min-height: 38px;
+  font: 500 14px/1.2 var(--font-ui);
+  border: 0;
+  background: transparent;
+  white-space: normal;
+}
+.watch {
+  color: var(--ink-2);
+}
+.keep {
+  color: var(--accent);
+}
+.watch:hover,
+.keep:hover {
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .close {
-  padding: 6px;
-  min-width: 36px;
+  grid-column: -2;
+  grid-row: 1;
+  min-width: 40px;
+  padding: 0;
 }
-@media (min-width: 761px) {
-  .lobby .info {
-    display: grid;
-    grid-template-columns: max-content auto;
-    gap: 0 20px;
-    align-items: center;
-  }
-  .lobby .watch {
-    grid-row: 1/3;
-    grid-column: 2;
-    justify-self: start;
-  }
+.claim-summary {
+  display: grid;
+  align-items: center;
+  min-height: 80px;
+  margin: 0 0 var(--gap-m);
+  font-size: 14px;
 }
-@media (max-width: 600px) {
-  .keepsake {
-    padding: 11px;
-    gap: 0 10px;
-  }
+.claim-summary :slotted(p) {
+  margin: 0;
+}
+@media (max-width: 640px) {
   .lobby {
-    grid-template-columns: 52px minmax(0, 1fr) 32px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 8px 10px 2px;
+    column-gap: 10px;
   }
-  .lobby img {
-    height: 52px;
-    width: 52px;
+  .lobby .actions {
+    grid-column: 2/-1;
+    gap: 0 15px;
   }
-  .lobby .keep {
+  .watch,
+  .keep {
+    font-size: 13px;
+  }
+}
+@media (max-width: 389px) {
+  .lobby .actions {
     grid-column: 1/-1;
-    margin-top: 8px;
+    justify-content: space-between;
   }
-  .close {
-    grid-column: 3;
-    grid-row: 1;
-    align-self: start;
-  }
-  h3 {
-    font-size: 21px;
-  }
-  small {
-    font-size: 10px;
+  .claim-summary {
+    min-height: 100px;
   }
 }
 </style>

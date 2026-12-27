@@ -6,7 +6,7 @@ defineProps<{ year: number; step: number }>();
 const emit = defineEmits<{ show: []; hide: [] }>();
 </script>
 <template>
-  <aside class="invitation" :class="{ resuming: step > 0 }" data-recap aria-labelledby="annual-heading">
+  <aside class="invitation ym-disable-clickmap" :class="{ resuming: step > 0 }" data-recap aria-labelledby="annual-heading">
     <button
       class="view-year"
       @click="emit('show')"

@@ -182,7 +182,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
     </div>
 
     <GuestReward v-if="auth.user?.isGuest && table.connected && table.snapshot.state.phase === 'none'" place="lobby" />
-    <YearInvitation v-if="invite" :year="invite.year" :step="invite.step" @show="collection.yearOpen = true"
+    <YearInvitation v-if="invite" :year="invite.year" :step="invite.step" @show="collection.openYear()"
       @hide="collection.saveYear(invite.step, true)" />
 
     <div class="home-grid">

@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { isFreeForAll, isMultiplayer, modeLabel, timeControlLabel, type GameSummary, type MultiColor } from "shared";
 import { useI18n } from "../stores/i18n";
-import { matchOutcome, ratingLabel, endReason } from "../utils/match";
+import { matchOutcome, ratingLabel, endReason, resultPlayerName } from "../utils/match";
 import { openLichessAnalysis } from "../api/lichess";
 const analyzing = ref(false);
 async function analyze() { analyzing.value = true; try { await openLichessAnalysis(props.game.id); } finally { analyzing.value = false; } }
@@ -21,6 +21,10 @@ function colorName(color?: MultiColor | null): string {
   if (!color) return '';
   return (en.value ? { yellow: 'Yellow', red: 'Red', green: 'Green', blue: 'Blue' } : { yellow: 'Жёлтые', red: 'Красные', green: 'Зелёные', blue: 'Синие' })[color] ?? '';
 }
+const displayName = (player: GameSummary['participants'][number]) =>
+  props.compact ? resultPlayerName(player, props.game.participants, en.value) : player.username;
+const duelResult = computed(() => props.compact && props.game.mode === 'crazyhouse' &&
+  props.game.status === 'finished' && props.game.participants.length === 2);
 const isMulti = computed(() => isFreeForAll(props.game.mode));
 const hasGuestRating = computed(() => props.game.status === 'finished'
   && props.game.participants.some(p => p.guestRatingBefore != null && p.guestRatingAfter != null));
@@ -41,6 +45,7 @@ const date = computed(() =>
 <template>
   <article
     class="match-card"
+    :class="{ compact, duel: duelResult }"
     :aria-label="`${en ? 'Game' : 'Партия'} #${game.id}`"
   >
     <header>
@@ -68,9 +73,11 @@ const date = computed(() =>
         <div class="player">
           <div class="player-identity">
             <strong v-if="p.place" class="mono">#{{ p.place }}</strong>
-            <router-link :to="`/players/${encodeURIComponent(p.username)}`">{{ p.username }}</router-link>
+            <router-link :to="`/players/${encodeURIComponent(p.username)}`" :title="displayName(p) !== p.username ? p.username : undefined">
+              {{ displayName(p) }}
+            </router-link>
             <span v-if="p.userId === viewerId" class="badge">{{ en ? "You" : "Вы" }}</span>
-            <span v-if="p.isBot || p.isGuest" class="badge">{{ p.isBot ? (en ? "Bot" : "Бот") : (en ? "Guest" : "Гость") }}</span>
+            <span v-if="p.isBot || (p.isGuest && displayName(p) === p.username)" class="badge">{{ p.isBot ? (en ? "Bot" : "Бот") : (en ? "Guest" : "Гость") }}</span>
             <span v-if="p.score != null" class="badge mono">{{ p.score }} {{ en ? "pts" : "очк." }}</span>
           </div>
           <div class="player-rating mono" v-if="hasGuestRating && p.guestRatingBefore != null && p.guestRatingAfter != null">
@@ -105,7 +112,7 @@ const date = computed(() =>
         :key="team"
         :class="{ yours: team === myTeam }"
       >
-        <h3>
+        <h3 v-if="!duelResult">
           {{
             myTeam
               ? team === myTeam
@@ -126,13 +133,13 @@ const date = computed(() =>
           class="player"
         >
           <div class="player-identity">
-            <router-link :to="`/players/${encodeURIComponent(p.username)}`">{{
-              p.username
+            <router-link :to="`/players/${encodeURIComponent(p.username)}`" :title="displayName(p) !== p.username ? p.username : undefined">{{
+              displayName(p)
             }}</router-link
             ><span v-if="p.userId === viewerId" class="badge">{{
               en ? "You" : "Вы"
             }}</span
-            ><span v-if="p.isBot || p.isGuest" class="badge">{{
+            ><span v-if="p.isBot || (p.isGuest && displayName(p) === p.username)" class="badge">{{
               p.isBot
                 ? en
                   ? "Bot"
@@ -186,13 +193,13 @@ const date = computed(() =>
     </div>
     <footer>
       <div>
-        <strong>{{ matchOutcome(game, viewerId, i18n.locale) }}</strong>
+        <strong v-if="!duelResult">{{ matchOutcome(game, viewerId, i18n.locale) }}</strong>
         <p v-if="game.status==='abandoned' && game.ownMovesBeforeInterruption != null" class="dim">
           {{game.ownMovesBeforeInterruption
             ? (en ? 'Your moves before interruption · ' : 'Ваши ходы до прерывания · ') + game.ownMovesBeforeInterruption
             : (en ? 'Interrupted before your first move' : 'Партия прервана до вашего первого хода')}}
         </p>
-        <p v-else class="dim">{{ endReason(game, i18n.locale) }}</p>
+        <p v-else-if="!duelResult" class="dim">{{ endReason(game, i18n.locale) }}</p>
         <small
           v-if="game.ratingKind && game.ratingKind !== 'rated'"
           class="dim"
@@ -291,4 +298,26 @@ footer p {
     grid-template-columns: 1fr;
   }
 }
+.match-card.compact {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.compact .teams {
+  gap: var(--gap-xs);
+  margin: var(--gap-s) 0;
+}
+.compact h3 { margin-bottom: 4px; }
+.compact .player { padding: 2px 0; }
+.compact .player + .player { margin-top: 6px; }
+.duel .teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.compact .player-identity { gap: 4px 8px; }
+.compact .multi-standings .player {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.compact .multi-standings .player-rating { margin-top: 0; }
 </style>

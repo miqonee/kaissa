@@ -80,7 +80,6 @@ it('uses only public showcase fields for the profile card and a clean, localized
     mine: true,
     pieces: [pawn],
     display: [pawn],
-    remaining: [],
     pinned: [1],
     total: 16,
     count: 1,

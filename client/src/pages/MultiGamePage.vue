@@ -26,7 +26,7 @@ import ClockDisplay from '../components/ClockDisplay.vue';
 import { useVisualClockTicker } from '../composables/useVisualClockTicker';
 import { useInitialBoardScroll } from '../composables/useInitialBoardScroll';
 import { applyEndUpdate } from '../game/sync';
-import { ratingLabel } from '../utils/match';
+import { ratingLabel, resultPlayerName } from '../utils/match';
 import { getSocket, onSocketResync } from '../api/socket';
 import { api } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
@@ -358,15 +358,16 @@ function resultHeadline(): string {
   if (isDouble.value) {
     if (st.result === '1/2-1/2') return en ? 'Draw' : 'Ничья';
     const winner = st.result === '1-0' ? 1 : st.result === '0-1' ? 2 : null;
-    const names = st.participants.filter(p => p.team === winner).map(p => p.username).join(' + ');
+    const names = st.participants.filter(p => p.team === winner).map(p => resultPlayerName(p, st.participants, en)).join(' + ');
     return winner ? (en ? `Team victory: ${names}` : `Победа команды: ${names}`) : (en ? 'Game finished' : 'Партия завершена');
   }
   const winner = st.participants.find((p) => p.place === 1);
   if (winner) {
     const pts = winner.score ?? 0;
+    const name = resultPlayerName(winner, st.participants, en);
     return en
-      ? `Winner: ${winner.username} (${pts} pts)`
-      : `Победитель: ${winner.username} (${pts} очк.)`;
+      ? `Winner: ${name} (${pts} pts)`
+      : `Победитель: ${name} (${pts} очк.)`;
   }
   return en ? 'Game finished' : 'Партия завершена';
 }
@@ -752,10 +753,6 @@ onBeforeUnmount(() => {
           </div>
           <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
             place="result" :game-id="state.gameId" />
-          <GuestReward v-if="auth.user?.isGuest && isParticipant && state.status === 'finished'" place="result"
-            :game-id="gameId" :save-guest-rating="state.participants.some(p => p.userId === auth.user?.id && p.guestRatingAfter != null)">
-            <GuestNotice :save-guest-rating="state.participants.some(p => p.userId === auth.user?.id && p.guestRatingAfter != null)" />
-          </GuestReward>
           <MatchCard
             :game="{
               ...state,
@@ -766,6 +763,10 @@ onBeforeUnmount(() => {
             :viewer-id="auth.user?.id"
             compact
           />
+          <GuestReward v-if="auth.user?.isGuest && isParticipant && state.status === 'finished'" place="result"
+            :game-id="gameId" :save-guest-rating="myParticipant?.guestRatingAfter != null">
+            <GuestNotice compact :save-guest-rating="myParticipant?.guestRatingAfter != null" />
+          </GuestReward>
         </div>
         <div class="modal-foot">
           <RematchAction v-if="isParticipant" :game-id="gameId" />

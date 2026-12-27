@@ -39,11 +39,16 @@ const caption = computed(() => {
       : ru.value
         ? 'Новая фигурка'
         : 'New piece';
-  if (!ru.value) return n + ' new pieces';
+  const upgrades = unseen.value.some((a) => a.grade > 1);
+  if (!ru.value) return n + (upgrades ? ' new awards' : ' new pieces');
   const form = new Intl.PluralRules('ru').select(n);
+  if (upgrades) return n + (form === 'one' ? ' новая награда' : form === 'few' ? ' новые награды' : ' новых наград');
   return n + (form === 'one' ? ' новая фигурка' : form === 'few' ? ' новые фигурки' : ' новых фигурок');
 });
-const names = computed(() => unseen.value.map((a) => '«' + a.name + '»').join(', '));
+// A piece may have several unseen levels. Only the preview combines them.
+const previews = computed(() => [...new Map(unseen.value.map((a) => [a.id, a])).values()]);
+const names = computed(() => previews.value.map((a) => '«' + a.name + '»'));
+const summary = computed(() => caption.value + '. ' + names.value.join(', '));
 function play() {
   collection.watchPrizes(
     unseen.value,
@@ -58,25 +63,25 @@ function play() {
 }
 </script>
 <template>
-  <div v-if="unseen.length" class="prize-holder" :class="'prize-' + place" role="status">
+  <div v-if="unseen.length" class="prize-holder ym-disable-clickmap" :class="'prize-' + place" role="status">
     <button
       class="new-prize"
       type="button"
       aria-haspopup="dialog"
-      :aria-label="caption + '. ' + names + (ru ? '. Смотреть награждение' : '. View award')"
-      :title="names"
+      :aria-label="summary + (ru ? '. Смотреть награждение' : '. View award')"
+      :title="summary"
       @click="play"
     >
-      <span class="miniatures" :class="{ pair: unseen.length > 1 }" aria-hidden="true">
-        <img v-for="piece in unseen.slice(0, 2)" :key="piece.id + '-' + piece.grade" :src="piece.thumb" alt="" />
+      <span class="miniatures" :class="{ pair: previews.length > 1 }" aria-hidden="true">
+        <img v-for="piece in previews.slice(0, 2)" :key="piece.id" :src="piece.thumb" alt="" />
       </span>
       <span class="prize-label">
         <b>{{ caption }}</b>
         <span v-if="place !== 'header'">{{
-          unseen.length > 3 ? names.split(', ').slice(0, 2).join(', ') + '…' : names
+          names.length > 3 ? names.slice(0, 2).join(', ') + '…' : names.join(', ')
         }}</span>
       </span>
-      <span class="compact-label">{{ unseen.length === 1 ? (ru ? 'Новая' : 'New') : unseen.length }}</span>
+      <span v-if="place === 'header'" class="compact-label" aria-hidden="true">{{ unseen.length }}</span>
       <span v-if="place !== 'header'" class="prize-action">{{ ru ? 'Смотреть' : 'Watch' }}</span>
       <AppIcon name="chevron-right" :size="15" />
     </button>
@@ -248,15 +253,6 @@ html[data-theme='dark'] .prize-holder {
     height: 45px;
   }
 }
-@media (max-width: 388px) {
-  .prize-header .compact-label {
-    display: block;
-    font-weight: 600;
-  }
-  .prize-header .prize-label {
-    display: none;
-  }
-}
 @media (max-width: 347px) {
   .prize-header .pair img:first-child {
     display: none;
@@ -275,31 +271,30 @@ html[data-theme='dark'] .prize-holder {
     transition: none;
   }
 }
-@media (max-width: 1180px) {
+@media (max-width: 415px), (min-width: 556px) and (max-width: 1180px) {
   .prize-header .prize-label,
   .prize-header svg {
     display: none;
   }
   .prize-header .new-prize {
+    position: relative;
+    min-width: 44px;
     padding-inline: 6px;
   }
-}
-@media (max-width: 555px) {
-  .prize-header .prize-label {
+  .prize-header .compact-label {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
     display: grid;
-  }
-}
-@media (max-width: 415px) {
-  .prize-header .prize-label {
-    display: none;
-  }
-  .prize-header .compact-label {
-    display: inline;
-  }
-}
-@media (max-width: 360px) {
-  .prize-header .compact-label {
-    display: none;
+    place-items: center;
+    border-radius: var(--r-pill);
+    min-width: 17px;
+    height: 17px;
+    padding-inline: 3px;
+    background: var(--tone);
+    color: var(--rest);
+    font-weight: 600;
+    font-size: 11px;
   }
 }
 </style>

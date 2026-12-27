@@ -34,7 +34,7 @@ const t = (ru: string, en: string) => i18n.locale === 'en' ? en : ru;
           <AppIcon name="user" :size="16" /> {{ t('Профиль', 'Profile') }}
         </router-link>
         <button v-if="collection.clubYear && table.connected && table.snapshot.state.phase==='none'" class="account-row year-link"
-          type="button" aria-haspopup="dialog" @click="close(true); collection.yearOpen = true">
+          type="button" aria-haspopup="dialog" @click="close(true); collection.openYear()">
           <AppIcon name="book-open" :size="16" />
           <span>{{ collection.mine?.season ? t('Итоги года','Year in review') : t('Итоги клуба','Club review') }}
             <small>{{ t('По 10 января','Through January 10') }}</small>

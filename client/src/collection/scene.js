@@ -296,6 +296,7 @@ const Ceremony = (() => {
   }
   const dialog = document.createElement('dialog');
   dialog.id = 'ceremony';
+  dialog.classList.add('ym-disable-clickmap');
   dialog.setAttribute('aria-labelledby', 'reward-name');
   dialog.setAttribute('aria-describedby', 'reward-info');
   const glyph = (id) => `<svg class="icon" aria-hidden="true"><use href="#award-${id}"/></svg>`;

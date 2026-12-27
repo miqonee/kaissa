@@ -72,6 +72,31 @@ it.each([true, false])('describes the pawn at registration only for a verified o
   }
 });
 
+it('does not advertise a cached pawn when the new check fails during registration', async () => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/login', name: 'login', component: LoginPage }],
+  });
+  await router.push('/login?claim=1&piece=1');
+  useCollection().preview = { userId: player.id, gameId: 8 };
+  let fail!: (e: Error) => void;
+  requests.post.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  const root = document.createElement('div');
+  const app = createApp(LoginPage).use(instance).use(router);
+  app.mount(root);
+  try {
+    expect(root.querySelector('.claim-summary')).not.toBeNull();
+    expect(root.textContent).toContain('историю партий');
+    expect(root.querySelector('.keepsake')).toBeNull();
+    fail(new Error('offline'));
+    await vi.waitFor(() => expect(useCollection().preview).toBeNull());
+    expect(root.querySelector('.keepsake')).toBeNull();
+    expect(root.querySelector('#username')).not.toBeNull();
+  } finally {
+    app.unmount();
+  }
+});
+
 it.each([
   { watched: true, account: 5, expectSeen: true },
   { watched: false, account: 5, expectSeen: false },

@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
 <template>
   <dialog
     ref="dialog"
-    class="year-cards"
+    class="year-cards ym-disable-clickmap"
     :aria-label="t('Итоги года', 'Year in review')"
     @cancel.prevent="exit"
     @click.self="exit"

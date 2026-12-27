@@ -7,9 +7,14 @@ import { MultiChess, type GameState, type MultiMode } from 'shared';
 import MultiGamePage from '../src/pages/MultiGamePage.vue';
 import multiGameSource from '../src/pages/MultiGamePage.vue?raw';
 import { useAuthStore } from '../src/stores/auth';
+import { useI18n } from '../src/stores/i18n';
 const wire = vi.hoisted(() => ({ emit: vi.fn() }));
+const preview = vi.hoisted(() => vi.fn().mockResolvedValue(null));
 vi.mock('../src/api/socket', () => ({ getSocket: () => ({ emit: wire.emit, on: vi.fn(), off: vi.fn() }), onSocketResync: () => () => {}, resetSocket: vi.fn() }));
-vi.mock('../src/api/rest', () => ({ api: { get: vi.fn().mockResolvedValue({}) } }));
+vi.mock('../src/api/rest', () => ({
+  api: { get: vi.fn().mockResolvedValue({}) },
+  accountApi: () => ({ post: preview, get: vi.fn().mockResolvedValue({ phase: 'waiting', joined: 0, total: 4 }) }),
+}));
 vi.mock('../src/composables/useSeo', () => ({ usePageSeo: vi.fn() }));
 vi.mock('../src/utils/analytics', () => ({ trackGoal: vi.fn() }));
 vi.mock('../src/components/MultiBoard.vue', async () => {
@@ -17,7 +22,7 @@ vi.mock('../src/components/MultiBoard.vue', async () => {
  return { default: { props: ['viewerSeat', 'myTurn'], setup: (p: any) => () => h('div', { class: 'test-board', 'data-seat': p.viewerSeat, 'data-can-move': p.myTurn }) } };
 });
 let app: App, root: HTMLElement;
-async function mount(mode: MultiMode, id = 99, moveTotal = 0) {
+async function mount(mode: MultiMode, id = 99, moveTotal = 0, finished = false) {
  const count = mode === 'three-player' ? 3 : 4;
  const snapshot = new MultiChess(mode).snapshot();
  // Representative server history tail with authoritative global ply indexes.
@@ -28,7 +33,18 @@ async function mount(mode: MultiMode, id = 99, moveTotal = 0) {
  participants: Array.from({ length: count }, (_, seat) => ({ userId: seat + 1, username: `Player ${seat}`, seat, boardIndex: seat, team: seat % 2 + 1, ratingBefore: 1500 })),
  multi: { snapshot, clocksMs: Array(count).fill(300000), clockActiveSeat: 0, legalMoves: {} },
  } as unknown as GameState;
- const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/game/:id', component: { render: () => null } }] });
+ if (finished) {
+   Object.assign(state, { status: 'finished', result: 'ffa', reason: 'last-standing', ratingKind: 'guest' });
+   Object.assign(state.participants[0], { place: 1, isGuest: true, guestRatingBefore: 1200, guestRatingAfter: 1208 });
+ }
+ const blank = { render: () => null };
+ const router = createRouter({ history: createMemoryHistory(), routes: [
+   { path: '/game/:id', component: blank },
+   { path: '/players/:username', component: blank },
+   { path: '/login', name: 'login', component: blank },
+   { path: '/rules/double', component: blank },
+   { path: '/', component: blank },
+ ] });
  await router.push('/game/1');
  app = createApp({ render: () => h(MultiGamePage, { initialState: state }) });
  const pinia = createPinia(); app.use(pinia).use(router);
@@ -38,6 +54,26 @@ async function mount(mode: MultiMode, id = 99, moveTotal = 0) {
 beforeEach(() => { wire.emit.mockClear(); root = document.createElement('div'); document.body.appendChild(root); vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', vi.fn()); });
 afterEach(() => { app?.unmount(); root.remove(); vi.unstubAllGlobals(); });
 describe('multiplayer layout controls', () => {
+ it.each([true, false])('keeps standings first and rematch available with a guest pawn offer (%s)', async offered => {
+  preview.mockResolvedValueOnce(offered ? { userId: 1, gameId: 1 } : null);
+  await mount('four-player', 1, 0, true);
+  const prompt = offered ? '.keepsake.result' : '.guest-notice.compact';
+  await vi.waitFor(() => expect(root.querySelector('.result-modal .match-card + ' + prompt)).not.toBeNull());
+  expect(root.querySelector('.match-card')?.textContent).toContain('1200 → 1208');
+  expect(root.querySelector('.modal-foot .rematch-action button')).not.toBeNull();
+  if (!offered) {
+   expect(root.querySelector(prompt)?.textContent).toContain('отдельно от публичного рейтинга');
+   useI18n().setLocale('en', false);
+   await nextTick();
+   expect(root.querySelector(prompt)?.textContent).toContain('separately from your public rating');
+   const link = root.querySelector<HTMLAnchorElement>(prompt + ' a')!;
+   expect(link.classList.contains('primary')).toBe(false);
+   const params = new URL(link.href).searchParams;
+   expect(params.get('claim')).toBe('1');
+   expect(params.get('lang')).toBe('en');
+   expect(params.get('redirect')).toBe('/game/1');
+  }
+ });
  it.each(['double', 'three-player', 'four-player'] as MultiMode[])('spectator can select each seat in %s without game actions', async mode => {
   await mount(mode);
   const select = root.querySelector<HTMLSelectElement>('.spectator-view select')!;

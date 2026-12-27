@@ -91,7 +91,7 @@ const card = computed(() => ({
           <dd>{{ percent }}</dd>
         </div>
       </dl>
-      <button v-if="record.mine && !size" class="first" @click="emit('inspect')">
+      <button v-if="record.mine && !size" class="first" aria-haspopup="dialog" @click="emit('inspect')">
         <span>{{ en ? 'My achievements' : 'Мои достижения' }}</span
         ><AppIcon name="chevron-right" />
       </button>
@@ -100,34 +100,14 @@ const card = computed(() => ({
       <div class="cap">
         <h2 id="case-name">{{ en ? 'Showcase' : 'Витрина' }}</h2>
         <span class="count">{{ record.count }} {{ en ? 'of' : 'из' }} {{ record.total }}</span>
-        <button class="all" @click="emit('inspect')">
+        <button class="all" aria-haspopup="dialog" @click="emit('inspect')">
           {{ en ? 'All achievements' : 'Все достижения' }} <AppIcon name="arrow-right" :size="16" />
         </button>
       </div>
       <svg class="art" viewBox="0 0 640 186" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-        <defs>
-          <path id="flash" d="M0 -10 Q1 -1 8 0 Q1 1 0 10 Q-1 1 -8 0 Q-1 -1 0 -10" />
-        </defs>
-        <g fill="none" stroke="#ffe199" stroke-width=".8">
-          <circle opacity=".23" cx="320" cy="170" r="127" />
-          <circle opacity=".09" cx="320" cy="170" r="136" />
-          <circle opacity=".09" cx="320" cy="170" r="224" />
-          <path opacity=".095" d="M-50 11L320 170L690 11 M-50 85L320 170L690 85 M126 -60 L320 170L514 -60" />
-        </g>
-        <g fill="#f3d288">
-          <use href="#flash" transform="translate(207 83) scale(.8)" />
-          <use href="#flash" transform="translate(456 109) scale(.95)" />
-          <use href="#flash" transform="translate(51 123) scale(.5)" opacity=".72" />
-          <use href="#flash" transform="translate(392 46) scale(.54)" opacity=".65" />
-          <use href="#flash" transform="translate(578 76) scale(.56)" opacity=".64" />
-          <use href="#flash" transform="translate(252 124) scale(.51)" opacity=".6" />
-          <g opacity=".55">
-            <circle cx="180" cy="125" r="1.45" />
-            <circle cx="230" cy="52" r="1.7" />
-            <circle cx="448" cy="76" r="1.4" />
-            <circle cx="97" cy="91" r="1.3" />
-            <circle cx="603" cy="131" r="1.5" />
-          </g>
+        <g fill="none" stroke="#ffe199">
+          <circle opacity=".32" cx="320" cy="170" r="127" />
+          <circle opacity=".13" cx="320" cy="170" r="134" />
         </g>
       </svg>
       <div class="pieces" :class="'n' + size">
@@ -135,6 +115,7 @@ const card = computed(() => ({
           v-for="(a, i) in display"
           :key="a.id"
           class="figure"
+          aria-haspopup="dialog"
           type="button"
           @click="emit('inspect', a)"
           :aria-label="a.name + ', ' + Awards.grades[a.grade]"

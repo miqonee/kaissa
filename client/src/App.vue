@@ -29,6 +29,10 @@ const desktopSpot = ref<HTMLElement | null>(null), phoneSpot = ref<HTMLElement |
 const compact = ref(false), gameBar = ref(false);
 const target = computed(() => gameBar.value && table.gameHost ? table.gameHost : compact.value ? phoneSpot.value : desktopSpot.value);
 const freeHome = computed(() => !!collection.uid && route.name === 'home' && table.connected && table.snapshot.state.phase === 'none');
+const showGuestNotice = computed(() =>
+  auth.user?.isGuest && route.name === 'profile' && route.params.username === auth.user.username &&
+  table.connected && table.snapshot.state.phase === 'none',
+);
 watch([freeHome, () => collection.uid, () => table.connected], () => {
   if (freeHome.value || (collection.uid && table.connected && !collection.mine &&
     table.snapshot.state.phase === 'none' && route.name !== 'game' && !route.path.startsWith('/players/'))) {
@@ -143,7 +147,7 @@ const connLabel = computed(() => {
 
     <YearCards v-if="collection.yearOpen && collection.clubYear && table.snapshot.state.phase === 'none'" />
     <main class="page">
-      <GuestNotice v-if="$route.name !== 'login' && $route.name !== 'game' && $route.name !== 'home'" class="ym-disable-clickmap" compact />
+      <GuestNotice v-if="showGuestNotice" class="ym-disable-clickmap" compact />
       <router-view :key="$route.fullPath" />
     </main>
 

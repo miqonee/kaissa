@@ -53,6 +53,12 @@ export const useCollection = defineStore('collection', () => {
     closeScene?.();
     yearOpen.value = false;
   }
+  function openYear() {
+    if (!clubYear.value) return;
+    // Cancel a ceremony even if its module is still loading.
+    close();
+    yearOpen.value = true;
+  }
   watch(
     [uid, () => auth.user?.id],
     () => {
@@ -74,7 +80,8 @@ export const useCollection = defineStore('collection', () => {
       if (token === request && (!row || row.userId === id)) preview.value = row;
     } catch (error) {
       if (token !== request) return;
-      if (error instanceof ApiError && [401, 403, 409].includes(error.status)) preview.value = null;
+      // A stale offer may have been dismissed in another tab. Only keep it to retry a failed dismissal.
+      if (!dismiss || (error instanceof ApiError && [401, 403, 409].includes(error.status))) preview.value = null;
       if (dismiss) failed();
     }
   }
@@ -149,14 +156,17 @@ export const useCollection = defineStore('collection', () => {
   ) {
     const id = uid.value;
     if (!items.length || (mode === 'earned' && !id) || (mode === 'guest' && !preview.value)) return;
+    yearOpen.value = false;
     const token = ++sceneSession;
+    const current = () => token === sceneSession && id === uid.value;
     try {
       const { default: scene } = await import('./scene.js');
-      if (token !== sceneSession || id !== uid.value) return;
+      if (!current()) return;
       closeScene = scene.close;
-      scene.show(items, () => done(items.at(-1)!), {
+      scene.show(items, () => { if (current()) done(items.at(-1)!); }, {
         mode,
         onShown: (a) => {
+          if (!current()) return;
           if (mode === 'earned' && id) void acknowledge(id, a);
           if (mode === 'guest' && preview.value && preview.value.userId === auth.user?.id) {
             try {
@@ -168,7 +178,7 @@ export const useCollection = defineStore('collection', () => {
         },
       });
     } catch {
-      toast.show(i18n.locale === 'en' ? 'Unable to load the award.' : 'Не удалось загрузить награду.');
+      if (current()) toast.show(i18n.locale === 'en' ? 'Unable to load the award.' : 'Не удалось загрузить награду.');
     }
   }
 
@@ -202,6 +212,7 @@ export const useCollection = defineStore('collection', () => {
     savePins,
     watchPrizes,
     close,
+    openYear,
     yearOpen,
     saveYear,
   };

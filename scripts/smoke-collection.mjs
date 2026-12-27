@@ -321,6 +321,20 @@ try {
   assert(html.includes(`rel="canonical" href="https://duochess.ru${address}"`));
   assert(html.includes(`property="og:url" content="https://duochess.ru${address}?piece=1"`));
   assert(html.includes('/collection/v1/social/01-1.jpg'));
+  const english = await (await fetch(base + address + '?piece=1&lang=en')).text();
+  for (const [locale, page] of [['ru', html], ['en', english]]) {
+    const url = 'https://duochess.ru' + address + (locale === 'en' ? '?lang=en' : '');
+    const scripts = [...page.matchAll(/<script id="kaissa-schema" type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    assert.equal(scripts.length, 1);
+    const schema = JSON.parse(scripts[0][1]);
+    assert.equal(schema.length, 1);
+    assert.equal(schema[0]['@type'], 'ProfilePage');
+    assert.equal(schema[0].inLanguage, locale);
+    assert.equal(schema[0].url, url);
+    assert.equal(schema[0].dateCreated, a.createdAt.toISOString().slice(0, 10));
+    assert.deepEqual(schema[0].mainEntity, { '@type': 'Person', name: a.username, url });
+    assert(page.includes('property="og:image" content="https://duochess.ru/collection/v1/social/01-1.jpg"'));
+  }
   const forged = await (await fetch(base + address + '?piece=16')).text();
   assert(forged.includes('/collection/v1/social/03-1.jpg'));
   assert(!forged.includes('/collection/v1/social/16-3.jpg'));
@@ -341,6 +355,12 @@ try {
     assert.equal((await call(a, 'me', 200)).season.hidden, true);
   } else await call(a, 'year', 404);
   await checkOldProfiles();
+  for (const account of [guest, people.find((u) => u.isBot)]) {
+    const response = await fetch(base + '/players/' + account.username);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, follow');
+    assert(!(await response.text()).includes('application/ld+json'));
+  }
   await checkClub();
   await checkOfferReport();
   const previews = await Promise.all(Array.from({ length: 3 }, () => call(guest, 'guest', 200, {})));

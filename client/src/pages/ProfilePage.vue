@@ -93,6 +93,7 @@ usePageSeo({
   ogImage: computed(()=>seo.value.image),
   ogImageAlt: computed(()=>seo.value.alt),
   profilePiece: computed(() => sharedPiece.value?.id),
+  profileUser: computed(() => profile.value?.user),
   canonical: computed(() => `/players/${route.params.username}`),
 });
 async function load() {
@@ -129,8 +130,7 @@ const sparkPath = computed(() => {
       <PrizeNotice v-if="shelf.mine" place="profile" :open-piece="piece => cabinet?.open(piece)" />
       <ProfileShowcase :user="profile.user" :record="shelf" @inspect="cabinet?.open($event)" />
       <PublicCollection v-if="!shelf.mine && shelf.remaining.length" :pieces="shelf.remaining" @inspect="cabinet?.open($event)" />
-      <router-link class="guide-link" :to="i18n.localizedPage('/achievements')">{{ en ? 'How to earn all 16 pieces' : 'Как получить все 16 фигурок' }} →</router-link>
-      <CabinetDialog ref="cabinet" :key="profile.user.id + '-' + shelf.mine + '-' + i18n.locale" :pieces="shelf.pieces"
+      <CabinetDialog v-if="shelf.pieces.length" ref="cabinet" :key="profile.user.id + '-' + shelf.mine + '-' + i18n.locale" :pieces="shelf.pieces"
         :pinned="shelf.pinned" :player="profile.user.username" :mine="shelf.mine" :total="shelf.total" @save="collection.savePins" />
     </template>
     <header v-else class="panel profile-head">
@@ -144,6 +144,7 @@ const sparkPath = computed(() => {
       <FeedbackLink v-if="auth.user && !auth.user.isGuest && !auth.user.isBot && auth.user.id === profile?.user.id"
         :key="auth.user.id" :player-id="auth.user.id" class="profile-feedback" />
     </header>
+    <router-link v-if="profile && !profile.user.isBot" class="guide-link" :to="i18n.localizedPage('/achievements')">{{ en ? 'How to earn all 16 pieces' : 'Как получить все 16 фигурок' }} →</router-link>
     <section class="panel">
       <ModeTabs v-model="mode" />
       <div v-if="loading" class="empty" role="status">
@@ -216,7 +217,7 @@ const sparkPath = computed(() => {
       </div>
     </section>
     <section
-      v-if="auth.user?.id === profile?.user.id"
+      v-if="auth.user && profile && auth.user.id === profile.user.id"
       class="panel profile-settings"
     >
       <div class="settings-row">

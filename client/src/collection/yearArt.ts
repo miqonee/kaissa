@@ -1,3 +1,5 @@
+import { loadCardFonts } from './cardFonts';
+
 // Static artwork has no player data. All numbers, captions and charts use the
 // live snapshot. The displayed canvas is also the full-resolution shared PNG.
 const assets = '/collection/year/';
@@ -106,24 +108,6 @@ function painter(ctx: CanvasRenderingContext2D, art: string) {
   return { ctx, ink, accent, muted, big, label, mono, cap, pair, bar, highlight: ink === pine ? pine : accent };
 }
 
-let fonts: Promise<void> | undefined;
-function loadFonts() {
-  return (fonts ??= Promise.all(
-    [
-      ['Display', 'Spectral700', '700'],
-      ['Sans', 'Sans500', '500'],
-      ['Mono', 'Mono500', '500'],
-    ].map(async ([name, file, weight]) => {
-      const face = new FontFace('Year' + name, `url(${assets}${file}.woff2)`, { weight });
-      document.fonts.add(await face.load());
-    }),
-  )
-    .then(() => {})
-    .catch(() => {
-      fonts = undefined;
-    }));
-}
-
 export async function renderCard(
   card: YearCard,
   year: number,
@@ -134,7 +118,7 @@ export async function renderCard(
 ) {
   const image = new Image();
   image.src = assets + card.art + '.webp';
-  await Promise.all([image.decode(), loadFonts()]);
+  await Promise.all([image.decode(), loadCardFonts()]);
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1920;

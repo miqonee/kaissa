@@ -112,4 +112,57 @@ describe("SEO locale consistency", () => {
       expect(document.querySelector(`meta[property="og:image:${prop}"]`)).toBeNull();
     }
   });
+
+  it("only identifies the current public player and keeps the earned piece URL out of the canonical", async () => {
+    const { app, pinia } = await appWithLocale();
+    const path = ref("/");
+    const player = { username: "Bishop", createdAt: "2026-03-01T22:43:51.000Z", isGuest: false, isBot: false };
+    const user = ref<typeof player>();
+    const hidden = ref(false);
+    const schema = () => document.querySelector('#kaissa-schema')?.textContent;
+    const image = "/collection/v1/social/01-2.jpg";
+    app.runWithContext(() => tasks.run(() => usePageSeo({
+      canonical: path, profileUser: user, profilePiece: 1, noindex: hidden, ogImage: image,
+      title: "Bishop", description: "Bishop · 2 of 16 pieces",
+    })));
+    expect(schema()).toContain('"WebSite"');
+    path.value = "/players/Bishop";
+    await nextTick();
+    expect(schema()).toBeUndefined();
+    user.value = player;
+    await nextTick();
+    const url = "https://duochess.ru/players/Bishop";
+    expect(JSON.parse(schema()!)).toEqual([{
+      "@context": "https://schema.org", "@type": "ProfilePage", name: "Bishop",
+      description: "Bishop · 2 of 16 pieces", url, inLanguage: "ru", dateCreated: "2026-03-01",
+      mainEntity: { "@type": "Person", name: "Bishop", url },
+    }]);
+    pinia.state.value.i18n.locale = "en";
+    await nextTick();
+    const en = JSON.parse(schema()!)[0];
+    expect(en.inLanguage).toBe("en");
+    expect(en.mainEntity.url).toBe(en.url);
+    expect(en.url).toBe(url + "?lang=en");
+    expect(document.querySelector('meta[property="og:url"]')?.getAttribute("content")).toBe(url + "?piece=1&lang=en");
+    expect(document.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe("https://duochess.ru" + image);
+    for (const row of [{ ...player, isGuest: true }, { ...player, isBot: true }, { ...player, username: "Other" }, undefined]) {
+      user.value = row;
+      await nextTick();
+      expect(schema()).toBeUndefined();
+    }
+    user.value = player;
+    hidden.value = true;
+    await nextTick();
+    expect(schema()).toBeUndefined();
+    hidden.value = false;
+    await nextTick();
+    expect(schema()).toContain('"ProfilePage"');
+    path.value = "/game/91";
+    await nextTick();
+    expect(schema()).toBeUndefined();
+    path.value = "/achievements";
+    await nextTick();
+    expect(schema()).toContain('"WebPage"');
+    expect(schema()).not.toContain('"ProfilePage"');
+  });
 });

@@ -115,6 +115,21 @@ try {
   }
   await verifySorts('all', all);
   await verifySorts('team', team);
+  // Ties prefer the finished archive over lifetime, and lifetime over modes.
+  await db.user.update({ where: { id: practice.id }, data: { draws: 2 } });
+  await db.modeRating.createMany({ data: [
+    { userId: historical.id, mode: 'team', trainingWins: 31 },
+    { userId: rated[1].id, mode: 'bughouse', trainingLosses: 2, carriedDraws: 1, carriedWins: 3 },
+  ] });
+  const updated = await pages('all', count - 3);
+  for (const [player, games, wins] of [[historical, 31, 21], [practice, 2, 2], [rated[1], 11, 6], [aborted, 0, 0]]) {
+    const row = updated.find(r => r.userId === player.id);
+    assert.deepEqual([row?.totalGames ?? 0, row?.wins ?? 0], [games, wins]);
+    const response = await fetch(base + '/api/users/' + encodeURIComponent(player.username) + '?mode=team');
+    assert.equal(response.status, 200);
+    const profile = await response.json();
+    assert.deepEqual([profile.completedGames, profile.completedWins], [games, wins]);
+  }
   console.log('OK: leaderboard boundaries, eligibility, privacy, archived/carried results and all global sort directions');
 } finally {
   await db.game.deleteMany({ where: { id: { in: gameIds } } });

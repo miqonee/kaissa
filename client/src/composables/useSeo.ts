@@ -1,6 +1,7 @@
 import { computed, toValue, watchEffect, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { useRoute } from 'vue-router';
 import { getActivePinia } from 'pinia';
+import { profileSchemaJson, type ProfileIdentity } from 'shared/figures';
 import publicPages from '../content/seo-pages.json' with { type: 'json' };
 
 import site from '../content/site.json' with { type: 'json' };
@@ -91,6 +92,7 @@ export interface PageSeoOptions {
   ogImage?: MaybeRefOrGetter<string | undefined>;
   ogImageAlt?: MaybeRefOrGetter<string | undefined>;
   ogUrl?: MaybeRefOrGetter<string | undefined>;
+  profileUser?: MaybeRefOrGetter<ProfileIdentity | null | undefined>;
   profilePiece?: MaybeRefOrGetter<number | undefined>;
   twitterCard?: MaybeRefOrGetter<'summary' | 'summary_large_image' | 'app' | 'player' | undefined>;
   twitterTitle?: MaybeRefOrGetter<string | undefined>;
@@ -329,7 +331,11 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('name', 'robots', resolvedRobots.value);
 
       let schema = document.getElementById('kaissa-schema');
-      if (isNoindex.value) {
+      const profileRoute = canonicalBase.value.startsWith(BASE_CANONICAL_DOMAIN + '/players/');
+      const profile = profileRoute
+        ? profileSchemaJson(toValue(options.profileUser), canonicalUrl, locale.value, resolvedTitle.value, resolvedDescription.value)
+        : null;
+      if (isNoindex.value || (profileRoute && !profile)) {
         if (schema) schema.remove();
         return;
       }
@@ -338,6 +344,10 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
         schema.id = 'kaissa-schema';
         schema.setAttribute('type', 'application/ld+json');
         document.head.appendChild(schema);
+      }
+      if (profile) {
+        schema.textContent = profile;
+        return;
       }
       const orgName = SITE_NAME;
       const publisher = {

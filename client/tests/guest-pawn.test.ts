@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia, disposePinia } from 'pinia';
+import { createApp, nextTick } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import LoginPage from '../src/pages/LoginPage.vue';
 import { useAuthStore } from '../src/stores/auth';
+import { useI18n } from '../src/stores/i18n';
 import { useCollection } from '../src/collection/store';
 import { pieceInfo } from '../src/collection/catalog';
 
 const requests = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), show: vi.fn() }));
 vi.mock('../src/api/rest', () => ({ accountApi: () => requests, ApiError: class extends Error {} }));
 vi.mock('../src/api/socket', () => ({ resetSocket: vi.fn() }));
+vi.mock('../src/composables/useSeo', () => ({ usePageSeo: vi.fn() }));
 vi.mock('../src/collection/scene.js', () => ({ default: { show: requests.show, close: vi.fn() } }));
 let instance: ReturnType<typeof createPinia>;
 const player = {
@@ -38,6 +43,33 @@ afterEach(() => {
   disposePinia(instance);
   vi.resetAllMocks();
   sessionStorage.clear();
+});
+
+it.each([true, false])('describes the pawn at registration only for a verified offer (%s)', async (eligible) => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/login', name: 'login', component: LoginPage }],
+  });
+  await router.push('/login?claim=1&piece=1');
+  if (eligible) requests.post.mockResolvedValueOnce({ userId: player.id, gameId: 8 });
+  const root = document.createElement('div');
+  const app = createApp(LoginPage).use(instance).use(router);
+  app.mount(root);
+  try {
+    await vi.waitFor(() => expect(root.textContent).toContain(eligible ? 'пешка появится в профиле' : 'историю партий'));
+    expect(root.querySelector('.keepsake') !== null).toBe(eligible);
+    expect(root.textContent).not.toContain(useI18n().t.footer.brandDesc);
+    expect(root.textContent).toContain('не переносятся в другой аккаунт');
+    useI18n().setLocale('en', false);
+    await nextTick();
+    expect(root.textContent).toContain(eligible ? 'pawn on your profile' : 'game history');
+    root.querySelector<HTMLAnchorElement>('.switch-mode a')!.click();
+    await nextTick();
+    expect(root.querySelector('.keepsake')).toBeNull();
+    expect(root.textContent).toContain('won’t transfer to another account');
+  } finally {
+    app.unmount();
+  }
 });
 
 it.each([

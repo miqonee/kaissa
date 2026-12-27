@@ -391,6 +391,7 @@ describe('SEO & Sitemap Specification', () => {
       expect(headers['X-Robots-Tag']).toBe('noindex, follow');
       expect(body).toContain('href="/favicon-120x120.png"');
       expect(body).toContain('404');
+      expect(body).not.toContain('application/ld+json');
     });
   });
 });

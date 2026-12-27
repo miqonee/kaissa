@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { profileCopy } from 'shared/figures';
+import { profileCopy, profileSchemaJson } from 'shared/figures';
 import { prisma } from '../src/prisma.js';
 import { env } from '../src/env.js';
 import { guestPreview, prepareGuestOffer, recordGuestRematch } from '../src/collection/guest.js';
@@ -123,6 +123,19 @@ describe('temporary guest pawn', () => {
 });
 
 describe('public achievement summaries', () => {
+  it('only serializes the public identity, escaping script delimiters and dropping time of day', () => {
+    const user = { username: 'Alice', createdAt: new Date('2025-11-02T03:42:11Z'), id: 937, isAdmin: true };
+    const url = 'https://duochess.ru/players/Alice?lang=en';
+    const description = "Alice · Pawn's journey </script>";
+    const json = profileSchemaJson(user, url, 'en', 'Alice', description)!;
+    expect(json).not.toContain('<');
+    expect(JSON.parse(json)).toEqual([{
+      '@context': 'https://schema.org', '@type': 'ProfilePage', url, inLanguage: 'en',
+      name: 'Alice', description, dateCreated: '2025-11-02',
+      mainEntity: { '@type': 'Person', name: 'Alice', url },
+    }]);
+  });
+
   it('deduplicates earned levels, respects pins and never advertises an unearned piece', () => {
     const c = showcase(
       1,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import ShareCard from './ShareCard.vue';
 import AppIcon from '../components/AppIcon.vue';
 import FeedbackLink from '../components/FeedbackLink.vue';
 import type { Piece } from './catalog';
@@ -27,41 +28,59 @@ const joined = computed(() => {
 });
 const percent = computed(() =>
   props.record.games
-    ? new Intl.NumberFormat(en.value ? 'en-US' : 'ru-RU', { style: 'percent', maximumFractionDigits: 1 }).format(
-        props.user.wins / props.record.games,
-      )
+    ? new Intl.NumberFormat(en.value ? 'en-US' : 'ru-RU', {
+        style: 'percent',
+        maximumFractionDigits: 1,
+      }).format(props.record.wins / props.record.games)
     : '—',
 );
 const format = (n: number) => new Intl.NumberFormat(en.value ? 'en-US' : 'ru-RU').format(n);
 const thumb = (a: Piece) => a.thumb;
 const size = computed(() => display.value.length);
+// Keep public exports independent of private move counts, progress and pending rewards.
+const card = computed(() => ({
+  username: props.user.username,
+  games: props.record.games,
+  wins: props.record.wins,
+  earned: props.record.count,
+  display: display.value.map(({ id, grade }) => ({ id, grade })),
+}));
 </script>
 <template>
   <div class="my-overview" :class="{ started: size, visitor: !record.mine }">
     <header class="panel visiting">
       <div class="player-name">
         <div class="name-block">
-          <h1>{{ user.username }}</h1>
+          <h1 :class="{ long: user.username.length > 12, longest: user.username.length > 20 }">
+            {{ user.username }}
+          </h1>
           <p v-if="joined" class="joined">
             {{ en ? 'Member since' : 'В DuoChess с' }} <time :datetime="user.createdAt">{{ joined }}</time>
           </p>
         </div>
-        <FeedbackLink
-          v-if="record.mine"
-          :player-id="user.id"
-          class="profile-feedback"
-          :aria-label="en ? 'Feedback' : 'Обратная связь'"
-          :title="en ? 'Feedback' : 'Обратная связь'"
-        />
+        <div class="player-actions">
+          <ShareCard :profile="card" />
+          <FeedbackLink
+            v-if="record.mine"
+            :player-id="user.id"
+            class="profile-feedback"
+            :aria-label="en ? 'Feedback' : 'Обратная связь'"
+            :title="en ? 'Feedback' : 'Обратная связь'"
+          />
+        </div>
       </div>
-      <dl v-if="size" class="overall" :aria-label="en ? 'Stats across all modes' : 'Статистика во всех режимах'">
+      <dl
+        v-if="size"
+        class="overall"
+        :aria-label="en ? 'Stats across all modes' : 'Статистика во всех режимах'"
+      >
         <div>
           <dt>{{ en ? 'Games' : 'Всего партий' }}</dt>
-          <dd>{{ format(user.wins + user.draws + user.losses) }}</dd>
+          <dd>{{ format(record.games) }}</dd>
         </div>
         <div>
           <dt>{{ en ? 'Wins' : 'Победы' }}</dt>
-          <dd>{{ format(user.wins) }}</dd>
+          <dd>{{ format(record.wins) }}</dd>
         </div>
         <div v-if="record.mine">
           <dt>{{ en ? 'Moves on record' : 'Ходы в архиве' }}</dt>
@@ -162,8 +181,9 @@ const size = computed(() => display.value.length);
 .player-name {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   min-width: 0;
+  container-type: inline-size;
 }
 h1 {
   font-size: 38px;
@@ -172,12 +192,38 @@ h1 {
   overflow-wrap: anywhere;
   line-height: 1.04;
 }
-.profile-feedback {
+.player-actions {
+  display: flex;
+  align-items: center;
   margin-left: auto;
-  font-size: 13px;
-  padding: 0;
-  white-space: nowrap;
+  gap: 3px;
   flex: none;
+}
+.player-actions .profile-feedback {
+  position: relative;
+  padding: 0;
+  justify-content: center;
+  width: 40px;
+  min-height: 42px;
+  color: var(--ink-2);
+  font-size: 0;
+  gap: 0;
+  border-radius: var(--r-s);
+}
+.profile-feedback:hover {
+  background: var(--surface-hover);
+}
+.profile-feedback :deep(svg) {
+  height: 18px;
+  width: 18px;
+}
+.profile-feedback :deep(strong) {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  font-size: 0;
+  padding: 4px;
+  background: var(--ok);
 }
 .visiting {
   position: relative;
@@ -208,6 +254,13 @@ h1 {
   margin-top: 7px;
   line-height: 1.28;
   text-wrap: pretty;
+}
+.player-name .name-block h1.long {
+  font-size: clamp(21px, 7cqi, 31px);
+  text-wrap: balance;
+}
+.player-name .name-block h1.longest {
+  font-size: clamp(18px, 5.3cqi, 24px);
 }
 .overall {
   display: grid;
@@ -264,15 +317,13 @@ dd {
 .my-overview:not(.started) h1 {
   font-size: 28px;
 }
-.my-overview:not(.started) .profile-feedback {
-  position: static;
-}
 .my-overview:not(.started) .first {
   border: 1px solid var(--line);
   border-radius: 8px;
   min-height: 40px;
   padding: 0 12px;
   margin: 0;
+  width: auto;
 }
 .cabinet {
   --floor: 74px;
@@ -300,7 +351,15 @@ dd {
 .cabinet::after {
   top: auto;
   height: var(--floor);
-  background: linear-gradient(180deg, #b99a50 0, #e6d188 1px, #417858 2px, #184431 17%, #103329 36%, #0e3027 72%);
+  background: linear-gradient(
+    180deg,
+    #b99a50 0,
+    #e6d188 1px,
+    #417858 2px,
+    #184431 17%,
+    #103329 36%,
+    #0e3027 72%
+  );
 }
 .art {
   position: absolute;
@@ -461,16 +520,6 @@ dd {
   .name-block h1 {
     font-size: 38px;
   }
-  .profile-feedback {
-    font-size: 0;
-    gap: 0;
-    justify-content: center;
-    width: 40px;
-  }
-  .profile-feedback :deep(svg) {
-    width: 19px;
-    height: 19px;
-  }
   .overall div + div {
     padding-left: 18px;
   }
@@ -490,18 +539,10 @@ dd {
     display: grid;
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     align-items: center;
-    gap: 24px;
+    gap: 16px;
   }
   .player-name {
-    position: relative;
-    padding-right: 38px;
-  }
-  .visitor .player-name {
-    padding-right: 0;
-  }
-  .profile-feedback {
-    position: absolute;
-    right: 0;
+    gap: 5px;
   }
   .name-block h1 {
     font-size: 31px;
@@ -541,6 +582,7 @@ dd {
     gap: 12px;
   }
   .my-overview:not(.started) .first {
+    width: 100%;
     padding: 0 0 0 2px;
     border: none;
     border-top: 1px solid var(--line);
@@ -554,17 +596,6 @@ dd {
   .visiting::before {
     background-size: 46px 46px;
     mask-image: radial-gradient(ellipse 58% 90% at 100% 0%, #000, transparent 90%);
-  }
-  .profile-feedback {
-    position: static;
-    font-size: 13px;
-    width: auto;
-    gap: 6px;
-    min-height: 42px;
-  }
-  .profile-feedback :deep(svg) {
-    height: 16px;
-    width: 16px;
   }
   .overall {
     border-top: 1px solid var(--line);
@@ -637,11 +668,6 @@ dd {
 @media (max-width: 359px) {
   .overall div + div {
     padding-left: 10px;
-  }
-  .profile-feedback {
-    width: 42px;
-    gap: 0;
-    font-size: 0;
   }
   .title {
     font-size: 12.5px;

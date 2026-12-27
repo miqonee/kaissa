@@ -1,5 +1,6 @@
-import { pieceInfo, profileCopy } from 'shared/figures';
+import { pieceInfo, profileCopy, profileSchemaJson } from 'shared/figures';
 import { publicCollection } from '../collection/public.js';
+import { profileTotals } from '../ratings/profileTotals.js';
 import { readFile } from 'node:fs/promises';
 import { Router, type Response } from 'express';
 import { prisma } from '../prisma.js';
@@ -46,7 +47,7 @@ profilePages.get(
   asyncRoute(async (req, res) => {
     const user = await prisma.user.findUnique({
       where: { username: String(req.params.username) },
-      select: { id: true, username: true, isGuest: true, isBot: true, wins: true, losses: true, draws: true },
+      select: { id: true, username: true, isGuest: true, isBot: true, wins: true, losses: true, draws: true, createdAt: true },
     });
     res.setHeader('Cache-Control', 'no-cache');
     if (!user) {
@@ -57,15 +58,14 @@ profilePages.get(
     const url = `https://duochess.ru/players/${encodeURIComponent(user.username)}`;
     if (req.path.endsWith('/')) return void res.redirect(301, url + (en ? '?lang=en' : ''));
     const canonical = url + (en ? '?lang=en' : '');
-    const [archived, cabinet] = await Promise.all([
-      prisma.gameParticipant.count({ where: { userId: user.id, game: { status: 'finished' } } }),
+    const [totals, cabinet] = await Promise.all([
+      profileTotals(user),
       user.isGuest || user.isBot ? null : publicCollection(user.id),
     ]);
-    const total = Math.max(archived, user.wins + user.losses + user.draws);
     const sharedPiece = cabinet?.pieces.find(p => String(p.id) === req.query.piece);
     const { title, description, image, alt } = profileCopy(
       user.username,
-      total,
+      totals.games,
       cabinet?.pieces ?? [],
       cabinet?.pinned ?? [],
       en,
@@ -74,6 +74,7 @@ profilePages.get(
     // A social cache may distinguish earned pieces while search sees one canonical profile.
     const socialUrl = sharedPiece ? url + '?piece=' + sharedPiece.id + (en ? '&lang=en' : '') : canonical;
     const robots = user.isGuest || user.isBot ? 'noindex, follow' : 'index, follow';
+    const schema = profileSchemaJson(user, canonical, en ? 'en' : 'ru', title, description);
     let html: string;
     try {
       html = await readFile(
@@ -86,10 +87,10 @@ profilePages.get(
       return;
     }
     html = html
-      .replace(/<title>.*?<\/title>/s, `<title>${escapeHtml(title)}</title>`)
+      .replace(/<title>.*?<\/title>/s, () => `<title>${escapeHtml(title)}</title>`)
       .replace(
         /<meta name="description" content="[^"]*"\s*\/?>/,
-        `<meta name="description" content="${escapeHtml(description)}">`,
+        () => `<meta name="description" content="${escapeHtml(description)}">`,
       )
       .replace(/<meta name="robots" content="[^"]*"\s*\/?>/, `<meta name="robots" content="${robots}">`)
       .replace(
@@ -106,7 +107,10 @@ profilePages.get(
         (_tag, attr, prefix, key) =>
           `<meta ${attr}="${prefix}:${key}" content="${escapeHtml(key === 'title' ? title : key === 'description' ? description : socialUrl)}">`,
       )
-      .replace(/<script id="kaissa-schema" type="application\/ld\+json">.*?<\/script>/s, '');
+      .replace(
+        /<script id="kaissa-schema" type="application\/ld\+json">.*?<\/script>/s,
+        () => schema ? `<script id="kaissa-schema" type="application/ld+json">${schema}</script>` : '',
+      );
     if (image && alt) {
       html = html.replace(
         /<meta (property|name)="(og|twitter):image(:type|:alt)?" content="[^"]*"\s*\/?>/g,

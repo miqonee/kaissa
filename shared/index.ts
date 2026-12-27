@@ -537,8 +537,9 @@ export interface RatingPoint {
 }
 
 export interface ProfilePayload {
-  /** Lifetime results, including any archived games missing from older counters. */
+  /** All-mode results from the most complete of the archive, lifetime and mode counters. */
   completedGames?: number;
+  completedWins?: number;
   mode?: GameMode;
   user: PublicUser;
   ratingHistory: RatingPoint[];

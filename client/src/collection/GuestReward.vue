@@ -69,23 +69,23 @@ function play() {
         aria-haspopup="dialog"
         @click="play"
       >
-        <AppIcon name="play" :size="13" />{{ en ? 'Watch award' : 'Награждение' }}
+        <AppIcon name="play" :size="13" />{{ en ? 'Watch ceremony' : 'Награждение' }}
       </button>
     </div>
-    <p v-if="place === 'result'">
+    <p v-if="place !== 'lobby'">
       {{
         en
-          ? 'The pawn is yours for this guest session. Register to keep it and your games.'
-          : 'Пешка твоя до конца гостевой сессии. Зарегистрируйся, чтобы сохранить её и партии.'
+          ? 'Register to keep this pawn on your profile and save your games.'
+          : 'После регистрации пешка появится в профиле, а партии сохранятся в архиве.'
       }}
       <span v-if="saveGuestRating">{{
         en
-          ? 'Your guest rating is saved too. Public Elo is separate.'
-          : 'Гостевой рейтинг тоже сохранится. Публичный Elo считается отдельно.'
+          ? 'Your guest rating stays separate from your public Elo.'
+          : 'Гостевой рейтинг сохранится отдельно от публичного Elo.'
       }}</span>
     </p>
     <router-link v-if="place !== 'claim'" class="button small keep" :to="save">
-      {{ en ? 'Keep piece' : 'Сохранить фигурку' }}
+      {{ en ? 'Keep pawn and games' : 'Сохранить пешку и партии' }}
     </router-link>
     <button
       v-if="place === 'lobby'"
@@ -159,6 +159,9 @@ p {
 }
 .lobby .keep {
   grid-column: auto;
+}
+.claim p {
+  margin-bottom: 0;
 }
 .lobby img,
 .claim img {

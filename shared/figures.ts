@@ -209,6 +209,39 @@ export function previewImage(level: FigureLevel) {
   return '/collection/v1/social/' + String(level.id).padStart(2, '0') + '-' + level.grade + '.jpg';
 }
 
+export type ProfileIdentity = {
+  username: string;
+  createdAt: Date | string;
+  isGuest?: boolean;
+  isBot?: boolean;
+};
+
+/** The profile page is about a player. The share artwork represents a piece, not their portrait. */
+export function profileSchemaJson(
+  user: ProfileIdentity | null | undefined,
+  canonical: string,
+  locale: 'ru' | 'en',
+  title: string,
+  description: string,
+) {
+  if (!user?.username || user.isGuest || user.isBot) return null;
+  // An old profile response cannot identify the player on a subsequent route.
+  if (new URL(canonical).pathname !== '/players/' + encodeURIComponent(user.username)) return null;
+  const joined = new Date(user.createdAt);
+  const profile = {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: canonical,
+    inLanguage: locale,
+    name: title,
+    description,
+    ...(Number.isFinite(joined.getTime()) && { dateCreated: joined.toISOString().slice(0, 10) }),
+    mainEntity: { '@type': 'Person', name: user.username, url: canonical },
+  };
+  // Also emitted inside an HTML script element before Vue mounts.
+  return JSON.stringify([profile]).replace(/</g, '\\u003c');
+}
+
 export function profileCopy(
   username: string,
   total: number,

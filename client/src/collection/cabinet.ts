@@ -35,7 +35,7 @@ export function useCabinet(profile: Ref<ProfilePayload | null>) {
   return computed(() => {
     const row = own.value ? collection.mine : visitor.value;
     const player = profile.value?.user;
-    if (!player || row?.userId !== player.id || !row.pieces.length) return null;
+    if (!player || player.isGuest || player.isBot || row?.userId !== player.id) return null;
     const pieces = row.pieces.map((a) => pieceInfo(a, i18n.locale === 'en'));
     const earned = pieces.filter((a) => a.grade);
     const display = row.pinned.flatMap((id) => earned.filter((a) => a.id === id));
@@ -51,6 +51,7 @@ export function useCabinet(profile: Ref<ProfilePayload | null>) {
       total: PIECES.length,
       count: earned.length,
       games: profile.value?.completedGames ?? player.wins + player.losses + player.draws,
+      wins: profile.value?.completedWins ?? player.wins,
       moves: own.value ? (collection.mine?.moves ?? 0) : 0,
     };
   });

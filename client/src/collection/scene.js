@@ -41,20 +41,29 @@ const Ceremony = (() => {
     const d = themes[tier].duration,
       u = clamp(t / d);
     const p = { yaw: 0, pitch: Math.PI / 18, size: 404, y: 268, key: 1, band: 6, visible: 1 };
+    p.warm = tier === 4 ? 1 : tier === 3 ? 0.48 : 0.12;
     const left = 1 - ease(u),
       settle = 1 - step(u, 0.03, 1);
     if (tier === 0) {
-      p.yaw = -0.94 * left;
-      p.size -= 32 * left;
-      p.visible = step(u, 0, 0.32);
-      p.y += 12 * left;
+      // Звезда выходит из-за края подставки уже после проявления фигуры.
+      const approach = 1 - step(u, -0.12, 0.72);
+      p.visible = step(u, 0, 0.19);
+      p.yaw = -1.32 * (1 - step(u, -0.08, 0.91));
+      p.size -= 30 * approach;
+      p.y -= 9 * approach;
+      p.key = 0.64 + 0.36 * step(u, 0.02, 0.81);
+      p.band = -4 + 8 * step(u, 0.16, 0.96);
+      p.sheen = 0.22;
     } else if (tier === 1) {
-      p.yaw = -2.24 * (0.7 * left + 0.3 * settle);
-      p.visible = step(u, 0, 0.3);
-      p.y += 84 * left;
-      p.pitch += 0.095 * settle;
-      p.key = 0.65 + 0.35 * step(u, 0.1, 0.76);
-      p.band = -4 + 8 * step(u, 0.26, 0.99);
+      // Сначала основание опускается на доску, затем завершается поворот.
+      const drop = 1 - step(u, -0.09, 0.68);
+      p.visible = step(u, 0, 0.18);
+      p.yaw = -2.52 * (1 - step(u, -0.06, 0.97));
+      p.y -= 32 * drop;
+      p.pitch += 0.19 * drop;
+      p.key = 0.46 + 0.54 * step(u, 0.05, 0.84);
+      p.band = -4 + 8 * step(u, 0.28, 1);
+      p.sheen = 0.42;
     } else if (tier === 2) {
       p.yaw = 3.35 * (0.42 * left + 0.58 * settle);
       p.visible = step(u, 0, 0.24);
@@ -213,19 +222,7 @@ const Ceremony = (() => {
       u = clamp(t / d);
     const p = pose(i, t);
     const dim = Math.min(1080, Math.max(478, Math.round(434 * ctx.getTransform().a * 1.1)));
-    const source = mesh
-      ? DuoMesh.render(
-          mesh,
-          a.grade,
-          dim,
-          p.yaw,
-          p.pitch,
-          p.key,
-          p.band,
-          i === 4 ? 1 : i === 3 ? 0.48 : 0.12,
-          live && u < 1,
-        )
-      : still;
+    const source = mesh ? DuoMesh.render(mesh, a.grade, dim, p, live && u < 1) : still;
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, 540, 702);
@@ -381,7 +378,7 @@ const Ceremony = (() => {
     };
     frame = requestAnimationFrame(tick);
   }
-  async function showItem(still = reduce.matches) {
+  async function showItem(still) {
     q('.preparing').textContent = t('Готовим награду…', 'Preparing award…');
     stop();
     const token = run,
@@ -405,7 +402,8 @@ const Ceremony = (() => {
       if (token !== run || !dialog.open) return;
       active = loaded;
       dialog.classList.remove('loading');
-      if (still) finishNow();
+      // Пока грузилась модель, игрок мог включить уменьшение движения.
+      if (still ?? reduce.matches) finishNow();
       else play();
     } catch {
       if (token !== run) return;

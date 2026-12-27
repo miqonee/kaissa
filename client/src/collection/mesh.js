@@ -68,8 +68,7 @@ const DuoMesh = (() => {
   const frag = `#version 300 es
     precision highp float;
     uniform sampler2D studio;
-    uniform vec3 light;
-    uniform bool banner;
+    uniform vec4 light;
     in vec3 N, P;
     flat in vec2 tile;
     in float ao;
@@ -80,14 +79,14 @@ const DuoMesh = (() => {
       vec3 reflected=normalize(n+vec3(P.xy*.055,0.));
       vec2 uv=vec2(.5)+vec2(.49,-.49)*reflected.xy;
       vec3 steel=texture(studio,(tile+uv)/vec2(6.,4.)).rgb;
-      // Diffuse red fabric. Limit the broad white reflection on the back of the flag.
-      if(banner && tile == vec2(2.,3.)) {
+      // Material 20 (heart and flag) must stay red under a broad studio reflection.
+      if(tile == vec2(2.,3.)) {
         steel = min(steel,vec3(.84,.24,.21)) + .15*max(vec3(0.),steel-vec3(.84,.24,.21));
       }
       float shade=clamp(1.02+.047*P.y+.026*P.z, .83, 1.08);
       vec3 rgb=max(vec3(.0),steel*1.14-.097)*ao*shade;
       float band=P.x+.33*P.y+reflected.x*.57-light.y;
-      float silk=exp(-band*band*9.);
+      float silk=light.w*exp(-band*band*9.);
       float rim=pow(1.-abs(n.z),3.);
       vec3 key=mix(vec3(.77,.89,1.),vec3(1.,.79,.44),light.z);
       rgb*=light.x;
@@ -111,8 +110,7 @@ const DuoMesh = (() => {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     const loc = (name) => gl.getUniformLocation(program, name);
-    const projectionScale = loc('fit'),
-      banner = loc('banner');
+    const projectionScale = loc('fit');
     const view = loc('view'),
       material = loc('grade'),
       light = loc('light');
@@ -134,7 +132,7 @@ const DuoMesh = (() => {
       gl.vertexAttribPointer(i, 3, type, normalized, 12, offset);
     }
     let previous;
-    return (mesh, grade, size, m, intensity, band, warm, fit) => {
+    return (mesh, grade, size, m, fit, lighting) => {
       if (gl.isContextLost()) throw new Error('Потерян контекст 3D');
       if (canvas.width !== size || canvas.height !== size) {
         canvas.width = canvas.height = size;
@@ -148,8 +146,7 @@ const DuoMesh = (() => {
       gl.uniformMatrix3fv(view, false, m);
       gl.uniform1f(material, grade);
       gl.uniform1f(projectionScale, fit);
-      gl.uniform1i(banner, mesh.id === 12 ? 1 : 0);
-      gl.uniform3f(light, intensity, band, warm);
+      gl.uniform4fv(light, lighting);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
       return canvas;
@@ -170,7 +167,9 @@ const DuoMesh = (() => {
     const t = Math.max(0, Math.min(1, (Math.abs(pitch) - rest) / (Math.PI / 6 - rest)));
     return 1 - 0.073 * t * t * (3 - 2 * t);
   }
-  function render(mesh, grade, size, yaw = 0, pitch = rest, intensity = 1, band = 6, warm = 0.5, moving = false) {
+  function render(mesh, grade, size, pose = {}, moving = false) {
+    const { yaw = 0, pitch = rest, key = 1, band = 6, warm = 0.5, sheen = 1 } = pose;
+    const lighting = [key, band, warm, sheen];
     const fit = orbitScale(pitch);
     const c = Math.cos(yaw),
       s = Math.sin(yaw),
@@ -188,13 +187,13 @@ const DuoMesh = (() => {
         }
       if (!renderer) renderer = lightweight = software();
     }
-    if (moving && lightweight) return lightweight(mesh, grade, Math.min(size, 422), m, intensity, band, warm, fit);
+    if (moving && lightweight) return lightweight(mesh, grade, Math.min(size, 422), m, fit, lighting);
     try {
-      return renderer(mesh, grade, size, m, intensity, band, warm, fit);
+      return renderer(mesh, grade, size, m, fit, lighting);
     } catch (e) {
       console.warn(e);
       renderer = lightweight = software();
-      return renderer(mesh, grade, size, m, intensity, band, warm, fit);
+      return renderer(mesh, grade, size, m, fit, lighting);
     }
   }
 
@@ -208,7 +207,8 @@ const DuoMesh = (() => {
     const rgb = ctx.getImageData(0, 0, w, h).data;
     let frame, zBuffer;
     const points = new Float32Array(65536 * 6);
-    return ({ id: objectId, vertices: v, indices: ids, count }, grade, size, m, intensity, band, warm, fit) => {
+    return ({ vertices: v, indices: ids, count }, grade, size, m, fit, lighting) => {
+      const [intensity, band, warm, sheen] = lighting;
       const dim = Math.min(560, size),
         half = dim / 2;
       if (!frame || dim !== canvas.width) {
@@ -248,11 +248,11 @@ const DuoMesh = (() => {
         const ao = v[j + 10] / 255,
           shade = ao * intensity * (1.02 + 0.047 * Y + 0.026 * Z);
         const d = X + 0.33 * Y + u * 0.57 - band,
-          light = Math.exp(-9 * d * d),
+          light = sheen * Math.exp(-9 * d * d),
           rim = (1 - Math.abs(nf)) ** 3;
         for (let l = 0; l < 3; l++) {
           let color = rgb[p + l];
-          if (objectId === 12 && channel === 20) {
+          if (channel === 20) {
             const limit = 255 * (l === 0 ? 0.84 : l === 1 ? 0.24 : 0.21);
             if (color > limit) color = limit + 0.15 * (color - limit);
           }
@@ -342,7 +342,7 @@ const DuoMesh = (() => {
       );
       if (canvas.width !== size || canvas.height !== size) canvas.height = canvas.width = size;
       ctx.clearRect(0, 0, size, size);
-      ctx.drawImage(render(mesh, grade, size, yaw, pitch, 1, 6, 0.5, moving), 0, 0, size, size);
+      ctx.drawImage(render(mesh, grade, size, { yaw, pitch }, moving), 0, 0, size, size);
       const angle = Math.round((((yaw % turn) + turn) * 360) / turn) % 360;
       canvas.setAttribute('aria-valuenow', angle);
       canvas.setAttribute('aria-valuetext', angle + '°');

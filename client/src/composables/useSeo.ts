@@ -91,6 +91,7 @@ export interface PageSeoOptions {
   ogImage?: MaybeRefOrGetter<string | undefined>;
   ogImageAlt?: MaybeRefOrGetter<string | undefined>;
   ogUrl?: MaybeRefOrGetter<string | undefined>;
+  profilePiece?: MaybeRefOrGetter<number | undefined>;
   twitterCard?: MaybeRefOrGetter<'summary' | 'summary_large_image' | 'app' | 'player' | undefined>;
   twitterTitle?: MaybeRefOrGetter<string | undefined>;
   twitterDescription?: MaybeRefOrGetter<string | undefined>;
@@ -195,6 +196,10 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
 
   const resolvedOgUrl = computed(() => {
     if (matchLink.value) return `${BASE_CANONICAL_DOMAIN}/${locale.value === 'en' ? '?lang=en' : ''}`;
+    const piece = toValue(options.profilePiece);
+    if (piece && Number.isInteger(piece) && canonicalBase.value.startsWith(BASE_CANONICAL_DOMAIN + '/players/')) {
+      return canonicalBase.value + '?piece=' + piece + (locale.value === 'en' ? '&lang=en' : '');
+    }
     const val = toValue(options.ogUrl);
     if (val) {
       return createCanonicalUrl(val);

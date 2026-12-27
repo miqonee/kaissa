@@ -145,6 +145,7 @@ export async function saveGameResult(
             data: {
               status: "finished",
               ratingKind: settledKind,
+              endedByResign: reason === "resign" || trigger === "resign",
               result,
               reason,
               endBoardIndex,

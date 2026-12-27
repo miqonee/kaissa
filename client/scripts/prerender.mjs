@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { CROSS_TOPOLOGY, HEX_TOPOLOGY } from "shared/multi";
 import path from "node:path";
 import { PIECES } from "shared";
+import { lessonSquares } from "shared/pocket";
 import { guideForPiece, labels, lessonCopy, pieceInfo } from "shared/figures";
 import { fileURLToPath } from "node:url";
 const clientDir = path.resolve(
@@ -150,7 +151,7 @@ function collectionContent(route, locale) {
       const piece = pieceInfo({ id: spec.id, grade: 1 }, en);
       const levels = [1,2,3].map(grade => {
         const { fact } = pieceInfo({ id: spec.id, grade }, en);
-        return `<li>${escape(grades[grade])} · ${escape(fact)}</li>`;
+        return `<li id="piece-${spec.id}-${grade}">${escape(grades[grade])} · ${escape(fact)}</li>`;
       }).join("");
       return `<section id="piece-${spec.id}"><h2>${escape(piece.name)}</h2><img src="${piece.thumb}" width="104" height="104" alt="" loading="lazy"><p>${escape(piece.rarity)} · ${escape(piece.rule)}</p><ul>${levels}</ul><a href="${guideForPiece(piece.id)}${suffix}">${en?"How to play":"Правила игры"}</a></section>`;
     }).join("");
@@ -159,7 +160,12 @@ function collectionContent(route, locale) {
   const team = route === "/rules/duo";
   const lesson = lessonCopy(team, en);
   const piece = pieceInfo({ id: team ? 4 : 14, grade: 1 }, en);
-  return `<section id="${team?"team-turns":"pocket-mate"}"><h2>${escape(lesson.title)}</h2><p>${escape(lesson.intro)}</p><details><summary>${en?"Solution":"Решение"}</summary><p>${escape(lesson.answer)}</p></details><a href="/achievements${suffix}#piece-${piece.id}">${escape(piece.name)}</a> · ${escape(piece.rule)}</section>`;
+  const position = team ? "" : `<figure style="margin:1em 0;max-width:380px">
+    <div style="display:grid;grid-template-columns:repeat(8,1fr)">${lessonSquares(en, false).map(cell =>
+      `<span style="display:block;aspect-ratio:1;background:${cell.dark ? "#628670" : "#f3debc"}">` +
+      (cell.src ? `<img style="display:block;width:100%" src="${cell.src}" alt="${escape(cell.label)}">` : "") + "</span>"
+    ).join("")}</div><figcaption>${en?"White to move · Knight in pocket":"Ход белых · Конь в кармане"}</figcaption></figure>`;
+  return `<section id="${team?"team-turns":"pocket-mate"}"><h2>${escape(lesson.title)}</h2><p>${escape(lesson.intro)}</p>${position}<details><summary>${en?"Solution":"Решение"}</summary><p>${escape(lesson.answer)}</p></details><a href="/achievements${suffix}#piece-${piece.id}">${escape(piece.name)}</a> · ${escape(piece.rule)}</section>`;
 }
 function content(page, route, locale) {
   if (route === "/rules/multiplayer") return multiplayerRules(page, locale);

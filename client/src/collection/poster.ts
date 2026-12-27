@@ -55,7 +55,7 @@ export async function renderPoster(en: boolean, piece?: Piece, player?: string) 
   c.drawImage(logo, 30, 23, 36, 36);
   text('DuoChess', 75, 50, serif(25), ink, 'left', -0.7);
   if (!piece) {
-    const { board, knightIcon } = await import('./pocket');
+    const { board, knightIcon } = await import('shared/pocket');
     const icons = new Map(
       await Promise.all(
         [...new Set([knightIcon, ...board.map((s) => s.src).filter(Boolean)])].map(

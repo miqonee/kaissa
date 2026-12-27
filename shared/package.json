@@ -5,6 +5,10 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./pocket": {
+      "types": "./dist/pocket.d.ts",
+      "default": "./dist/pocket.js"
+    },
     "./figures": {
       "types": "./dist/figures.d.ts",
       "default": "./dist/figures.js"

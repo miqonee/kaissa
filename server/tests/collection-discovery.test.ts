@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { profileCopy } from 'shared/figures';
 import { prisma } from '../src/prisma.js';
 import { env } from '../src/env.js';
-import { guestPreview, recordGuestRematch } from '../src/collection/guest.js';
+import { guestPreview, prepareGuestOffer, recordGuestRematch } from '../src/collection/guest.js';
 import { showcase } from '../src/collection/public.js';
 import { qualifiesForPiece } from '../src/collection/rules.js';
 
@@ -14,6 +14,7 @@ const row = {
   claimedAt: null,
   rematchedAt: null,
   offeredAt: new Date(),
+  finishedAt: new Date(),
 };
 const game = {
   mode: 'crazyhouse',
@@ -38,14 +39,22 @@ describe('temporary guest pawn', () => {
     expect(qualifiesForPiece({ ...game, ratingKind: 'early-resign' }, 12, true)).toBe(false);
   });
 
-  it('does not enroll with no personal move and checks the guest again under lock', async () => {
+  it('rejects short FFA resignations even when their result is last-standing', () => {
+    for (const mode of ['three-player', 'four-player']) {
+      const match = { ...game, mode, reason: 'last-standing', endedByResign: true };
+      expect(qualifiesForPiece(match, 4, true)).toBe(false);
+      expect(qualifiesForPiece(match, 10, true)).toBe(true);
+      expect(qualifiesForPiece({ ...match, endedByResign: false }, 4, true)).toBe(true);
+    }
+  });
+
+  it('skips ineligible games and checks the guest again under lock', async () => {
     vi.spyOn(prisma.guestOffer, 'findUnique').mockResolvedValue(null);
-    const participation = { game: { ...game, id: 1, _count: { moves: 18 }, moves: [] } };
-    const ok = { game: { ...game, id: 2, _count: { moves: 18 }, moves: [{ id: 32 }] } };
-    const read = vi
-      .spyOn(prisma.gameParticipant, 'findMany')
-      .mockResolvedValueOnce([participation] as never)
-      .mockResolvedValue([participation, ok] as never);
+    const candidates = [
+      { ...game, id: 1, endedByResign: true, plies: 3 },
+      { ...game, id: 2, plies: 0 },
+    ];
+    const read = vi.spyOn(prisma, '$queryRaw').mockResolvedValueOnce([]).mockResolvedValue(candidates);
     const upsert = vi.fn().mockResolvedValue(row);
     const tx = {
       $queryRaw: vi
@@ -64,15 +73,13 @@ describe('temporary guest pawn', () => {
     expect(upsert).toHaveBeenCalledWith({
       where: { userId: 7 },
       update: {},
-      create: { userId: 7, gameId: 2, showPiece: true },
+      create: { userId: 7, gameId: 2, finishedAt: game.endedAt, showPiece: true },
     });
-    expect(read).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ userId: 7 }) }),
-    );
+    expect(read).toHaveBeenCalledTimes(3);
   });
 
   it('never rolls a new variant or reopens a dismissed or claimed invitation', async () => {
-    const read = vi.spyOn(prisma.gameParticipant, 'findMany');
+    const read = vi.spyOn(prisma, '$queryRaw');
     vi.spyOn(prisma.guestOffer, 'findUnique')
       .mockResolvedValueOnce({ ...row, showPiece: false })
       .mockResolvedValueOnce({ ...row, dismissedAt: new Date() })
@@ -82,6 +89,27 @@ describe('temporary guest pawn', () => {
     env.guestPiecePercent = 0;
     expect(await guestPreview(7)).toEqual({ userId: 7, gameId: 2 });
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it('shares in-flight checks with HTTP and records a fast rematch after enrollment', async () => {
+    let finish!: (value: typeof row) => void;
+    const find = vi.spyOn(prisma.guestOffer, 'findUnique').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }) as never,
+    );
+    const update = vi.spyOn(prisma.guestOffer, 'updateMany').mockResolvedValue({ count: 1 });
+    const enrollment = prepareGuestOffer(7);
+    const http = guestPreview(7);
+    const rematch = recordGuestRematch(2, [7, 9]);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(update).not.toHaveBeenCalled();
+    finish(row);
+    expect(await http).toEqual(await enrollment);
+    await rematch;
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledTimes(1);
   });
 
   it('attributes only the first started rematch of the original game to actual players', async () => {

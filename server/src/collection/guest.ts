@@ -1,61 +1,72 @@
 import type { GuestPreview } from 'shared';
 import { env } from '../env.js';
 import { prisma } from '../prisma.js';
-import { qualifiesForPiece } from './rules.js';
+import { MIN_RESIGN_PLIES, qualifiesForPiece, type Match } from './rules.js';
 
-// Only a guest's own completed games are candidates. Fetch move counts, never FENs or private opponents.
+type Candidate = Pick<Match, 'id' | 'mode' | 'status' | 'ratingKind' | 'reason' | 'endedByResign'> & {
+  endedAt: Date;
+  plies: number;
+};
+
+// Scope move reads to each candidate using GameMove's gameId index. Only
+// resignations need a count, and it can stop at the qualifying threshold.
 async function firstEligibleGame(userId: number) {
-  const take = 12;
-  for (let skip = 0; ; skip += take) {
-    const games = await prisma.gameParticipant.findMany({
-      take,
-      skip,
-      where: { userId, game: { status: 'finished', endedAt: { not: null } } },
-      orderBy: [{ game: { endedAt: 'asc' } }, { gameId: 'asc' }],
-      select: {
-        game: {
-          select: {
-            id: true,
-            mode: true,
-            status: true,
-            endedAt: true,
-            reason: true,
-            ratingKind: true,
-            _count: { select: { moves: true } },
-            moves: { where: { userId }, take: 1, select: { id: true } },
-          },
-        },
-      },
-    });
-    const eligible = games.find(({ game }) =>
-      qualifiesForPiece(game, game._count.moves, game.moves.length > 0),
-    );
-    if (eligible || games.length < take) return eligible?.game.id;
-  }
+  const games = await prisma.$queryRaw<Candidate[]>`
+    SELECT g.id, g.mode, g.status, g."ratingKind", g.reason, g."endedByResign", g."endedAt",
+      CASE WHEN g."endedByResign" OR g.reason = 'resign' THEN (
+        SELECT count(*)::int FROM (
+          SELECT 1 FROM "GameMove" m WHERE m."gameId" = g.id LIMIT ${MIN_RESIGN_PLIES}
+        ) plies
+      ) ELSE 0 END AS plies
+    FROM "GameParticipant" p JOIN "Game" g ON g.id = p."gameId"
+    WHERE p."userId" = ${userId} AND g.status = 'finished' AND g."endedAt" IS NOT NULL
+      AND EXISTS (SELECT 1 FROM "GameMove" m WHERE m."gameId" = g.id AND m."userId" = p."userId")
+    ORDER BY g."endedAt", g.id`;
+  return games.find((game) => qualifiesForPiece(game, game.plies, true));
 }
 
-// Count an actual start from this game's rematch lobby, never a click or an unrelated game.
+// HTTP and rematch requests may arrive while game:end is still scheduling
+// offers. Only the background recording waits, never the start of the rematch.
+const preparing = new Map<number, Promise<GuestPreview>>();
+
+export function prepareGuestOffer(userId: number) {
+  const work = readOrCreate(userId).finally(() => {
+    if (preparing.get(userId) === work) preparing.delete(userId);
+  });
+  preparing.set(userId, work);
+  return work;
+}
+
+export function guestPreview(userId: number) {
+  return preparing.get(userId) ?? readOrCreate(userId);
+}
+
 export async function recordGuestRematch(gameId: number, participants: number[]) {
+  const rematchedAt = new Date();
+  await Promise.allSettled(participants.map((id) => preparing.get(id)));
   await prisma.guestOffer.updateMany({
     where: { userId: { in: participants }, gameId, rematchedAt: null },
-    data: { rematchedAt: new Date() },
+    data: { rematchedAt },
   });
 }
 
-// No PlayerCollection or PieceGrant is created for guests. A claim keeps the
-// existing user id and the regular collection reconciler replays the archive.
-export async function guestPreview(userId: number): Promise<GuestPreview> {
+// Guests have no grants. Claim keeps the id and replays the verified archive.
+async function readOrCreate(userId: number): Promise<GuestPreview> {
   let offer = await prisma.guestOffer.findUnique({ where: { userId } });
   if (!offer) {
-    const gameId = await firstEligibleGame(userId);
-    if (!gameId) return null;
+    const game = await firstEligibleGame(userId);
+    if (!game) return null;
     const showPiece = Math.random() * 100 < env.guestPiecePercent;
     // Serialize the short insert against a simultaneous claim in another tab.
     offer = await prisma.$transaction(async (tx) => {
       const guest = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM "User"
         WHERE id=${userId} AND "isGuest" AND NOT "isBot" FOR UPDATE`;
       if (!guest.length) return null;
-      return tx.guestOffer.upsert({ where: { userId }, update: {}, create: { userId, gameId, showPiece } });
+      return tx.guestOffer.upsert({
+        where: { userId },
+        update: {},
+        create: { userId, gameId: game.id, finishedAt: game.endedAt, showPiece },
+      });
     });
   }
   if (!offer?.showPiece || offer.claimedAt || offer.dismissedAt) return null;

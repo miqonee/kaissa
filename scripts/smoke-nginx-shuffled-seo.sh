@@ -31,6 +31,10 @@ for lang in ru en; do
   for mode in team three-player four-player; do
     grep -Fq "action=create&amp;mode=$mode&amp;layout=shuffled" "$temp/page"
   done
+  curl -fsS --max-time 5 -D "$temp/headers" "$url/achievements$query" -o "$temp/page"
+  grep -Fiq 'X-Robots-Tag: index, follow' "$temp/headers"
+  grep -Fq "rel=\"canonical\" href=\"https://duochess.ru/achievements$query\"" "$temp/page"
+  grep -Fq 'id="piece-16-3"' "$temp/page"
   curl -fsS --max-time 5 -A 'TelegramBot' -D "$temp/headers" "$url/lobby/SHARE_TEST_ID$query" -o "$temp/page"
   grep -Fiq 'X-Robots-Tag: noindex, follow' "$temp/headers"
   grep -Fq "<html lang=\"$lang\"" "$temp/page"
@@ -47,6 +51,11 @@ test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/play/shuffled-chess-not-fo
 curl -fsS --max-time 5 -A 'facebookexternalhit/1.1' -D "$temp/headers" "$url/og-image-v2.png" -o "$temp/social.png"
 grep -Fiq 'Content-Type: image/png' "$temp/headers"
 cmp "$temp/social.png" "$root/client/dist/og-image-v2.png"
+test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$url/achievements.en.html")" = "301 $url/achievements?lang=en"
+test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$url/achievements/")" = "301 $url/achievements"
+curl -fsS --max-time 5 -D "$temp/headers" "$url/collection/v1/social/16-3.jpg" -o "$temp/piece.jpg"
+grep -Fiq 'Content-Type: image/jpeg' "$temp/headers"
+cmp "$temp/piece.jpg" "$root/client/dist/collection/v1/social/16-3.jpg"
 for shell in spa-shell.html spa-shell.en.html; do
   test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/$shell")" = 404
 done

@@ -34,12 +34,14 @@ usersRouter.get('/:username', asyncRoute(async (req, res) => {
   if (!user) return void res.status(404).json({ error: 'Игрок не найден' });
   const viewer = await currentUser(req);
   res.setHeader('Cache-Control', 'private, no-store');
-  const [history, games] = await Promise.all([
+  const [history, games, archived] = await Promise.all([
     prisma.ratingHistory.findMany({ where: { userId: user.id, mode }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 }),
     viewer && !viewer.isGuest ? prisma.game.findMany({ where: { mode, participants: { some: { userId: user.id } } }, orderBy: { id: 'desc' }, take: 10, include: { participants: { include: { user: true } } } }) : Promise.resolve([]),
+    prisma.gameParticipant.count({ where: { userId: user.id, game: { status: 'finished' } } }),
   ]);
   const payload: ProfilePayload = {
     user: toPublic(user),
+    completedGames: Math.max(archived, user.wins + user.draws + user.losses),
     mode,
     ...(viewer?.id === user.id ? { guestRating: user.modeRatings.find(r => r.mode === mode)?.guestRating ?? null } : {}),
     ratingHistory: history.reverse().map(h => ({ at: h.createdAt.toISOString(), rating: h.value })),

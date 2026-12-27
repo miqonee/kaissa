@@ -50,7 +50,7 @@ export function useCabinet(profile: Ref<ProfilePayload | null>) {
       pinned: row.pinned,
       total: PIECES.length,
       count: earned.length,
-      games: player.wins + player.losses + player.draws,
+      games: profile.value?.completedGames ?? player.wins + player.losses + player.draws,
       moves: own.value ? (collection.mine?.moves ?? 0) : 0,
     };
   });

@@ -57,7 +57,7 @@ function play() {
 </script>
 
 <template>
-  <aside v-if="eligible" class="keepsake ym-disable-clickmap" :class="place" :aria-label="pawn.name">
+  <aside v-if="checked && eligible" class="keepsake ym-disable-clickmap" :class="place" :aria-label="pawn.name">
     <img :src="pawn.thumb" alt="" width="76" height="76" />
     <div class="info">
       <small>{{ en ? 'Temporary piece' : 'Временная фигурка' }}</small>
@@ -89,6 +89,7 @@ function play() {
     </router-link>
     <button
       v-if="place === 'lobby'"
+      type="button"
       class="ghost close"
       :aria-label="en ? 'Dismiss reminder' : 'Скрыть напоминание'"
       @click="collection.refreshGuest(true)"

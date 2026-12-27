@@ -31,6 +31,7 @@ export type Match = {
   status: string;
   result: string;
   reason: string | null;
+  endedByResign?: boolean;
   ratingKind: string | null;
   startedAt: Date;
   endedAt: Date | null;
@@ -150,14 +151,22 @@ export function annualStats(zone?: string) {
 }
 type Year = ReturnType<typeof annualStats>;
 
+export const MIN_RESIGN_PLIES = 10;
+
 /** Shared by temporary guest previews and the permanent collection. */
 export function qualifiesForPiece(
-  game: Pick<Match, 'ratingKind' | 'reason' | 'mode' | 'status' | 'endedAt'>,
+  game: Pick<Match, 'ratingKind' | 'reason' | 'mode' | 'status' | 'endedAt' | 'endedByResign'>,
   plies: number,
   ownMove: boolean,
 ) {
-  return game.status === 'finished' && !!game.endedAt && GAME_MODES.includes(game.mode as GameMode) &&
-    ownMove && game.ratingKind !== 'early-resign' && !(game.reason === 'resign' && plies < 10);
+  return (
+    game.status === 'finished' &&
+    !!game.endedAt &&
+    GAME_MODES.includes(game.mode as GameMode) &&
+    ownMove &&
+    game.ratingKind !== 'early-resign' &&
+    !((game.endedByResign || game.reason === 'resign') && plies < MIN_RESIGN_PLIES)
+  );
 }
 
 export function countMatch(

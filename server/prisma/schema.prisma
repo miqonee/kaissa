@@ -80,6 +80,7 @@ model Game {
   ratingKind     String?   // null: historical common rating; rated | bots | guest | shuffled | early-resign
   // Fail closed for historical games and any creation path without verified visibility.
   analyticsPublic Boolean   @default(false)
+  endedByResign  Boolean   @default(false)
   endBoardIndex  Int?
   mode           String    // 'team' | 'bughouse' | 'crazyhouse' | 'crazyhouse-team' | 'four-player' | 'three-player'
   status         String    @default("active") // active | finished | abandoned
@@ -209,6 +210,7 @@ model GuestOffer {
   dismissedAt DateTime?
   claimedAt   DateTime?
   rematchedAt DateTime?
+  finishedAt  DateTime?
 }
 
 // Completed participations are the durable work queue. Progress and the per-level

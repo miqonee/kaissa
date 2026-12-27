@@ -14,6 +14,8 @@ import {
   SITE_NAME,
 } from '../src/composables/useSeo.ts';
 import { ref, computed, createApp } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import { createPinia } from 'pinia';
 
 console.log('=== 1. Проверка базовых констант и домена ===');
 assert(BASE_CANONICAL_DOMAIN === 'https://duochess.ru', `BASE_CANONICAL_DOMAIN must be https://duochess.ru`);
@@ -62,6 +64,8 @@ assert(toAbsoluteUrl('/custom.png') === 'https://duochess.ru/custom.png', 'resol
 
 console.log('=== 4. Проверка реактивной работы composable usePageSeo ===');
 const app = createApp({});
+app.use(createPinia());
+app.use(createRouter({ history: createMemoryHistory(), routes: [] }));
 
 app.runWithContext(() => {
   // 4.1. Профиль игрока: динамический title и персональное description
@@ -78,7 +82,11 @@ app.runWithContext(() => {
     return `Профиль игрока ${username.value}: рейтинг, статистика партий и история матчей в Каиссе.`;
   });
 
+  const piece = ref<number>();
+  const profileLocale = ref<'ru' | 'en'>('ru');
   const profileSeo = usePageSeo({
+    profilePiece: piece,
+    canonicalLocale: profileLocale,
     title: profileTitle,
     description: profileDescription,
     canonical: computed(() => `/players/${username.value}`),
@@ -97,6 +105,17 @@ app.runWithContext(() => {
     profileSeo.description.value.includes('alisa'),
     `Initial profile description must mention alisa`,
   );
+
+  assert.equal(profileSeo.ogUrl.value, profileSeo.canonical.value);
+  piece.value = 9;
+  assert.equal(profileSeo.ogUrl.value, 'https://duochess.ru/players/alisa?piece=9');
+  assert.equal(profileSeo.canonical.value, 'https://duochess.ru/players/alisa');
+  profileLocale.value = 'en';
+  assert.equal(profileSeo.ogUrl.value, 'https://duochess.ru/players/alisa?piece=9&lang=en');
+  assert.equal(profileSeo.canonical.value, 'https://duochess.ru/players/alisa?lang=en');
+  piece.value = undefined;
+  assert.equal(profileSeo.ogUrl.value, profileSeo.canonical.value);
+  profileLocale.value = 'ru';
 
   // Эмулируем приход данных пользователя из API
   profileData.value = {

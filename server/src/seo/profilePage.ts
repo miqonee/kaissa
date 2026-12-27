@@ -62,14 +62,17 @@ profilePages.get(
       user.isGuest || user.isBot ? null : publicCollection(user.id),
     ]);
     const total = Math.max(archived, user.wins + user.losses + user.draws);
+    const sharedPiece = cabinet?.pieces.find(p => String(p.id) === req.query.piece);
     const { title, description, image, alt } = profileCopy(
       user.username,
       total,
       cabinet?.pieces ?? [],
       cabinet?.pinned ?? [],
       en,
-      typeof req.query.piece === 'string' ? Number(req.query.piece) : undefined,
+      sharedPiece?.id,
     );
+    // A social cache may distinguish earned pieces while search sees one canonical profile.
+    const socialUrl = sharedPiece ? url + '?piece=' + sharedPiece.id + (en ? '&lang=en' : '') : canonical;
     const robots = user.isGuest || user.isBot ? 'noindex, follow' : 'index, follow';
     let html: string;
     try {
@@ -101,7 +104,7 @@ profilePages.get(
       .replace(
         /<meta (property|name)="(og|twitter):(title|description|url)" content="[^"]*"\s*\/?>/g,
         (_tag, attr, prefix, key) =>
-          `<meta ${attr}="${prefix}:${key}" content="${escapeHtml(key === 'title' ? title : key === 'description' ? description : canonical)}">`,
+          `<meta ${attr}="${prefix}:${key}" content="${escapeHtml(key === 'title' ? title : key === 'description' ? description : socialUrl)}">`,
       )
       .replace(/<script id="kaissa-schema" type="application\/ld\+json">.*?<\/script>/s, '');
     if (image && alt) {

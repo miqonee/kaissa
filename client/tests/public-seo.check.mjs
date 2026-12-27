@@ -112,6 +112,7 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
         assert.equal(card.querySelectorAll("li").length, 3, file);
         assert(card.querySelector('a[href^="/rules/"]'), file);
         for (const grade of [1,2,3]) {
+          assert(card.querySelector('#piece-' + id + '-' + grade), file);
           const key = String(id).padStart(2, '0') + '-' + grade;
           for (const asset of ['social/'+key+'.jpg','thumbs/'+key+'.webp','trophies/'+key+'.png'])
             assert(existsSync(new URL('../dist/collection/v1/'+asset, import.meta.url)), file + ' ' + asset);
@@ -121,6 +122,11 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
     if (route === "/rules/duo" || route === "/rules/bughouse") {
       const lesson = fragment.querySelector(route === "/rules/duo" ? '#team-turns' : '#pocket-mate');
       assert(lesson?.querySelector("details > p")?.textContent, file);
+      if (route === "/rules/bughouse") {
+        assert.equal(lesson.querySelectorAll("figure span").length, 64);
+        assert.equal(lesson.querySelector('img[alt^="h8,"]')?.getAttribute("src"), "/pieces/cburnett/bK.svg");
+        assert(!lesson.querySelector('img[alt^="f7,"]'), file);
+      }
       assert(lesson.querySelector('a[href^="/achievements"]'), file);
     }
     if (route === "/rules/multiplayer") {

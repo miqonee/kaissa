@@ -20,6 +20,7 @@ const select = {
   ratingKind: true,
   result: true,
   reason: true,
+  endedByResign: true,
   status: true,
   shuffledRank: true,
   startedAt: true,

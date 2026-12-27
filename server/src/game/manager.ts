@@ -31,7 +31,7 @@ import {
   type DropPieceType,
 } from 'shared';
 import { collect } from '../collection/service.js';
-import { guestPreview } from '../collection/guest.js';
+import { prepareGuestOffer } from '../collection/guest.js';
 import { loadPlayerRatings, ratingKind, saveGameResult } from '../ratings/service.js';
 import { prisma } from '../prisma.js';
 import { captureGeographyStart } from '../geo/geography.js';
@@ -1006,7 +1006,7 @@ export class GamesManager {
       for (const p of g.participants) {
         if (p.isBot) continue;
         // Assign the guest's variant even if they immediately leave or choose a rematch.
-        const pending = p.isGuest && !p.claimedDuringMatch ? guestPreview(p.uid) : collect(p.uid);
+        const pending = p.isGuest && !p.claimedDuringMatch ? prepareGuestOffer(p.uid) : collect(p.uid);
         void pending.catch(() => console.warn('[collection] Will retry on next read'));
       }
     }

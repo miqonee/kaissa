@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router';
 import { lessonCopy } from 'shared/figures';
 import { useI18n } from '../stores/i18n';
 import { pieceInfo } from './catalog';
-import { board, knightIcon, solution } from './pocket';
+import { board, knightIcon, lessonSquares, solution } from 'shared/pocket';
 import ShareCard from './ShareCard.vue';
 
 const props = defineProps<{ team?: boolean }>();
@@ -17,6 +17,7 @@ const section = ref<HTMLElement | null>(null);
 const hint = ref(false),
   choice = ref('');
 const solved = computed(() => choice.value === (props.team ? 'w2' : solution));
+const squares = computed(() => lessonSquares(en.value, solved.value));
 const players = computed(() =>
   en.value ? ['White 1', 'Black 1', 'White 2', 'Black 2'] : ['Белые 1', 'Чёрные 1', 'Белые 2', 'Чёрные 2'],
 );
@@ -110,7 +111,7 @@ onMounted(() => {
       <div v-else class="chess">
         <div class="board" role="group" :aria-label="en ? 'Drop the knight' : 'Поставь коня'">
           <button
-            v-for="(cell, i) in board"
+            v-for="(cell, i) in squares"
             :key="cell.square"
             class="sq"
             :class="{
@@ -120,11 +121,10 @@ onMounted(() => {
               mate: solved && cell.square === 'h8',
             }"
             :data-square="cell.square"
-            :aria-label="cell.square + (cell.src ? (en ? ', occupied' : ', занято') : '')"
+            :aria-label="cell.label"
             @click="play(cell.square)"
           >
             <img v-if="cell.src" :src="cell.src" alt="" />
-            <img v-else-if="solved && cell.square === solution" :src="knightIcon" alt="" />
             <span v-if="i >= 56">{{ cell.square[0] }}</span
             ><b v-if="i % 8 === 0">{{ cell.square[1] }}</b>
           </button>

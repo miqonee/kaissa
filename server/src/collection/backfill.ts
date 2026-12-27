@@ -21,18 +21,32 @@ export async function missingCollections(after: number, until: Date) {
 
 export function startCollectionBackfill() {
   const until = new Date();
+  const retryDelays = [2_000, 4_000];
+  let pageFailures = 0;
   let after = 0;
   let queue: { id: number }[] = [];
   async function step() {
+    if (!queue.length) {
+      try {
+        queue = await missingCollections(after, until);
+        pageFailures = 0;
+      } catch (error) {
+        const delay = retryDelays[pageFailures++];
+        if (delay === undefined) {
+          console.warn('[collection] History lookup failed repeatedly, stopping backfill', error);
+          return;
+        }
+        setTimeout(step, delay).unref();
+        return;
+      }
+    }
+    const next = queue.shift();
+    if (!next) return;
+    after = next.id;
     try {
-      if (!queue.length) queue = await missingCollections(after, until);
-      const next = queue.shift();
-      if (!next) return;
-      after = next.id;
       await collect(next.id);
     } catch (error) {
       console.warn('[collection] History sync deferred until next read or restart', error);
-      if (!queue.length) return;
     }
     setTimeout(step, 2000).unref();
   }

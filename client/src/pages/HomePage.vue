@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import GuestReward from '../collection/GuestReward.vue';
 import seoPages from '../content/seo-pages.json';
 import HomeLiveGames from '../components/HomeLiveGames.vue';
 import HomeFeedback from '../components/HomeFeedback.vue';
 import QuickPlayPanel from '../components/QuickPlayPanel.vue';
 import { trackGoal } from '../utils/analytics';
 import { lobbyCapacity, GAME_MODES, supportsShuffledStart, shuffledStartLabel, modeLabel as sharedModeLabel } from 'shared';
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import type { LobbySummary, GameMode, StartLayout } from 'shared';
 import { getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
@@ -22,6 +21,7 @@ import YearInvitation from '../collection/YearInvitation.vue';
 import { useCollection } from '../collection/store';
 import { useMyTableStore } from '../stores/myTable';
 
+const GuestReward = defineAsyncComponent(() => import('../collection/GuestReward.vue'));
 const table = useMyTableStore();
 const collection = useCollection();
 const invite = computed(() => {
@@ -181,7 +181,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
       />
     </div>
 
-    <GuestReward v-if="auth.user?.isGuest && table.snapshot.state.phase === 'none'" place="lobby" />
+    <GuestReward v-if="auth.user?.isGuest && table.connected && table.snapshot.state.phase === 'none'" place="lobby" />
     <YearInvitation v-if="invite" :year="invite.year" :step="invite.step" @show="collection.yearOpen = true"
       @hide="collection.saveYear(invite.step, true)" />
 

@@ -1,5 +1,6 @@
 // Run against the migrated, local integration database and a running test server.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import jwt from 'jsonwebtoken';
 import { prisma as db } from '../server/dist/prisma.js';
 import { seasonYear } from '../server/dist/collection/rules.js';
@@ -67,6 +68,42 @@ async function match(endedAt, winner, players = people.slice(0, 2), counted = fa
     },
   });
   games.push(game.id);
+}
+
+// Temporary tables restrict this read-only report to the same fixed cohorts on every run.
+async function checkOfferReport() {
+  const report = await readFile(new URL('./guest-offer-report.sql', import.meta.url), 'utf8');
+  const rows = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`CREATE TEMP TABLE "GuestOffer" ON COMMIT DROP AS
+      WITH clock AS (SELECT now() AT TIME ZONE 'UTC' - interval '10 days' AS t)
+      SELECT id AS "userId", id AS "gameId", id <> 2 AS "showPiece", t AS "finishedAt",
+        t + lag AS "offeredAt", t + claim AS "claimedAt", t + rematch AS "rematchedAt"
+      FROM clock CROSS JOIN (VALUES
+        (1, interval '1 second', interval '23 hours', interval '4 minutes'),
+        (2, interval '1 second', interval '25 hours', interval '6 minutes'),
+        (3, interval '1 day', NULL, NULL)
+      ) AS cases(id, lag, claim, rematch)
+      UNION ALL SELECT 4, 4, true, now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC', NULL, NULL`;
+    await tx.$executeRaw`CREATE TEMP TABLE "GameParticipant" ON COMMIT DROP AS
+      SELECT "userId", "gameId" + 10 AS "gameId" FROM "GuestOffer"`;
+    // The first guest starts a rematch before the assignment finishes. The second
+    // finishes too late, and the returning guest only played before assignment.
+    await tx.$executeRaw`CREATE TEMP TABLE "Game" ON COMMIT DROP AS
+      SELECT "gameId" + 10 AS id, 'finished' AS status, "finishedAt" + interval '500 ms' AS "startedAt",
+        "finishedAt" + CASE WHEN "userId" = 2 THEN interval '8 days' ELSE interval '1 minute' END AS "endedAt"
+      FROM "GuestOffer"`;
+    return tx.$queryRawUnsafe(report);
+  });
+  const counts = rows.map((r) => [
+    r.origin, r.variant, r.assigned, r.eligible_24h, r.claims_24h, r.eligible_5m, r.rematches_5m,
+    r.eligible_7d, r.played_again_7d,
+  ]);
+  assert.deepEqual(counts, [
+    ['first_game', 'control', 1n, 1n, 0n, 1n, 0n, 1n, 0n],
+    ['first_game', 'piece', 2n, 1n, 1n, 1n, 1n, 1n, 1n],
+    ['returning_guest', 'piece', 1n, 1n, 0n, 0n, 0n, 1n, 0n],
+  ]);
+  assert.equal(rows[2].rematch_pct, null);
 }
 
 async function checkClub() {
@@ -275,6 +312,18 @@ try {
       { id: 3, grade: 1 },
     ],
   });
+  // Legacy counters in this fixture are zero, but both completed games are archived.
+  const profile = await (await fetch(base + '/api/users/' + a.username)).json();
+  assert.equal(profile.completedGames, 2);
+  const address = '/players/' + a.username;
+  const html = await (await fetch(base + address + '?piece=1')).text();
+  assert(html.includes('Завершено партий 2'));
+  assert(html.includes(`rel="canonical" href="https://duochess.ru${address}"`));
+  assert(html.includes(`property="og:url" content="https://duochess.ru${address}?piece=1"`));
+  assert(html.includes('/collection/v1/social/01-1.jpg'));
+  const forged = await (await fetch(base + address + '?piece=16')).text();
+  assert(forged.includes('/collection/v1/social/03-1.jpg'));
+  assert(!forged.includes('/collection/v1/social/16-3.jpg'));
   await call(b, 'seen', 409, { id: 3, grade: 1 }, a.id);
   await call(b, 'seen', 204, { id: 3, grade: 1 });
   assert.equal((await call(a, 'me', 200)).pending.length, 1);
@@ -293,8 +342,12 @@ try {
   } else await call(a, 'year', 404);
   await checkOldProfiles();
   await checkClub();
+  await checkOfferReport();
   const previews = await Promise.all(Array.from({ length: 3 }, () => call(guest, 'guest', 200, {})));
   const offer = await db.guestOffer.findUniqueOrThrow({ where: { userId: guest.id } });
+  assert.ok(offer.finishedAt);
+  const percent = Number(process.env.GUEST_PIECE_PERCENT || 100);
+  if (percent === 0 || percent === 100) assert.equal(offer.showPiece, percent === 100);
   for (const preview of previews)
     assert.deepEqual(preview, offer.showPiece ? { userId: guest.id, gameId: offer.gameId } : null);
   assert.equal(await db.playerCollection.count({ where: { userId: guest.id } }), 0);
@@ -323,7 +376,7 @@ try {
   assert.equal(await db.pieceGrant.count({ where: { userId: saved.id, piece: 1 } }), 1);
   await call(saved, 'guest', 403, {});
   console.log(
-    'Collection: saved counters, v1 rebuild, mixed archive, backfill, concurrent reads, privacy, ownership, guest preview, claim, pins, acknowledgements, club, partner, rating and season OK',
+    'Collection: saved counters, v1 rebuild, mixed archive, backfill, concurrent reads, privacy, ownership, guest preview, claim, conversion windows, pins, acknowledgements, club, partner, rating and season OK',
   );
 } finally {
   await db.game.deleteMany({ where: { id: { in: games } } });

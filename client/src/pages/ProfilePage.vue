@@ -51,15 +51,16 @@ const profile = ref<ProfilePayload | null>(null);
 const collection = useCollection();
 const shelf = useCabinet(profile);
 const cabinet = ref<InstanceType<typeof CabinetDialog> | null>(null);
+const sharedPiece = computed(() => shelf.value?.pieces.find(
+  p => p.grade > 0 && String(p.id) === route.query.piece,
+));
 let opened = false;
-watch(shelf, async record => {
-  if (!record || opened || !route.query.piece) return;
-  const piece = record.pieces.find(p => p.grade && p.id === Number(route.query.piece));
-  if (piece) {
-    opened = true;
-    await nextTick();
-    await cabinet.value?.open(piece);
-  }
+watch([sharedPiece, () => auth.checking], async ([piece, checking]) => {
+  if (!piece || opened || checking) return;
+  await nextTick();
+  if (!cabinet.value || piece !== sharedPiece.value || opened) return;
+  opened = true;
+  await cabinet.value.open(piece);
 });
 const error = ref("");
 const loading = ref(true);
@@ -79,15 +80,19 @@ const totalModeGames = computed(() => totals.value.wins + totals.value.losses + 
 const ratedGames = computed(
   () => stats.value.wins + stats.value.losses + stats.value.draws,
 );
-const seo = computed(()=>profileCopy(String(route.params.username), profile.value ?
-  profile.value.user.wins + profile.value.user.draws + profile.value.user.losses : 0,
-  shelf.value?.pieces.filter(p=>p.grade>0) ?? [],shelf.value?.pinned??[],en.value,Number(route.query.piece)));
+const completedGames = computed(() => {
+  const player = profile.value?.user;
+  return profile.value?.completedGames ?? (player ? player.wins + player.draws + player.losses : 0);
+});
+const seo = computed(()=>profileCopy(String(route.params.username), completedGames.value,
+  shelf.value?.pieces.filter(p=>p.grade>0) ?? [],shelf.value?.pinned??[],en.value,sharedPiece.value?.id));
 usePageSeo({
   noindex: computed(() => !!error.value || !!profile.value?.user.isGuest || !!profile.value?.user.isBot),
   description: computed(()=>seo.value.description),
   title: computed(()=>seo.value.title),
   ogImage: computed(()=>seo.value.image),
   ogImageAlt: computed(()=>seo.value.alt),
+  profilePiece: computed(() => sharedPiece.value?.id),
   canonical: computed(() => `/players/${route.params.username}`),
 });
 async function load() {
@@ -178,7 +183,7 @@ const sparkPath = computed(() => {
           <strong>{{ en ? 'Preliminary guest Elo' : 'Предварительный гостевой Elo' }}: {{ profile.guestRating }}</strong>
           <p class="dim">{{ en ? 'Saved separately from the public ladder.' : 'Сохраняется отдельно от публичного рейтинга.' }}</p>
         </div>
-        <p><strong>{{ en ? 'Total games, all modes' : 'Всего партий во всех режимах' }}: {{ profile.user.wins + profile.user.draws + profile.user.losses }}</strong></p>
+        <p><strong>{{ en ? 'Total games, all modes' : 'Всего партий во всех режимах' }}: {{ completedGames }}</strong></p>
         <div class="stat-groups">
           <div><h2>{{ en ? 'Total games in this mode' : 'Всего партий в этом режиме' }}</h2><strong>{{ totalModeGames }}</strong></div>
           <div><h2>{{ en ? 'Wins / Draws / Losses' : 'Победы / Ничьи / Поражения' }}</h2><strong>{{ totals.wins }} / {{ totals.draws }} / {{ totals.losses }}</strong></div>

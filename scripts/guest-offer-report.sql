@@ -3,27 +3,30 @@
 WITH settings AS (
   SELECT now() AT TIME ZONE 'UTC' AS as_of, timestamp '1970-01-01' AS since
 ), cohort AS (
-  SELECT o.*, g."endedAt" AS finished, s.as_of,
-    CASE WHEN o."offeredAt" <= g."endedAt" + interval '5 minutes'
+  SELECT o.*, o."finishedAt" AS finished, s.as_of,
+    CASE WHEN o."finishedAt" IS NULL THEN 'unknown'
+      WHEN o."offeredAt" <= o."finishedAt" + interval '5 minutes'
       THEN 'first_game' ELSE 'returning_guest' END AS origin
   FROM "GuestOffer" o
-  JOIN "Game" g ON g.id = o."gameId"
   CROSS JOIN settings s
   WHERE o."offeredAt" >= s.since AND o."offeredAt" <= s.as_of
+), windows AS (
+  SELECT *, CASE WHEN origin = 'first_game' THEN finished ELSE "offeredAt" END AS play_since
+  FROM cohort
 ), outcomes AS (
   SELECT origin, "showPiece",
     CASE WHEN "offeredAt" + interval '24 hours' <= as_of
       THEN coalesce("claimedAt" <= "offeredAt" + interval '24 hours', false) END AS registered,
     CASE WHEN origin = 'first_game' AND finished + interval '5 minutes' <= as_of
       THEN coalesce("rematchedAt" <= finished + interval '5 minutes', false) END AS rematched,
-    CASE WHEN "offeredAt" + interval '7 days' <= as_of THEN EXISTS (
+    CASE WHEN play_since + interval '7 days' <= as_of THEN EXISTS (
       SELECT 1 FROM "GameParticipant" p JOIN "Game" g ON g.id = p."gameId"
-      WHERE p."userId" = cohort."userId" AND p."gameId" <> cohort."gameId"
-        AND g."startedAt" >= cohort."offeredAt"
-        AND g."startedAt" < cohort."offeredAt" + interval '7 days'
+      WHERE p."userId" = windows."userId" AND p."gameId" <> windows."gameId"
+        AND g."startedAt" >= windows.play_since
+        AND g."endedAt" < windows.play_since + interval '7 days'
         AND g.status = 'finished'
     ) END AS played_again
-  FROM cohort
+  FROM windows
 )
 SELECT origin, CASE WHEN "showPiece" THEN 'piece' ELSE 'control' END AS variant,
   count(*) AS assigned,

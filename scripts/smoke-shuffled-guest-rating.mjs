@@ -107,6 +107,18 @@ async function playOneTurnEach(match, count) {
   assert.equal(seen.size, count, 'Each player needs a saved move');
 }
 
+async function collectionFor(player, path) {
+  const guest = path === 'guest';
+  const response = await fetch(new URL('/api/collection/' + path, base), {
+    method: guest ? 'POST' : 'GET',
+    headers: { Cookie: player.cookie, 'X-DuoChess-Player': String(player.user.id), 'Content-Type': 'application/json' },
+    body: guest ? '{}' : undefined,
+    signal: AbortSignal.timeout(8000),
+  });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
 async function endByResign(match, viewer, resignCount) {
   const host = match.sockets[0];
   const gameEnd = wait(host, 'game:end', p => p.gameId === match.id);
@@ -184,6 +196,7 @@ try {
   await playOneTurnEach(normal, 4);
   const normalEnd = await endByResign(normal, viewer, 3);
   assert.equal(normalEnd.game.ratingKind, 'guest');
+  assert.equal(await collectionFor(guests[0], 'guest'), null, 'last-standing after four moves is an early resignation');
   const values = normalEnd.game.participants.map(p => p.guestRatingAfter).sort((a, b) => b - a);
   assert.deepEqual(values, [1216, 1205, 1195, 1184]);
   assert(normalEnd.game.participants.every(p => p.guestRatingBefore === 1200));
@@ -223,6 +236,7 @@ try {
     const archived = await endByResign(match, viewer, mode === 'team' ? 1 : group.length - 1);
     await receipt(match.id, group[0].cookie, 404);
     assert.equal(archived.game.startLayout, 'shuffled');
+    assert.equal(await collectionFor(group[0], 'guest'), null, 'no preview after a short resignation in ' + mode);
     assert.equal(archived.game.shuffledRank, match.state.shuffledRank, 'Ply zero is reproducible from the archived setup');
     assert(archived.moves.length > 0);
     layouts.push({ id: match.id, mode, shuffledRank: match.state.shuffledRank });
@@ -266,6 +280,9 @@ try {
   const claimed = await http('/api/auth/claim', { cookie: first.cookie, body: { username: testName + '_saved', password } });
   assert.equal(claimed.user.id, first.user.id);
   assert.equal(claimed.user.isGuest, false);
+  const collection = await collectionFor(claimed, 'me');
+  assert.equal(collection.pieces[0].grade, 0, 'short resignations do not unlock a pawn on registration');
+  assert.equal(collection.moves, 0);
   const privateAfter = await http('/api/users/' + claimed.user.username + '?mode=four-player', { cookie: claimed.cookie });
   assert.equal(privateAfter.guestRating, privateBefore.guestRating);
   assert.equal((await http('/api/users/' + claimed.user.username + '?mode=four-player')).guestRating, undefined);

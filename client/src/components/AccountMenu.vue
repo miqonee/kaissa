@@ -25,6 +25,11 @@ const t = (ru: string, en: string) => i18n.locale === 'en' ? en : ru;
     </template>
     <template #default="{ close }">
       <div class="account-actions">
+        <router-link v-if="user.isGuest" class="account-row" @click="close(false)"
+          :to="{ name: 'login', query: { claim: '1', ...(i18n.locale === 'en' ? { lang: 'en' } : {}),
+            ...($route.name === 'game' ? { redirect: $route.fullPath } : {}) } }">
+          <AppIcon name="pencil" :size="16" /> {{ t('Сохранить аккаунт', 'Save account') }}
+        </router-link>
         <router-link class="account-row" :to="i18n.localizedPage('/players/' + encodeURIComponent(user.username))" @click="close(false)">
           <AppIcon name="user" :size="16" /> {{ t('Профиль', 'Profile') }}
         </router-link>

@@ -21,6 +21,8 @@ const Ceremony = (() => {
     return i.decode().then(() => i);
   };
   const heading = (a) =>
+    options.mode === 'guest' ? (a.english ? 'Temporary piece' : 'Временная фигурка') :
+    options.mode === 'catalog' ? (a.english ? 'Preview' : 'Предпросмотр') :
     a.english ? (a.grade > 1 ? 'New level' : 'New piece') : a.grade > 1 ? 'Новый уровень' : 'Новая фигурка';
   const facts = (a) => [a.fact];
   async function prepare(a) {
@@ -330,7 +332,7 @@ const Ceremony = (() => {
   };
   const last = () => index === queue.length - 1;
   const t = (ru, en) => (queue[0]?.english ? en : ru);
-  const ending = () => (last() ? t('К фигурке', 'View piece') : t('Следующая фигурка', 'Next piece'));
+  const ending = () => (last() ? (options.mode === 'guest' ? t('Сохранить фигурку', 'Keep piece') : t('К фигурке', 'View piece')) : t('Следующая фигурка', 'Next piece'));
   const endTime = () => duration(queue[index]);
   const controls = () => {
     q('#finish').disabled = !active && time < endTime();

@@ -22,6 +22,7 @@ export const PIECES = [
 
 export type FigureLevel = { id: number; grade: number };
 export type PieceProgress = FigureLevel & { current: number; required: number };
+export type GuestPreview = { userId: number; gameId: number } | null;
 export type AwardNotice = FigureLevel & { gameId: number };
 export type PublicCollection = { userId: number; pinned: number[]; pieces: FigureLevel[] };
 export type MyCollection = PublicCollection & {

@@ -10,6 +10,7 @@ import { register, login, logout, me, guest, claim } from './auth/auth.js';
 import { requireAuth } from './auth/auth.js';
 import { adminRouter, promoteConfiguredAdmins } from './admin/adminRouter.js';
 import { feedbackRouter } from './feedback/router.js';
+import { startCollectionBackfill } from './collection/backfill.js';
 import { collectionRouter } from './collection/router.js';
 import { lobbyRouter } from './lobby/lobbyRouter.js';
 import { gamesRouter, usersRouter } from './users/usersRouter.js';
@@ -142,6 +143,7 @@ async function main(): Promise<void> {
   if (env.demoEnabled) demoShowcase.start(gamesManager);
 
   httpServer.listen(env.port, '0.0.0.0', () => {
+    startCollectionBackfill();
     console.log(`[kaissa] server listening on 0.0.0.0:${env.port}`);
   });
 }

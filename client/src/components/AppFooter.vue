@@ -35,6 +35,8 @@ const i18n = useI18n();
         </div>
 
         <nav class="footer-bottom-nav" :aria-label="i18n.locale === 'en' ? 'Rules and club information' : 'Правила и информация о клубе'">
+          <router-link :to="i18n.localizedPage('/achievements')" class="footer-link">{{ i18n.locale === 'en' ? 'Achievements' : 'Достижения' }}</router-link>
+          <span class="footer-sep">·</span>
           <router-link :to="i18n.localizedPage('/rules/duo')" class="footer-link">{{ i18n.t.footer.rulesDuo }}</router-link>
           <span class="footer-sep">·</span>
           <router-link :to="i18n.localizedPage('/rules/double')" class="footer-link">{{ i18n.locale === 'en' ? 'Double Chess' : 'Двойные шахматы' }}</router-link>

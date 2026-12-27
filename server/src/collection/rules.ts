@@ -150,6 +150,16 @@ export function annualStats(zone?: string) {
 }
 type Year = ReturnType<typeof annualStats>;
 
+/** Shared by temporary guest previews and the permanent collection. */
+export function qualifiesForPiece(
+  game: Pick<Match, 'ratingKind' | 'reason' | 'mode' | 'status' | 'endedAt'>,
+  plies: number,
+  ownMove: boolean,
+) {
+  return game.status === 'finished' && !!game.endedAt && GAME_MODES.includes(game.mode as GameMode) &&
+    ownMove && game.ratingKind !== 'early-resign' && !(game.reason === 'resign' && plies < 10);
+}
+
 export function countMatch(
   p: Progress,
   g: Match & { shuffledRank?: string | null },
@@ -172,9 +182,8 @@ export function countMatch(
     year.games++;
     if (won) year.wins++;
   }
-  if (g.ratingKind === 'early-resign' || (g.reason === 'resign' && g.moves.length < 10)) return false;
   const own = g.moves.filter((m) => m.userId === uid);
-  if (!own.length) return false;
+  if (!qualifiesForPiece(g, g.moves.length, own.length > 0)) return false;
   const allies = g.participants.filter((a) => a.team === me.team);
   const foes = g.participants.filter((a) => a.team !== me.team);
   // Mixed tables can be rated. A bot filling a seat is not a human partner

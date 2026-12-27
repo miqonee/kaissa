@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestReward from '../collection/GuestReward.vue';
 import PrizeNotice from "../collection/PrizeNotice.vue";
 import MyTableGameHost from '../components/MyTableGameHost.vue';
 import RematchAction from '../components/RematchAction.vue';
@@ -1414,11 +1415,13 @@ function resultHeadline(): string {
 
           <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
             place="result" :game-id="state.gameId" />
+          <GuestReward v-if="auth.user?.isGuest && isParticipant && state.status === 'finished'" place="result" :game-id="gameId">
+            <GuestNotice />
+          </GuestReward>
           <MatchCard :game="{ ...state, id: state.gameId, startedAt: new Date(state.startedAt).toISOString(), endedAt: null }" :viewer-id="auth.user?.id" compact />
-          <GuestNotice v-if="auth.user?.isGuest && isParticipant" />
-          <router-link v-else-if="!canViewArchive" class="button" :to="archiveLogin">{{ i18n.locale === 'en' ? 'Sign in or save account to view replays' : 'Войдите или сохраните аккаунт для просмотра архива' }}</router-link>
+          <router-link v-if="!canViewArchive && !(auth.user?.isGuest && isParticipant && state.status === 'finished')" class="button" :to="archiveLogin">{{ i18n.locale === 'en' ? 'Sign in or save account to view replays' : 'Войдите или сохраните аккаунт для просмотра архива' }}</router-link>
           <!-- Блок анализа партии -->
-          <div v-else class="analysis-box">
+          <div v-if="canViewArchive" class="analysis-box">
             <div class="analysis-text">
               <h4>{{ i18n.locale === 'en' ? 'Game Analysis' : 'Анализ партии' }}</h4>
               <p class="dim small-hint">

@@ -7,6 +7,7 @@ const pageTitle = (label: string) => `${label} | ${site.name}`;
 const PUBLIC_TITLES = new Map([
   ['/', site.name],
   ['/about', pageTitle('About')],
+  ['/achievements', pageTitle('Chess achievements')],
   ['/leaderboard', pageTitle('Leaderboard')],
   ['/rules/duo', pageTitle('2v2 rules')],
   ['/rules/double', pageTitle('Double Chess rules')],

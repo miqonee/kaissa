@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick } from 'vue';
 import AppIcon from '../components/AppIcon.vue';
+import ShareCard from './ShareCard.vue';
 import { useCollection } from './store';
 const collection = useCollection();
 import type { Piece } from './catalog';
@@ -165,6 +166,9 @@ defineExpose({ open });
               <h2 id="gallery-title">{{ active.name }}</h2>
               <template v-if="!mine">
                 <p class="condition">{{ active.fact }}</p>
+                <router-link class="earn" :to="i18n.localizedDestination('/achievements#piece-' + active.id + '-' + active.grade)">
+                  {{ en ? 'How to earn this piece' : 'Как получить эту фигурку' }} →
+                </router-link>
                 <div class="browse" v-if="gallery.length > 1">
                   <button
                     type="button"
@@ -206,6 +210,7 @@ defineExpose({ open });
                 >
                   <AppIcon name="play" :size="14" /> {{ en ? 'Replay award' : 'Повторить награждение' }}
                 </button>
+                <ShareCard v-if="active.grade && !replace" :piece="active" :player="player" />
                 <div v-if="pinned.includes(active.id)" class="shown">
                   <AppIcon name="check" /> {{ en ? 'On display' : 'На витрине' }}
                 </div>
@@ -232,8 +237,8 @@ defineExpose({ open });
             <p v-if="mine" class="eligibility">
               {{
                 en
-                  ? 'Games with bots count for basic achievements. Make at least one move. Resignations before 10 moves do not count.'
-                  : 'Для первых фигурок подходят и игры с ботами. Сделай хотя бы один ход. Сдачи до 10 ходов не учитываются.'
+                  ? 'Games with bots count for basic achievements. Make at least one move. Resignations before 10 plies do not count.'
+                  : 'Для первых фигурок подходят и игры с ботами. Сделай хотя бы один ход. Сдачи до 10 полуходов не учитываются.'
               }}
               <span v-if="collection.mine?.unarchivedGames" class="carried">{{
                 en
@@ -348,6 +353,7 @@ header .close {
 .public .notes {
   font-size: 14px;
 }
+.public .earn { display: inline-flex; align-items: center; min-height: 36px; font-size: 15px; }
 .public .description .condition {
   font-size: 16px;
   min-height: 3em;

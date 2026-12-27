@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestReward from '../collection/GuestReward.vue';
 import PrizeNotice from "../collection/PrizeNotice.vue";
 import MyTableGameHost from '../components/MyTableGameHost.vue';
 import RematchAction from '../components/RematchAction.vue';
@@ -751,6 +752,10 @@ onBeforeUnmount(() => {
           </div>
           <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
             place="result" :game-id="state.gameId" />
+          <GuestReward v-if="auth.user?.isGuest && isParticipant && state.status === 'finished'" place="result"
+            :game-id="gameId" :save-guest-rating="state.participants.some(p => p.userId === auth.user?.id && p.guestRatingAfter != null)">
+            <GuestNotice :save-guest-rating="state.participants.some(p => p.userId === auth.user?.id && p.guestRatingAfter != null)" />
+          </GuestReward>
           <MatchCard
             :game="{
               ...state,
@@ -760,10 +765,6 @@ onBeforeUnmount(() => {
             }"
             :viewer-id="auth.user?.id"
             compact
-          />
-          <GuestNotice
-            v-if="isParticipant"
-            :save-guest-rating="state.participants.some(p => p.userId === auth.user?.id && p.guestRatingAfter != null)"
           />
         </div>
         <div class="modal-foot">

@@ -104,6 +104,25 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
       assert(html.includes(`hreflang="${lang}" href="https://duochess.ru${route}"`), `${file}: ${lang} alternate`);
     }
     const fragment = JSDOM.fragment(appContent);
+    if (route === "/achievements") {
+      const pieces = fragment.querySelectorAll('section[id^="piece-"]');
+      assert.equal(pieces.length, 16, file);
+      for (let id=1; id<=16; id++) {
+        const card = fragment.querySelector('#piece-' + id);
+        assert.equal(card.querySelectorAll("li").length, 3, file);
+        assert(card.querySelector('a[href^="/rules/"]'), file);
+        for (const grade of [1,2,3]) {
+          const key = String(id).padStart(2, '0') + '-' + grade;
+          for (const asset of ['social/'+key+'.jpg','thumbs/'+key+'.webp','trophies/'+key+'.png'])
+            assert(existsSync(new URL('../dist/collection/v1/'+asset, import.meta.url)), file + ' ' + asset);
+        }
+      }
+    }
+    if (route === "/rules/duo" || route === "/rules/bughouse") {
+      const lesson = fragment.querySelector(route === "/rules/duo" ? '#team-turns' : '#pocket-mate');
+      assert(lesson?.querySelector("details > p")?.textContent, file);
+      assert(lesson.querySelector('a[href^="/achievements"]'), file);
+    }
     if (route === "/rules/multiplayer") {
       const choice = fragment.querySelector("main > p + nav[aria-label]");
       assert(choice, `${file}: a dedicated board choice immediately after the introduction`);

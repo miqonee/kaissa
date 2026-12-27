@@ -88,7 +88,17 @@ async function listGames(req: import('express').Request, res: import('express').
   if (Number.isSafeInteger(cursor) && cursor > 0 && cursor <= 2147483647) and.push({ id: { lt: cursor } });
   const games = await prisma.game.findMany({ where: { AND: and }, orderBy: { id: 'desc' }, take: 31, include: { participants: { include: { user: true } } } });
   const page = games.slice(0, 30);
-  res.json({ games: page.map(dbGameToSummary), nextCursor: games.length > 30 ? page[page.length - 1].id : null });
+  const interrupted = page.filter(g=>g.status==='abandoned').map(g=>g.id);
+  const ownMoves = user && interrupted.length ? await prisma.gameMove.groupBy({
+    by: ['gameId'], where: { userId:user.id, gameId:{ in:interrupted } }, _count:{_all:true},
+  }) : [];
+  const moves = new Map(ownMoves.map(row=>[row.gameId,row._count._all]));
+  const summaries = page.map(g => {
+    const summary = dbGameToSummary(g);
+    if(user && g.status==='abandoned')summary.ownMovesBeforeInterruption=moves.get(g.id)??0;
+    return summary;
+  });
+  res.json({ games: summaries, nextCursor: games.length > 30 ? page[page.length - 1].id : null });
 }
 gamesRouter.get('/mine', requireRegistered, asyncRoute(async (req, res) => { await listGames(req, res, true); }));
 gamesRouter.get('/archive', requireRegistered, asyncRoute(async (req, res) => { await listGames(req, res, false); }));

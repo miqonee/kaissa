@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestReward from '../collection/GuestReward.vue';
 import seoPages from '../content/seo-pages.json';
 import HomeLiveGames from '../components/HomeLiveGames.vue';
 import HomeFeedback from '../components/HomeFeedback.vue';
@@ -180,6 +181,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
       />
     </div>
 
+    <GuestReward v-if="auth.user?.isGuest && table.snapshot.state.phase === 'none'" place="lobby" />
     <YearInvitation v-if="invite" :year="invite.year" :step="invite.step" @show="collection.yearOpen = true"
       @hide="collection.saveYear(invite.step, true)" />
 

@@ -282,6 +282,8 @@ export interface MultiStatePayload {
 }
 
 export interface GameSummary {
+  /** Personal archive only, for interrupted games. */
+  ownMovesBeforeInterruption?: number;
   startLayout?: StartLayout;
   shuffledRank?: string | null;
   ratingKind?: RatingKind | null;

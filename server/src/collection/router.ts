@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { currentUser } from '../auth/auth.js';
 import { asyncRoute } from '../http/asyncRoute.js';
 import { prisma } from '../prisma.js';
+import { guestPreview } from './guest.js';
+import { publicCollection } from './public.js';
 import { loadCollection, recap } from './service.js';
 import { seasonYear } from './rules.js';
 import { clubReview } from './club.js';
@@ -28,7 +30,25 @@ collectionRouter.get(
       select: { id: true },
     });
     if (!target) return void res.sendStatus(404);
-    res.json(await loadCollection(target.id, false));
+    res.json(await publicCollection(target.id));
+  }),
+);
+collectionRouter.post(
+  '/guest',
+  asyncRoute(async (req, res) => {
+    const user = await currentUser(req);
+    if (!user?.isGuest || user.isBot) return void res.sendStatus(403);
+    if (req.get('X-DuoChess-Player') !== String(user.id)) return void res.sendStatus(409);
+    const input = z.object({ dismiss: z.boolean().optional() }).strict().safeParse(req.body);
+    if (!input.success) return void res.sendStatus(400);
+    if (input.data.dismiss) {
+      await prisma.guestOffer.updateMany({
+        where: { userId: user.id, dismissedAt: null, claimedAt: null },
+        data: { dismissedAt: new Date() },
+      });
+      return void res.json(null);
+    }
+    res.json(await guestPreview(user.id));
   }),
 );
 // Signed-in guests and accounts without games can view the club deck too.
@@ -57,7 +77,7 @@ collectionRouter.use(
 collectionRouter.get(
   '/me',
   asyncRoute(async (_req, res) => {
-    res.json(await loadCollection(res.locals.playerId, true));
+    res.json(await loadCollection(res.locals.playerId));
   }),
 );
 collectionRouter.post(

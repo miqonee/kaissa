@@ -31,6 +31,7 @@ import {
   type DropPieceType,
 } from 'shared';
 import { collect } from '../collection/service.js';
+import { guestPreview } from '../collection/guest.js';
 import { loadPlayerRatings, ratingKind, saveGameResult } from '../ratings/service.js';
 import { prisma } from '../prisma.js';
 import { captureGeographyStart } from '../geo/geography.js';
@@ -101,6 +102,7 @@ interface ActiveParticipant {
   ratingAfter: number | null;
   guestRatingBefore?: number;
   guestRatingAfter?: number;
+  claimedDuringMatch?: boolean;
   isGuest?: boolean;
   isBot?: boolean;
   botLevel?: number | null;
@@ -158,6 +160,7 @@ export class GamesManager {
       const p = g.participants.find(p => p.uid === uid);
       if (!p) continue;
       p.username = username;
+      p.claimedDuringMatch = true;
       // Registration affects future pauses only, not the current deadline or guest-at-start rating.
       if (g.pacing?.solo?.uid === uid) g.pacing.solo.limitMs = ACCOUNT_PAUSE_MS;
       this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
@@ -1001,7 +1004,10 @@ export class GamesManager {
     // Never delay game:end, rating settlement or a rematch for the collection.
     if (!g.isDemo) {
       for (const p of g.participants) {
-        if (!p.isGuest && !p.isBot) void collect(p.uid).catch(error => console.warn('[collection] Will retry on next read', error));
+        if (p.isBot) continue;
+        // Assign the guest's variant even if they immediately leave or choose a rematch.
+        const pending = p.isGuest && !p.claimedDuringMatch ? guestPreview(p.uid) : collect(p.uid);
+        void pending.catch(() => console.warn('[collection] Will retry on next read'));
       }
     }
 

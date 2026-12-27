@@ -1,10 +1,13 @@
+import { pieceInfo, profileCopy } from 'shared/figures';
+import { publicCollection } from '../collection/public.js';
 import { readFile } from 'node:fs/promises';
 import { Router, type Response } from 'express';
 import { prisma } from '../prisma.js';
 import { asyncRoute } from '../http/asyncRoute.js';
 
 export const profilePages = Router();
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const NOT_FOUND_HTML = `<!doctype html>
 <html lang="ru">
@@ -12,7 +15,7 @@ const NOT_FOUND_HTML = `<!doctype html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, follow" />
-    <title>404 — Игрок не найден | Каисса</title>
+    <title>404 — Игрок не найден | DuoChess</title>
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="120x120" href="/favicon-120x120.png" />
@@ -38,46 +41,99 @@ function sendProfileNotFound(res: Response): void {
     .send(NOT_FOUND_HTML);
 }
 
-profilePages.get('/players/:username', asyncRoute(async (req, res) => {
-  const user = await prisma.user.findUnique({ where: { username: String(req.params.username) } });
-  res.setHeader('Cache-Control', 'no-cache');
-  if (!user) {
-    sendProfileNotFound(res);
-    return;
-  }
-  const en = req.query.lang === 'en';
-  const url = `https://duochess.ru/players/${encodeURIComponent(user.username)}`;
-  if (req.path.endsWith('/')) return void res.redirect(301, url + (en ? '?lang=en' : ''));
-  const canonical = url + (en ? '?lang=en' : '');
-  const title = `${user.username} — ${en ? 'player profile | Kaissa' : 'профиль игрока | Каисса'}`;
-  const archived = await prisma.gameParticipant.count({ where: { userId: user.id, game: { status: 'finished' } } });
-  const total = Math.max(archived, user.wins + user.losses + user.draws);
-  const description = en ? `${user.username}: ${total} completed games. Ratings and chess statistics on Kaissa.` : `${user.username}: завершённых партий — ${total}. Рейтинги и шахматная статистика в клубе Каисса.`;
-  const robots = user.isGuest || user.isBot ? 'noindex, follow' : 'index, follow';
-  let html: string;
-  try {
-    html = await readFile(new URL(`../../../client/dist/index${en ? '.en' : ''}.html`, import.meta.url), 'utf8');
-  } catch {
-    res.status(503).setHeader('Retry-After', '60');
-    res.type('text').send('Profile page is temporarily unavailable');
-    return;
-  }
-  html = html.replace(/<title>.*?<\/title>/s, `<title>${escapeHtml(title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${escapeHtml(description)}">`)
-    .replace(/<meta name="robots" content="[^"]*"\s*\/?>/, `<meta name="robots" content="${robots}">`)
-    .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, `<link rel="canonical" href="${escapeHtml(canonical)}">`)
-    .replace(/<link rel="alternate" hreflang="([^"]*)" href="[^"]*"\s*\/?>/g, (_tag, lang) => `<link rel="alternate" hreflang="${lang}" href="${escapeHtml(url + (lang === 'en' ? '?lang=en' : ''))}">`)
-    .replace(/<meta (property|name)="(og|twitter):(title|description|url)" content="[^"]*"\s*\/?>/g, (_tag, attr, prefix, key) => `<meta ${attr}="${prefix}:${key}" content="${escapeHtml(key === 'title' ? title : key === 'description' ? description : canonical)}">`)
-    .replace(/<script id="kaissa-schema" type="application\/ld\+json">.*?<\/script>/s, '');
-  const body = `<div class="app-shell"><main class="page"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p><a href="/leaderboard${en ? '?lang=en' : ''}">${en ? 'Player ratings' : 'Рейтинг игроков'}</a></main></div>`;
-  // Replace the initial app content without touching the head's noscript font links.
-  html = html.includes('<!--kaissa-prerender-start-->')
-    ? html.replace(/<!--kaissa-prerender-start-->[\s\S]*?<!--kaissa-prerender-end-->/, () => body)
-    : html.replace('<div id="app"></div>', () => `<div id="app">${body}</div>`);
+profilePages.get(
+  '/players/:username',
+  asyncRoute(async (req, res) => {
+    const user = await prisma.user.findUnique({
+      where: { username: String(req.params.username) },
+      select: { id: true, username: true, isGuest: true, isBot: true, wins: true, losses: true, draws: true },
+    });
+    res.setHeader('Cache-Control', 'no-cache');
+    if (!user) {
+      sendProfileNotFound(res);
+      return;
+    }
+    const en = req.query.lang === 'en';
+    const url = `https://duochess.ru/players/${encodeURIComponent(user.username)}`;
+    if (req.path.endsWith('/')) return void res.redirect(301, url + (en ? '?lang=en' : ''));
+    const canonical = url + (en ? '?lang=en' : '');
+    const [archived, cabinet] = await Promise.all([
+      prisma.gameParticipant.count({ where: { userId: user.id, game: { status: 'finished' } } }),
+      user.isGuest || user.isBot ? null : publicCollection(user.id),
+    ]);
+    const total = Math.max(archived, user.wins + user.losses + user.draws);
+    const { title, description, image, alt } = profileCopy(
+      user.username,
+      total,
+      cabinet?.pieces ?? [],
+      cabinet?.pinned ?? [],
+      en,
+      typeof req.query.piece === 'string' ? Number(req.query.piece) : undefined,
+    );
+    const robots = user.isGuest || user.isBot ? 'noindex, follow' : 'index, follow';
+    let html: string;
+    try {
+      html = await readFile(
+        new URL(`../../../client/dist/index${en ? '.en' : ''}.html`, import.meta.url),
+        'utf8',
+      );
+    } catch {
+      res.status(503).setHeader('Retry-After', '60');
+      res.type('text').send('Profile page is temporarily unavailable');
+      return;
+    }
+    html = html
+      .replace(/<title>.*?<\/title>/s, `<title>${escapeHtml(title)}</title>`)
+      .replace(
+        /<meta name="description" content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(description)}">`,
+      )
+      .replace(/<meta name="robots" content="[^"]*"\s*\/?>/, `<meta name="robots" content="${robots}">`)
+      .replace(
+        /<link rel="canonical" href="[^"]*"\s*\/?>/,
+        `<link rel="canonical" href="${escapeHtml(canonical)}">`,
+      )
+      .replace(
+        /<link rel="alternate" hreflang="([^"]*)" href="[^"]*"\s*\/?>/g,
+        (_tag, lang) =>
+          `<link rel="alternate" hreflang="${lang}" href="${escapeHtml(url + (lang === 'en' ? '?lang=en' : ''))}">`,
+      )
+      .replace(
+        /<meta (property|name)="(og|twitter):(title|description|url)" content="[^"]*"\s*\/?>/g,
+        (_tag, attr, prefix, key) =>
+          `<meta ${attr}="${prefix}:${key}" content="${escapeHtml(key === 'title' ? title : key === 'description' ? description : canonical)}">`,
+      )
+      .replace(/<script id="kaissa-schema" type="application\/ld\+json">.*?<\/script>/s, '');
+    if (image && alt) {
+      html = html.replace(
+        /<meta (property|name)="(og|twitter):image(:type|:alt)?" content="[^"]*"\s*\/?>/g,
+        (_, attr, network, field) =>
+          `<meta ${attr}="${network}:image${field ?? ''}" content="${escapeHtml(field === ':alt' ? alt : field === ':type' ? 'image/jpeg' : 'https://duochess.ru' + image)}">`,
+      );
+    }
+    const suffix = en ? '?lang=en' : '';
+    const shown =
+      cabinet?.pinned.flatMap((id) =>
+        cabinet.pieces.filter((p) => p.id === id).map((p) => pieceInfo(p, en)),
+      ) ?? [];
+    const preview = shown.length
+      ? `<section><h2>${en ? 'Showcase' : 'Витрина'}</h2>${shown
+          .map(
+            (p) =>
+              `<a href="/achievements${suffix}#piece-${p.id}-${p.grade}"><img width="96" height="96" alt="" src="${p.thumb}">${escapeHtml(p.name + ' · ' + p.metal)}</a>`,
+          )
+          .join(' ')}</section>`
+      : '';
+    const body = `<div class="app-shell"><main class="page"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p>${preview}<a href="/achievements${suffix}">${en ? 'Chess achievements' : 'Шахматные достижения'}</a> · <a href="/leaderboard${en ? '?lang=en' : ''}">${en ? 'Player ratings' : 'Рейтинг игроков'}</a></main></div>`;
+    // Replace the initial app content without touching the head's noscript font links.
+    html = html.includes('<!--kaissa-prerender-start-->')
+      ? html.replace(/<!--kaissa-prerender-start-->[\s\S]*?<!--kaissa-prerender-end-->/, () => body)
+      : html.replace('<div id="app"></div>', () => `<div id="app">${body}</div>`);
 
-  res.setHeader('X-Robots-Tag', robots);
-  res.type('html').send(html);
-}));
+    res.setHeader('X-Robots-Tag', robots);
+    res.type('html').send(html);
+  }),
+);
 
 profilePages.get(['/players', '/players/', '/players/*'], (_req, res) => {
   sendProfileNotFound(res);

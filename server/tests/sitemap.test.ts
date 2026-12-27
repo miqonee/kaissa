@@ -77,6 +77,7 @@ describe('SEO & Sitemap Specification', () => {
 
       expect(xml).toContain('<loc>https://duochess.ru/</loc>');
       expect(xml).toContain('<loc>https://duochess.ru/leaderboard</loc>');
+      expect(xml).toContain('<loc>https://duochess.ru/achievements</loc>');
       expect(xml).not.toContain('<loc>https://duochess.ru/history</loc>');
       expect(xml).not.toContain('<loc>https://duochess.ru/login</loc>');
       expect(xml).toContain('<loc>https://duochess.ru/rules/crazyhouse</loc>');

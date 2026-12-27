@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestReward from '../collection/GuestReward.vue';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
@@ -25,7 +26,12 @@ async function submit() {
     if (mode.value === 'login') {
       await auth.login(username.value.trim(), password.value);
     } else {
+      const guestId = auth.user?.isGuest ? auth.user.id : null;
       await auth.register(username.value.trim(), password.value);
+      if (guestId && guestId === auth.user?.id && route.query.piece === '1') {
+        await router.replace(i18n.localizedDestination('/players/' + encodeURIComponent(auth.user.username) + '?piece=1'));
+        return;
+      }
     }
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/';
     router.push(i18n.localizedDestination(redirect));
@@ -53,6 +59,10 @@ async function playAsGuest() {
         <h1 id="login-title">{{ auth.user?.isGuest && mode === 'register' ? (i18n.locale === 'en' ? 'Save your account' : 'Сохраните аккаунт') : i18n.t.nav.brand }}</h1>
         <p>{{ i18n.t.footer.brandDesc }}</p>
       </div>
+      <GuestReward v-if="auth.user?.isGuest && mode === 'register' && route.query.piece === '1'" place="claim" />
+      <p v-if="!auth.user && route.query.piece === '1' && mode === 'register'" role="status" class="dim">
+        {{ i18n.locale === 'en' ? 'This browser has no active guest session. A new account will start without the previous games or piece.' : 'В этом браузере нет активной гостевой сессии. Новый аккаунт будет без прежних партий и фигурки.' }}
+      </p>
       <p v-if="auth.user?.isGuest" class="dim">{{ i18n.locale === 'en' ? 'Choose a name and password to keep this guest’s games. Signing into another account does not merge histories.' : 'Ник и пароль сохранят партии этого гостя. Вход в другой аккаунт не объединяет истории.' }}</p>
       <p v-if="route.query.redirect === '/history'" class="dim">{{ i18n.locale === 'en' ? 'Sign in or save your guest account to open the game archive.' : 'Войдите или сохраните гостевой аккаунт, чтобы открыть архив партий.' }}</p>
       <form @submit.prevent="submit">
@@ -72,7 +82,7 @@ async function playAsGuest() {
         </div>
         <p v-if="error" class="error-text">{{ error }}</p>
         <button class="primary block" type="submit" :disabled="busy">
-          {{ busy ? (i18n.locale === 'en' ? 'Please wait…' : 'Секунду…') : mode === 'login' ? i18n.t.login.loginSubmit : auth.user?.isGuest ? (i18n.locale === 'en' ? 'Save account' : 'Сохранить аккаунт') : i18n.t.login.registerSubmit }}
+          {{ busy ? (i18n.locale === 'en' ? 'Please wait…' : 'Секунду…') : mode === 'login' ? i18n.t.login.loginSubmit : auth.user?.isGuest ? (i18n.locale === 'en' ? 'Register and save' : 'Зарегистрироваться и сохранить') : i18n.t.login.registerSubmit }}
         </button>
       </form>
       <button v-if="!auth.user" class="block ghost" :disabled="busy" @click="playAsGuest">{{ i18n.locale === 'en' ? 'Play as guest' : 'Играть гостем без регистрации' }}</button>

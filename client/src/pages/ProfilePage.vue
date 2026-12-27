@@ -19,6 +19,7 @@ import FeedbackLink from "../components/FeedbackLink.vue";
 import ModeTabs from "../components/ModeTabs.vue";
 import MatchCard from "../components/MatchCard.vue";
 import GameReplayModal from "../components/GameReplayModal.vue";
+import { profileCopy } from 'shared/figures';
 import { useCollection } from '../collection/store';
 import { useCabinet } from '../collection/cabinet';
 import ProfileShowcase from '../collection/ProfileShowcase.vue';
@@ -52,7 +53,7 @@ const shelf = useCabinet(profile);
 const cabinet = ref<InstanceType<typeof CabinetDialog> | null>(null);
 let opened = false;
 watch(shelf, async record => {
-  if (!record?.mine || opened || !route.query.piece) return;
+  if (!record || opened || !route.query.piece) return;
   const piece = record.pieces.find(p => p.grade && p.id === Number(route.query.piece));
   if (piece) {
     opened = true;
@@ -78,13 +79,15 @@ const totalModeGames = computed(() => totals.value.wins + totals.value.losses + 
 const ratedGames = computed(
   () => stats.value.wins + stats.value.losses + stats.value.draws,
 );
+const seo = computed(()=>profileCopy(String(route.params.username), profile.value ?
+  profile.value.user.wins + profile.value.user.draws + profile.value.user.losses : 0,
+  shelf.value?.pieces.filter(p=>p.grade>0) ?? [],shelf.value?.pinned??[],en.value,Number(route.query.piece)));
 usePageSeo({
   noindex: computed(() => !!error.value || !!profile.value?.user.isGuest || !!profile.value?.user.isBot),
-  description: computed(() => profile.value ? (en.value ? `Games and ratings of ${profile.value.user.username} in ${modeLabel(mode.value, 'en')}. View both teams, results and replays on Kaissa.` : `Партии и рейтинг ${profile.value.user.username} в режиме ${modeLabel(mode.value)}. Составы команд, результаты и реплеи в клубе Каисса.`) : undefined),
-  title: computed(
-    () =>
-      `${route.params.username} — ${en.value ? "player profile" : "профиль игрока"} | Каисса`,
-  ),
+  description: computed(()=>seo.value.description),
+  title: computed(()=>seo.value.title),
+  ogImage: computed(()=>seo.value.image),
+  ogImageAlt: computed(()=>seo.value.alt),
   canonical: computed(() => `/players/${route.params.username}`),
 });
 async function load() {
@@ -121,6 +124,7 @@ const sparkPath = computed(() => {
       <PrizeNotice v-if="shelf.mine" place="profile" :open-piece="piece => cabinet?.open(piece)" />
       <ProfileShowcase :user="profile.user" :record="shelf" @inspect="cabinet?.open($event)" />
       <PublicCollection v-if="!shelf.mine && shelf.remaining.length" :pieces="shelf.remaining" @inspect="cabinet?.open($event)" />
+      <router-link class="guide-link" :to="i18n.localizedPage('/achievements')">{{ en ? 'How to earn all 16 pieces' : 'Как получить все 16 фигурок' }} →</router-link>
       <CabinetDialog ref="cabinet" :key="profile.user.id + '-' + shelf.mine + '-' + i18n.locale" :pieces="shelf.pieces"
         :pinned="shelf.pinned" :player="profile.user.username" :mine="shelf.mine" :total="shelf.total" @save="collection.savePins" />
     </template>
@@ -288,6 +292,7 @@ const sparkPath = computed(() => {
   </div>
 </template>
 <style scoped>
+.guide-link{align-self:flex-start;font-size:14px;color:var(--ink-2);text-underline-offset:3px}
 .profile {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

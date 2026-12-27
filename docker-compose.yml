@@ -26,6 +26,7 @@ services:
     restart: unless-stopped
     environment:
       PORT: 4000
+      GUEST_PIECE_PERCENT: ${GUEST_PIECE_PERCENT:-100}
       DEMO_ENABLED: ${DEMO_ENABLED:-true}
       DATABASE_URL: postgresql://${POSTGRES_USER:-kaissa}:${POSTGRES_PASSWORD:-kaissa-secret-change-me}@db:5432/${POSTGRES_DB:-kaissa}?schema=public
       JWT_SECRET: ${JWT_SECRET:?Set a private JWT_SECRET of at least 32 characters}

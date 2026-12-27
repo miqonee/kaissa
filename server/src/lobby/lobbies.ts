@@ -15,6 +15,7 @@ import type {
   RematchProgress,
 } from 'shared';
 import { GAME_MODES, isMultiplayer, isFreeForAll, lobbyCapacity, defaultTimeControl, modeLabel, eloToLevel, supportsShuffledStart } from 'shared';
+import { recordGuestRematch } from '../collection/guest.js';
 import { loadPlayerRatings } from '../ratings/service.js';
 import { isNewcomer, newcomerOpponentRating } from './newcomer.js';
 import { presence } from '../socket/presence.js';
@@ -1248,6 +1249,8 @@ export class LobbiesManager {
     lobby.gameId = gameId;
     lobby.launching = false;
     if (lobby.rematchOf !== null && lobby.rematchAudience) {
+      void recordGuestRematch(lobby.rematchOf, humans.map(m => m.uid))
+        .catch(() => console.warn('[collection] Could not record rematch'));
       this.startedRematches.set(lobby.rematchOf, {
         gameId, members: new Set(humans.map(m => m.uid)), expires: Date.now() + 30 * 60_000,
       });

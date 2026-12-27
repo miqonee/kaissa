@@ -19,8 +19,10 @@ vi.mock('../src/api/socket', () => {
   };
   return { getSocket: () => socket, onSocketResync: () => () => {}, resetSocket: vi.fn() };
 });
+const preview = vi.hoisted(() => vi.fn().mockResolvedValue(null));
 vi.mock('../src/api/rest', () => ({
-  accountApi: (userId: number) => ({ get: vi.fn().mockResolvedValue({ userId, pending: [], season: null }) }),
+  ApiError: class extends Error {},
+  accountApi: (userId: number) => ({ get: vi.fn().mockResolvedValue({ userId, pending: [], season: null }), post: preview }),
   api: { get: vi.fn().mockResolvedValue({}) },
 }));
 vi.mock('../src/utils/haptics', () => ({ vibrateMove: vi.fn() }));
@@ -83,6 +85,7 @@ describe('finished game actions', () => {
     await nextTick();
 
     const modal = root.querySelector('.result-modal')!;
+    await vi.waitFor(() => expect(modal.querySelector('.guest-notice')).not.toBeNull());
     const links = modal.querySelectorAll<HTMLAnchorElement>('a[href^="/login"]');
     expect(links).toHaveLength(1);
     expect(links[0].closest('.guest-notice')).not.toBeNull();
@@ -90,6 +93,26 @@ describe('finished game actions', () => {
     expect(params.get('claim')).toBe('1');
     expect(params.get('redirect')).toBe('/game/1');
     expect(modal.querySelector('.analysis-box')).toBeNull();
+  });
+
+  it('keeps rematch available while the server checks a guest piece and shows it only for the earning game', async () => {
+    useAuthStore().user!.isGuest = true;
+    expect(root.querySelector('.keepsake')).toBeNull();
+    let resolve!: (value: {userId:number; gameId:number}) => void;
+    preview.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
+    wire.handlers.get('game:state')!({ ...state(), status: 'finished', result: '0-1' });
+    await nextTick();
+    expect(preview).toHaveBeenCalledWith('/api/collection/guest', {dismiss:false});
+    expect(root.querySelector('.rematch-action')).not.toBeNull();
+    resolve({userId:1,gameId:1});
+    await vi.waitFor(() => expect(root.querySelector('.keepsake h3')?.textContent).toBe('Путь пешки'));
+    const modal = root.querySelector('.result-modal')!;
+    expect(modal.querySelector('.guest-notice')).toBeNull();
+    expect(modal.querySelector('.rematch-action button')).not.toBeNull();
+    expect(modal.querySelector('.keepsake a')?.getAttribute('href')).toBe('/login?claim=1&piece=1');
+    useAuthStore().user = null;
+    await nextTick();
+    expect(modal.querySelector('.keepsake')).toBeNull();
   });
 
   it('keeps archive sign-in for spectators and analysis for signed-in players', async () => {

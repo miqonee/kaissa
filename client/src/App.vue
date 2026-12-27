@@ -143,7 +143,7 @@ const connLabel = computed(() => {
 
     <YearCards v-if="collection.yearOpen && collection.clubYear && table.snapshot.state.phase === 'none'" />
     <main class="page">
-      <GuestNotice v-if="$route.name !== 'login' && $route.name !== 'game'" class="ym-disable-clickmap" compact />
+      <GuestNotice v-if="$route.name !== 'login' && $route.name !== 'game' && $route.name !== 'home'" class="ym-disable-clickmap" compact />
       <router-view :key="$route.fullPath" />
     </main>
 

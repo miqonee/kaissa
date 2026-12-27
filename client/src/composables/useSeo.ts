@@ -89,6 +89,7 @@ export interface PageSeoOptions {
   ogTitle?: MaybeRefOrGetter<string | undefined>;
   ogDescription?: MaybeRefOrGetter<string | undefined>;
   ogImage?: MaybeRefOrGetter<string | undefined>;
+  ogImageAlt?: MaybeRefOrGetter<string | undefined>;
   ogUrl?: MaybeRefOrGetter<string | undefined>;
   twitterCard?: MaybeRefOrGetter<'summary' | 'summary_large_image' | 'app' | 'player' | undefined>;
   twitterTitle?: MaybeRefOrGetter<string | undefined>;
@@ -303,10 +304,12 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('property', 'og:description', resolvedOgDescription.value);
       setMetaTag('property', 'og:image', resolvedOgImage.value);
       const isDefaultImage = resolvedOgImage.value === DEFAULT_OG_IMAGE;
-      setMetaTag('property', 'og:image:type', isDefaultImage ? socialImage.type : null);
-      setMetaTag('property', 'og:image:width', isDefaultImage ? String(socialImage.width) : null);
-      setMetaTag('property', 'og:image:height', isDefaultImage ? String(socialImage.height) : null);
-      setMetaTag('property', 'og:image:alt', isDefaultImage ? socialImage.alt[locale.value] : null);
+      const isPiece = resolvedOgImage.value.startsWith(BASE_CANONICAL_DOMAIN + '/collection/v1/social/');
+      const imageAlt = isDefaultImage ? socialImage.alt[locale.value] : toValue(options.ogImageAlt) ?? null;
+      setMetaTag('property', 'og:image:type', isDefaultImage ? socialImage.type : isPiece ? 'image/jpeg' : null);
+      setMetaTag('property', 'og:image:width', isDefaultImage ? String(socialImage.width) : isPiece ? '1200' : null);
+      setMetaTag('property', 'og:image:height', isDefaultImage ? String(socialImage.height) : isPiece ? '630' : null);
+      setMetaTag('property', 'og:image:alt', imageAlt);
       setMetaTag('property', 'og:url', resolvedOgUrl.value);
       setMetaTag('property', 'og:site_name', SITE_NAME);
       setMetaTag('property', 'og:type', 'website');
@@ -317,7 +320,7 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('name', 'twitter:title', resolvedTwitterTitle.value);
       setMetaTag('name', 'twitter:description', resolvedTwitterDescription.value);
       setMetaTag('name', 'twitter:image', resolvedTwitterImage.value);
-      setMetaTag('name', 'twitter:image:alt', resolvedTwitterImage.value === DEFAULT_OG_IMAGE ? socialImage.alt[locale.value] : null);
+      setMetaTag('name', 'twitter:image:alt', resolvedTwitterImage.value === resolvedOgImage.value ? imageAlt : resolvedTwitterImage.value === DEFAULT_OG_IMAGE ? socialImage.alt[locale.value] : null);
       setMetaTag('name', 'robots', resolvedRobots.value);
 
       let schema = document.getElementById('kaissa-schema');

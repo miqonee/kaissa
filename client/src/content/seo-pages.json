@@ -67,6 +67,22 @@
       ]
     }
   },
+  "/achievements": {
+    "ru": {
+      "title": "Шахматные достижения и 16 коллекционных фигурок | DuoChess",
+      "description": "Узнайте, как открыть 16 фигурок DuoChess. Условия получения, бронза, серебро и золото, примеры из командных шахмат и задач по багхаусу.",
+      "heading": "Шахматные достижения",
+      "intro": "16 фигурок, у каждой три уровня. Выбери фигурку, чтобы узнать условия, рассмотреть её со всех сторон и посмотреть награждение.",
+      "sections": [{"heading":"Как сохранить первую фигурку","paragraphs":["Сделай свой ход и заверши партию. Побеждать необязательно. Зарегистрируйся в том же браузере, чтобы сохранить фигурку и историю игр."]}]
+    },
+    "en": {
+      "title": "Chess achievements and 16 collectible pieces | DuoChess",
+      "description": "Explore all 16 DuoChess achievements. Learn how to earn bronze, silver and gold pieces, try a bughouse puzzle and play team chess.",
+      "heading": "Chess achievements",
+      "intro": "16 pieces, each with three levels. Choose one to see how to earn it, rotate the model and watch the award.",
+      "sections": [{"heading":"Keep your first piece","paragraphs":["Make a move and finish a game. You don't have to win. Register in the same browser to keep your piece and your game history."]}]
+    }
+  },
   "/rules/duo": {
     "ru": {
       "title": "Правила шахмат 2 на 2 на одной доске | DuoChess",

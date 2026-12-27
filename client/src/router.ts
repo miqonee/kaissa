@@ -72,6 +72,7 @@ export const router = createRouter({
       component: () => import('./pages/ProfilePage.vue'),
       meta: { title: (to: any) => `Профиль игрока ${to.params.username}: рейтинг и статистика | Каисса` },
     },
+    { path: '/achievements', name: 'achievements', component: () => import('./pages/AchievementsPage.vue') },
     {
       path: '/rules/bughouse',
       name: 'rules-bughouse',

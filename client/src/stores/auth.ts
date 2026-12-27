@@ -80,11 +80,9 @@ export const useAuthStore = defineStore("auth", {
     },
     async register(username: string, password: string) {
       if (!this.checked && !await this.check()) throw new ApiError("Не удалось проверить сессию. Попробуйте ещё раз");
-      const url = this.user?.isGuest ? "/api/auth/claim" : "/api/auth/register";
-      const res = await api.post<{ user: PublicUser }>(url, {
-        username,
-        password,
-      });
+      const guest = this.user?.isGuest ? this.user.id : null;
+      const url = guest ? "/api/auth/claim" : "/api/auth/register";
+      const res = await api.post<{ user: PublicUser }>(url, { username, password }, guest ?? undefined);
       resetSocket();
       sessionChecks.delete(this);
       this.checking = false;

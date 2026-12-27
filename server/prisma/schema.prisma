@@ -31,6 +31,7 @@ model User {
   feedback       FeedbackThread[]
   feedbackPosts  FeedbackMessage[]
   collection     PlayerCollection?
+  guestOffer     GuestOffer?
 
   @@index([rating])
   @@index([isBot])
@@ -195,6 +196,19 @@ model FeedbackMessage {
 
   @@id([threadId, seq])
   @@index([authorId])
+}
+
+// A guest sees an invitation, never a public grant. The existing session
+// determines access. One row per account keeps assignment stable across retries.
+model GuestOffer {
+  userId      Int      @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId      Int
+  showPiece   Boolean
+  offeredAt   DateTime @default(now())
+  dismissedAt DateTime?
+  claimedAt   DateTime?
+  rematchedAt DateTime?
 }
 
 // Completed participations are the durable work queue. Progress and the per-level

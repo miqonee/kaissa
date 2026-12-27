@@ -27,7 +27,7 @@ async function request<T>(method: string, url: string, body?: unknown, expectedP
 }
 export const api = {
   get: <T>(url: string) => request<T>('GET', url),
-  post: <T>(url: string, body: unknown) => request<T>('POST', url, body),
+  post: <T>(url: string, body: unknown, expectedPlayer?: number) => request<T>('POST', url, body, expectedPlayer),
   delete: <T>(url: string) => request<T>('DELETE', url),
 };
 

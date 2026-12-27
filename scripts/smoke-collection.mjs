@@ -241,11 +241,18 @@ try {
   await call(guest, 'me', 403);
   await call(b, 'me', 409, undefined, a.id);
   await call(null, 'player/' + guest.id, 404);
+  await call(a, 'guest', 403, {});
+  await call(guest, 'guest', 409, {}, b.id);
+  await call(guest, 'guest', 400, { gameId: 1 });
+  assert.equal(await call(guest, 'guest', 200, {}), null);
   const empty = await call(a, 'me', 200);
   assert.equal(empty.pieces.length, 16);
   assert.equal(empty.moves, 0);
   assert.equal(empty.season, null);
   await match(new Date('2020-01-03T00:00:00Z'), '0-1');
+  // A crawler's GET must not reconcile old games or write to the collection.
+  assert.deepEqual((await call(null, 'player/' + b.id, 200)).pieces, []);
+  assert.equal(await db.playerCollection.count({ where: { userId: b.id } }), 0);
   const historical = await call(a, 'me', 200);
   assert.equal(historical.pending.length, 0);
   assert.equal(historical.pieces[0].grade, 1);
@@ -286,8 +293,37 @@ try {
   } else await call(a, 'year', 404);
   await checkOldProfiles();
   await checkClub();
+  const previews = await Promise.all(Array.from({ length: 3 }, () => call(guest, 'guest', 200, {})));
+  const offer = await db.guestOffer.findUniqueOrThrow({ where: { userId: guest.id } });
+  for (const preview of previews)
+    assert.deepEqual(preview, offer.showPiece ? { userId: guest.id, gameId: offer.gameId } : null);
+  assert.equal(await db.playerCollection.count({ where: { userId: guest.id } }), 0);
+  assert.equal(await db.pieceGrant.count({ where: { userId: guest.id } }), 0);
+  await call(guest, 'guest', 200, { dismiss: true });
+  assert.equal(await call(guest, 'guest', 200, {}), null);
+  // Dismissing an invitation cannot forfeit progress. Only a verified claim
+  // upgrades this same account and creates a single, permanent pawn.
+  const claim = await fetch(base + '/api/auth/claim', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-DuoChess-Player': String(guest.id),
+      Cookie: 'kaissa_token=' + jwt.sign(
+        { uid: guest.id, username: guest.username, sv: guest.sessionVersion }, process.env.JWT_SECRET,
+      ),
+    },
+    body: JSON.stringify({ username: 'saved' + Date.now(), password: crypto.randomUUID() }),
+  });
+  assert.equal(claim.status, 200);
+  assert.equal((await claim.json()).user.id, guest.id);
+  const saved = await db.user.findUniqueOrThrow({ where: { id: guest.id } });
+  assert.equal(saved.isGuest, false);
+  assert.ok((await db.guestOffer.findUniqueOrThrow({ where: { userId: saved.id } })).claimedAt);
+  assert.equal((await call(saved, 'me', 200)).pieces[0].grade, 1);
+  assert.equal(await db.pieceGrant.count({ where: { userId: saved.id, piece: 1 } }), 1);
+  await call(saved, 'guest', 403, {});
   console.log(
-    'Collection: saved counters, v1 rebuild, mixed archive, backfill, concurrent reads, privacy, ownership, pins, acknowledgements, club, partner, rating and season OK',
+    'Collection: saved counters, v1 rebuild, mixed archive, backfill, concurrent reads, privacy, ownership, guest preview, claim, pins, acknowledgements, club, partner, rating and season OK',
   );
 } finally {
   await db.game.deleteMany({ where: { id: { in: games } } });

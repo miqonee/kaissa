@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RuleLesson from '../collection/RuleLesson.vue';
 import { computed } from 'vue';
 import AppIcon from '../components/AppIcon.vue';
 import CtaBanner from '../components/CtaBanner.vue';
@@ -36,6 +37,8 @@ usePageSeo({ canonical: '/rules/duo' });
           : 'Простой и увлекательный формат: четыре игрока за одной доской. Напарники управляют одной армией фигур, делая ходы строго по очереди.' }}
       </p>
     </header>
+
+    <RuleLesson team />
 
     <div class="article-content">
       <!-- Английская версия статьи -->

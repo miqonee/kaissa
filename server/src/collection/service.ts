@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
-import { GAME_MODES, type MyCollection, type PublicCollection, type YearReview } from 'shared';
+import { GAME_MODES, type MyCollection, type YearReview } from 'shared';
+import { showcase } from './public.js';
 import { prisma } from '../prisma.js';
 import {
   annualStats,
@@ -174,18 +175,12 @@ export async function collect(userId: number) {
   await running.get(userId);
 }
 
-export async function loadCollection(userId: number, mine: boolean): Promise<PublicCollection | MyCollection> {
+export async function loadCollection(userId: number): Promise<MyCollection> {
   await collect(userId);
   const row = await prisma.playerCollection.findUniqueOrThrow({ where: { userId } });
   const p = progress(row.progress);
   const pieces = levels(p);
-  const earned = pieces
-    .filter((a) => a.grade > 0)
-    .sort((a, b) => b.grade - a.grade || b.id - a.id)
-    .map((a) => a.id);
-  const pinned = [...new Set([...row.pinned, ...earned])].filter((id) => earned.includes(id)).slice(0, 3);
-  if (!mine)
-    return { userId, pinned, pieces: pieces.filter((a) => a.grade > 0).map(({ id, grade }) => ({ id, grade })) };
+  const { pinned } = showcase(userId, row.pinned, pieces);
   const notices = await prisma.pieceGrant.findMany({
     where: { userId, seenAt: null },
     orderBy: [{ earnedAt: 'asc' }, { gameId: 'asc' }, { piece: 'asc' }, { grade: 'asc' }],

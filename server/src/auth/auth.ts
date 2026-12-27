@@ -12,6 +12,7 @@ import {
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 
+import { collect } from '../collection/service.js';
 import { touchGuest } from './guestCleanup.js';
 
 const COOKIE_NAME = "kaissa_token";
@@ -107,6 +108,10 @@ export async function claim(req: Request, res: Response): Promise<void> {
     res.status(401).json({ error: "Гостевая сессия истекла. Войдите снова" });
     return;
   }
+  if (!expectedPlayerMatches(req, guestUser.id)) {
+    res.status(409).json({ error: "Сессия изменилась. Обновите страницу." });
+    return;
+  }
   if (!guestUser.isGuest) {
     res.status(409).json({ error: "Аккаунт уже сохранён" });
     return;
@@ -139,11 +144,17 @@ export async function claim(req: Request, res: Response): Promise<void> {
         },
       });
       if (updated.count !== 1) throw new Error("ALREADY_CLAIMED");
+      await tx.guestOffer.updateMany({
+        where: { userId: guestUser.id, claimedAt: null },
+        data: { claimedAt: new Date() },
+      });
       return tx.user.findUniqueOrThrow({
         where: { id: guestUser.id },
         include: { modeRatings: true },
       });
     });
+    // Rebuild using verified games even when the guest skipped the ceremony.
+    void collect(user.id).catch(() => console.warn('[collection] Will retry after registration'));
     authEvents.emit("changed", user.id, user.username);
     issue(res, user.id, user.username, user.sessionVersion);
     res.json({ user: toPublic(user) });

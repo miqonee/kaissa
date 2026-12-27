@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import { CROSS_TOPOLOGY, HEX_TOPOLOGY } from "shared/multi";
 import path from "node:path";
+import { PIECES } from "shared";
+import { guideForPiece, labels, lessonCopy, pieceInfo } from "shared/figures";
 import { fileURLToPath } from "node:url";
 const clientDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -50,6 +52,7 @@ const links = (locale) => {
     ["/rules/bughouse", en ? "Bughouse" : "Багхаус"],
     ["/rules/crazyhouse", "Crazyhouse"],
     ["/rules/multiplayer", en ? "3 & 4 Players" : "3 и 4 игрока"],
+    ["/achievements", en ? "Achievements" : "Достижения"],
     ["/leaderboard", en ? "Ratings" : "Рейтинг"],
     ["/history", en ? "Game archive" : "Архив"],
     ["/about", en ? "About" : "О клубе"],
@@ -138,6 +141,26 @@ function home(page, locale, sections) {
     </div>
   </main>`;
 }
+function collectionContent(route, locale) {
+  const en = locale === "en";
+  const suffix = en ? "?lang=en" : "";
+  if (route === "/achievements") {
+    const { grades } = labels(en);
+    return PIECES.map(spec => {
+      const piece = pieceInfo({ id: spec.id, grade: 1 }, en);
+      const levels = [1,2,3].map(grade => {
+        const { fact } = pieceInfo({ id: spec.id, grade }, en);
+        return `<li>${escape(grades[grade])} · ${escape(fact)}</li>`;
+      }).join("");
+      return `<section id="piece-${spec.id}"><h2>${escape(piece.name)}</h2><img src="${piece.thumb}" width="104" height="104" alt="" loading="lazy"><p>${escape(piece.rarity)} · ${escape(piece.rule)}</p><ul>${levels}</ul><a href="${guideForPiece(piece.id)}${suffix}">${en?"How to play":"Правила игры"}</a></section>`;
+    }).join("");
+  }
+  if (route !== "/rules/duo" && route !== "/rules/bughouse") return "";
+  const team = route === "/rules/duo";
+  const lesson = lessonCopy(team, en);
+  const piece = pieceInfo({ id: team ? 4 : 14, grade: 1 }, en);
+  return `<section id="${team?"team-turns":"pocket-mate"}"><h2>${escape(lesson.title)}</h2><p>${escape(lesson.intro)}</p><details><summary>${en?"Solution":"Решение"}</summary><p>${escape(lesson.answer)}</p></details><a href="/achievements${suffix}#piece-${piece.id}">${escape(piece.name)}</a> · ${escape(piece.rule)}</section>`;
+}
 function content(page, route, locale) {
   if (route === "/rules/multiplayer") return multiplayerRules(page, locale);
   if (route === "/rules/crazyhouse") {
@@ -156,7 +179,7 @@ function content(page, route, locale) {
   const aboutInvitation = route === "/about"
     ? `<section id="agent-invitation"><h2>${escape(invitation.heading)}</h2><p>${escape(invitation.beforeName)} <code>${escape(invitation.nameFormat)}</code>. ${escape(invitation.afterName)}</p></section>`
     : "";
-  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${sections}${links(locale)}${aboutInvitation}</main>`;
+  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${sections}${collectionContent(route, locale)}${links(locale)}${aboutInvitation}</main>`;
 }
 function schemaFor(page, route, locale) {
   const url = canonical(route, locale);

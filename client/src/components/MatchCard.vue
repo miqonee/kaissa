@@ -187,7 +187,12 @@ const date = computed(() =>
     <footer>
       <div>
         <strong>{{ matchOutcome(game, viewerId, i18n.locale) }}</strong>
-        <p class="dim">{{ endReason(game, i18n.locale) }}</p>
+        <p v-if="game.status==='abandoned' && game.ownMovesBeforeInterruption != null" class="dim">
+          {{game.ownMovesBeforeInterruption
+            ? (en ? 'Your moves before interruption · ' : 'Ваши ходы до прерывания · ') + game.ownMovesBeforeInterruption
+            : (en ? 'Interrupted before your first move' : 'Партия прервана до вашего первого хода')}}
+        </p>
+        <p v-else class="dim">{{ endReason(game, i18n.locale) }}</p>
         <small
           v-if="game.ratingKind && game.ratingKind !== 'rated'"
           class="dim"

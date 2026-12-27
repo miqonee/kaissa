@@ -7,6 +7,8 @@ import { prisma as db } from '../server/dist/prisma.js';
 import { seasonYear } from '../server/dist/collection/rules.js';
 import { clubReview } from '../server/dist/collection/club.js';
 import { recap } from '../server/dist/collection/service.js';
+import { readCollectionStats } from '../server/dist/admin/collectionStats.js';
+import { recordUsage } from '../server/dist/collection/usage.js';
 
 const base = process.env.KAISSA_TEST_BASE_URL;
 const url = new URL(process.env.DATABASE_URL);
@@ -334,6 +336,63 @@ async function checkProfileCards(player, address) {
   assert.equal(await profileCard(address), path, 'Restoring the same display should restore the version');
 }
 
+async function checkUsage(a, b, guest) {
+  const open = { event: 'collection_open' };
+  const before = await readCollectionStats('7');
+  assert.ok(before.trackingSince);
+  await call(null, 'usage', 403, open);
+  await call(guest, 'usage', 403, open);
+  await call(a, 'usage', 409, open, b.id);
+  await call(a, 'usage', 400, { ...open, userId: b.id });
+  await call(a, 'usage', 400, { event: 'award_seen' });
+  await call({ ...a, sessionVersion: a.sessionVersion + 1 }, 'usage', 403, open);
+  await Promise.all(Array.from({ length: 5 }, () => call(a, 'usage', 204, open)));
+  assert.equal(await db.collectionUsage.count({ where: { userId: a.id } }), 1);
+  assert.equal((await readCollectionStats('7')).opened, before.opened + 1);
+  const actual = seasonYear(new Date());
+  const year = new Date().getUTCFullYear() + 2;
+  const personal = { event: 'year_open', year, deck: 'personal', multiple: false };
+  await call(a, 'usage', 404, personal);
+  await call(a, 'usage', 400, { ...personal, event: 'year_last' });
+  if (actual) {
+    await call(guest, 'usage', 403, { ...personal, year: actual });
+    await call(guest, 'usage', 204, { ...personal, year: actual, deck: 'club' });
+    if (actual === new Date().getUTCFullYear()) await call(a, 'usage', 204, { ...personal, year: actual });
+  }
+
+  // Independent of the runner's calendar. Test the UTC lower bound, a
+  // single-card deck that grows, and a last card arriving before the open.
+  const dec = new Date(Date.UTC(year, 11, 26));
+  const jan = new Date(Date.UTC(year + 1, 0, 10, 23, 59));
+  const next = new Date(Date.UTC(year + 1, 0, 11));
+  const week = new Date(Date.UTC(year + 1, 0, 4));
+  await recordUsage(a.id, open, week);
+  await recordUsage(a.id, open, jan);
+  await recordUsage(b.id, open, new Date(+week - 1));
+  await recordUsage(a.id, personal, dec);
+  await recordUsage(b.id, personal, dec);
+  assert.equal((await readCollectionStats('7', dec)).season.personal.multiple, 0);
+  const last = { ...personal, event: 'year_last', multiple: true };
+  const changes = await Promise.all([recordUsage(a.id, last, jan), recordUsage(a.id, last, jan)]);
+  assert.deepEqual(changes.flat(), [{ action: 'year_last' }]);
+  await recordUsage(a.id, { ...last, event: 'year_share' }, jan);
+  await recordUsage(guest.id, { ...last, deck: 'club' }, jan);
+  const recent = await readCollectionStats('7', jan);
+  assert.equal(recent.opened, 1);
+  assert.equal(recent.returned, 1);
+  assert.deepEqual(recent.season, {
+    year,
+    personal: { opened: 2, multiple: 1, reachedLast: 1, shared: 1 },
+    club: { opened: 1, multiple: 1, reachedLast: 1, shared: 0 },
+  });
+  const month = await readCollectionStats('30', jan);
+  assert.equal(month.opened, 2);
+  assert.equal(month.returned, 1);
+  assert.deepEqual(month.season, recent.season);
+  assert.equal((await readCollectionStats('all', next)).season, null);
+  assert.equal(await recordUsage(a.id, last, next), null);
+}
+
 try {
   for (const suffix of ['a', 'b', 'guest']) {
     people.push(
@@ -358,6 +417,7 @@ try {
   assert.deepEqual((await call(null, 'player/' + b.id, 200)).pieces, []);
   assert.equal(await db.playerCollection.count({ where: { userId: b.id } }), 0);
   const historical = await call(a, 'me', 200);
+  const beforeGrant = await readCollectionStats('all');
   assert.equal(historical.pending.length, 0);
   assert.equal(historical.pieces[0].grade, 1);
   await match(new Date(), '1-0');
@@ -406,9 +466,14 @@ try {
   await call(b, 'seen', 409, { id: 3, grade: 1 }, a.id);
   await call(b, 'seen', 204, { id: 3, grade: 1 });
   assert.equal((await call(a, 'me', 200)).pending.length, 1);
+  const granted = await readCollectionStats('all');
+  assert.equal(granted.awarded, beforeGrant.awarded + 1);
+  assert.equal(granted.viewed, beforeGrant.viewed);
   await call(a, 'seen', 204, { id: 3, grade: 1 });
   await call(a, 'seen', 204, { id: 3, grade: 1 });
   const done = await call(a, 'me', 200);
+  assert.equal((await readCollectionStats('all')).viewed, beforeGrant.viewed + 1);
+  await checkUsage(a, b, guest);
   assert.deepEqual(done.pending, []);
   assert.equal(await db.pieceGrant.count({ where: { userId: a.id } }), 2);
   if (done.season) {
@@ -421,6 +486,7 @@ try {
   } else await call(a, 'year', 404);
   await checkOldProfiles();
   const bot = people.find((u) => u.isBot);
+  await call(bot, 'usage', 403, { event: 'collection_open' });
   for (const account of [guest, bot]) {
     const response = await fetch(base + '/players/' + account.username);
     assert.equal(response.status, 200);

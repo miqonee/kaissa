@@ -142,7 +142,7 @@ const sparkPath = computed(() => {
   <div class="profile">
     <template v-if="shelf && profile">
       <PrizeNotice v-if="shelf.mine" place="profile" :open-piece="piece => cabinet?.open(piece)" />
-      <ProfileShowcase :user="profile.user" :record="shelf" @inspect="cabinet?.open($event)" />
+      <ProfileShowcase :user="profile.user" :record="shelf" @inspect="cabinet?.open($event, 'showcase')" />
       <CabinetDialog v-if="shelf.pieces.length" ref="cabinet" :key="profile.user.id + '-' + shelf.mine + '-' + i18n.locale" :pieces="shelf.pieces"
         :pinned="shelf.pinned" :player="profile.user.username" :mine="shelf.mine" :total="shelf.total" @save="collection.savePins" />
     </template>

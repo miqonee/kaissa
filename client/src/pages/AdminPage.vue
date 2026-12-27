@@ -8,6 +8,7 @@ import SortableHeader from '../components/SortableHeader.vue';
 import { useTableSort } from '../composables/useTableSort';
 import AppIcon from '../components/AppIcon.vue';
 import AdminAccountSummary from '../components/AdminAccountSummary.vue';
+import AdminCollectionStats from '../components/AdminCollectionStats.vue';
 import AdminSelect from '../components/AdminSelect.vue';
 import { usePageSeo } from '../composables/useSeo';
 
@@ -376,7 +377,7 @@ function inspectActive() {
       <button v-for="item in tabs" :key="item.id" :data-tab="item.id" :class="{ active: tab === item.id }" :aria-pressed="tab === item.id" @click="tab = item.id">{{ item.label }}</button>
     </nav>
 
-    <section v-if="tab === 'overview'" class="admin-section" aria-labelledby="overview-title">
+    <section v-if="tab === 'overview'" class="admin-section" aria-labelledby="overview-title" :aria-busy="loading">
       <div class="section-heading overview-heading">
         <div><h2 id="overview-title">{{ txt('Активность клуба', 'Club activity') }}</h2><p class="hint">{{ txt('По дате старта партии. Демо не учитываются.', 'By match start date. Demos are excluded.') }}</p></div>
         <div class="period-picker" role="group" :aria-label="txt('Период активности', 'Activity period')">
@@ -385,7 +386,7 @@ function inspectActive() {
       </div>
       <p v-if="error" role="alert" class="error-text">{{ error }}</p>
       <p v-if="loading" role="status" class="hint">{{ txt('Обновляем метрики…', 'Updating metrics…') }}</p>
-      <template v-if="metrics && !loading && !error">
+      <template v-if="metrics && !botMetricsLoaded && !error">
         <article v-if="activity" class="panel activity-panel">
           <div class="activity-main">
             <div><span class="hint">{{ txt('Партии за период', 'Matches in period') }}</span><strong class="metric-val mono">{{ activity.started }}</strong></div>
@@ -406,6 +407,7 @@ function inspectActive() {
           <span>{{ txt('Партии за всё время:', 'Matches saved all time:') }} <strong class="mono">{{ fmtNumber(metrics.totalGames) }}</strong></span>
         </div>
         <AdminAccountSummary v-if="metrics.accounts" :counts="metrics.accounts" :english="en" />
+        <AdminCollectionStats v-if="metrics.collection" v-model:period="period" :stats="metrics.collection" :english="en" />
         <div class="overview-details">
           <article class="panel insight-card"><h3>{{ txt('Длительность партий', 'Match duration') }}</h3><strong class="metric-val mono" :title="durationTooltip">{{ fmtDuration((metrics.durationStats?.timedCount ? metrics.durationStats.timedAvgSec : metrics.durationStats?.noClockAvgSec) ?? metrics.avgGameDurationSec) }}</strong><p class="hint">{{ txt('По последним завершённым партиям, до 200. С часами, если они есть.', 'Up to 200 recently finished matches. Timed matches when available.') }}</p>
             <dl v-if="metrics.durationStats" class="fact-list"><div><dt>{{ txt('С часами', 'Timed') }}</dt><dd>{{ fmtDuration(metrics.durationStats.timedAvgSec) }} <small class="dim">({{ metrics.durationStats.timedCount }})</small></dd></div><div><dt>{{ txt('Без часов', 'Untimed') }}</dt><dd>{{ fmtDuration(metrics.durationStats.noClockAvgSec) }} <small class="dim">({{ metrics.durationStats.noClockCount }})</small></dd></div><div v-for="control in metrics.durationStats.byTimeControl.filter(c => c.label !== 'Без часов')" :key="control.label"><dt>{{ control.label }}</dt><dd>{{ fmtDuration(control.avgSec) }} <small class="dim">({{ control.count }})</small></dd></div></dl>

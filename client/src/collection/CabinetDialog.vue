@@ -3,6 +3,7 @@ import { ref, computed, nextTick } from 'vue';
 import AppIcon from '../components/AppIcon.vue';
 import ShareCard from './ShareCard.vue';
 import { useCollection } from './store';
+import { trackUsage } from './usage';
 const collection = useCollection();
 import type { Piece } from './catalog';
 import { labels } from './catalog';
@@ -57,13 +58,13 @@ const progress = computed(() =>
 const thumb = (a: Piece) => a.thumb;
 let scroll = 0,
   returnId = 0;
-async function open(piece?: Piece) {
+async function open(piece?: Piece, origin?: 'showcase') {
   source.value = Boolean(piece);
   scroll = 0;
   returnId = 0;
-  await show(piece);
+  await show(piece, origin === 'showcase' && props.mine ? collection.uid : null);
 }
-async function show(piece?: Piece) {
+async function show(piece?: Piece, openedBy?: number | null) {
   if (piece && !props.mine && !gallery.value.some((p) => p.id === piece.id)) return;
   const changing = !!active.value && !!piece;
   if (piece && !active.value && panel.value) {
@@ -74,7 +75,11 @@ async function show(piece?: Piece) {
   active.value = piece || null;
   await nextTick();
   if (!dialog.value || !panel.value) return;
-  if (!dialog.value.open) dialog.value.showModal();
+  if (!dialog.value.open) {
+    dialog.value.showModal();
+    if (openedBy && props.mine && collection.uid === openedBy && dialog.value.open && !document.hidden)
+      void trackUsage(openedBy, { event: 'collection_open' });
+  }
   if (piece) {
     if (!changing) back.value?.focus({ preventScroll: true });
     panel.value.scrollTop = 0;

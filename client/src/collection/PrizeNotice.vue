@@ -10,6 +10,7 @@ import { pieceInfo, type Piece } from './catalog';
 const props = defineProps<{
   place: 'header' | 'profile' | 'result';
   gameId?: number;
+  analyticsPublic?: boolean;
   openPiece?: (a: Piece) => void;
 }>();
 const collection = useCollection(),
@@ -59,6 +60,7 @@ function play() {
             i18n.localizedDestination('/players/' + encodeURIComponent(auth.user.username) + '?piece=' + piece.id),
           );
       }),
+    props.analyticsPublic === true ? props.gameId : undefined,
   );
 }
 </script>

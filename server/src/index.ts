@@ -92,6 +92,7 @@ async function main(): Promise<void> {
   // REST
   app.use('/api/lobbies', lobbyRouter);
   app.use('/api/users', usersRouter);
+  app.post('/api/collection/usage', createRateLimiter(60_000, 120, 'Too many requests'));
   app.use('/api/collection', collectionRouter);
   app.use('/api/games', gamesRouter);
   app.use('/api/feedback', feedbackRouter(false));

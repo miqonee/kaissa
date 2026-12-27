@@ -752,7 +752,7 @@ onBeforeUnmount(() => {
             <h3>{{ resultHeadline() }}</h3>
           </div>
           <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
-            place="result" :game-id="state.gameId" />
+            place="result" :game-id="state.gameId" :analytics-public="state.analyticsPublic" />
           <MatchCard
             :game="{
               ...state,

@@ -1130,6 +1130,7 @@ export interface AdminActivity {
 export interface PlatformMetrics {
   accounts: AdminAccountCounts;
   activity?: AdminActivity;
+  collection?: import('./collection.js').CollectionStats;
   onlineUsers: number;
   totalUsers: number;
   totalGames: number;

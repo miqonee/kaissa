@@ -138,6 +138,30 @@ function bridgeClientId(): string | null {
   } catch { return null; }
 }
 
+/** Only for first-party collection writes. No SDK on profiles or game results. */
+export function collectionHeaders(publicGameId?: number): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  const cid = bridgeClientId();
+  if (!cid) return {};
+  const url = new URL(window.location.href);
+  if (!METRIKA_HOSTS.has(url.hostname) || url.protocol !== 'https:' || url.port || url.hash) return {};
+  const headers = { 'X-DuoChess-Metrica': cid };
+  if (publicGameId && cleanGameArea()?.pathname === '/game/' + publicGameId) {
+    return { ...headers, 'X-DuoChess-Award-Game': String(publicGameId) };
+  }
+  if (initialBoundary?.publicDocument && publicAnalyticsPage(url) && safeReferrer(document.referrer) !== null)
+    return headers;
+  if (initialBoundary?.publicDocument !== false || !/^\/players\/[^/]+$/.test(url.pathname)) return {};
+  for (const [key, value] of url.searchParams) {
+    if (url.searchParams.getAll(key).length !== 1) return {};
+    if (key === 'lang' && ['ru', 'en'].includes(value)) continue;
+    if (key === 'piece' && /^(?:[1-9]|1[0-6])$/.test(value)) continue;
+    if (key === 'mode' && MODES.has(value)) continue;
+    return {};
+  }
+  return headers;
+}
+
 function sendPublicEvent(target: BridgeTarget, event: BridgeEvent): boolean {
   const url = cleanGameArea();
   if (!url || url.pathname !== '/' + target.area + '/' + target.id) return false;

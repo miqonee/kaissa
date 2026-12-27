@@ -23,6 +23,19 @@ export const PIECES = [
 export type FigureLevel = { id: number; grade: number };
 export type PieceProgress = FigureLevel & { current: number; required: number };
 export type GuestPreview = { userId: number; gameId: number } | null;
+export type ReviewDeck = 'personal' | 'club';
+export type CollectionEvent =
+  | { event: 'collection_open' }
+  | { event: 'year_open' | 'year_last' | 'year_share'; year: number; deck: ReviewDeck; multiple: boolean };
+export type ReviewStats = { opened: number; multiple: number; reachedLast: number; shared: number };
+export type CollectionStats = {
+  trackingSince: string | null;
+  opened: number;
+  returned: number;
+  awarded: number;
+  viewed: number;
+  season: ({ year: number } & Record<ReviewDeck, ReviewStats>) | null;
+};
 export type AwardNotice = FigureLevel & { gameId: number };
 export type PublicCollection = { userId: number; pinned: number[]; pieces: FigureLevel[] };
 export type MyCollection = PublicCollection & {

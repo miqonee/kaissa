@@ -2,6 +2,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { seasonYear, type GuestPreview, type MyCollection } from 'shared';
 import { ApiError, accountApi } from '../api/rest';
+import { collectionHeaders } from '../utils/analytics';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import { useToast } from '../stores/toast';
@@ -137,12 +138,13 @@ export const useCollection = defineStore('collection', () => {
     }
   }
 
-  async function acknowledge(userId: number, item: Pick<Piece, 'id' | 'grade'>) {
+  async function acknowledge(userId: number, item: Pick<Piece, 'id' | 'grade'>, publicGameId?: number) {
     if (uid.value !== userId) return;
     const matches = (a: { id: number; grade: number }) => a.id === item.id && a.grade === item.grade;
     if (!mine.value?.pending.some(matches)) return;
     try {
-      await accountApi(userId).post('/api/collection/seen', { id: item.id, grade: item.grade });
+      await accountApi(userId, { headers: collectionHeaders(publicGameId) })
+        .post('/api/collection/seen', { id: item.id, grade: item.grade });
       if (mine.value?.userId === userId)
         mine.value = { ...mine.value, pending: mine.value.pending.filter((a) => !matches(a)) };
     } catch {
@@ -153,6 +155,7 @@ export const useCollection = defineStore('collection', () => {
     items: Piece[],
     done: (piece: Piece) => void,
     mode: 'earned' | 'guest' | 'catalog',
+    publicGameId?: number,
   ) {
     const id = uid.value;
     if (!items.length || (mode === 'earned' && !id) || (mode === 'guest' && !preview.value)) return;
@@ -167,7 +170,7 @@ export const useCollection = defineStore('collection', () => {
         mode,
         onShown: (a) => {
           if (!current()) return;
-          if (mode === 'earned' && id) void acknowledge(id, a);
+          if (mode === 'earned' && id) void acknowledge(id, a, publicGameId);
           if (mode === 'guest' && preview.value && preview.value.userId === auth.user?.id) {
             try {
               sessionStorage.setItem(guestCeremony, String(preview.value.userId));
@@ -182,8 +185,8 @@ export const useCollection = defineStore('collection', () => {
     }
   }
 
-  function watchPrizes(items: Piece[], done: (piece: Piece) => void) {
-    return playScene(items, done, 'earned');
+  function watchPrizes(items: Piece[], done: (piece: Piece) => void, publicGameId?: number) {
+    return playScene(items, done, 'earned', publicGameId);
   }
   let writing = Promise.resolve();
   function saveYear(step: number, dismiss = false) {

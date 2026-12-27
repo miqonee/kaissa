@@ -209,6 +209,44 @@ export function previewImage(level: FigureLevel) {
   return '/collection/v1/social/' + String(level.id).padStart(2, '0') + '-' + level.grade + '.jpg';
 }
 
+export type ProfileCardData = {
+  username: string;
+  games: number;
+  wins: number;
+  earned: number;
+  display: FigureLevel[];
+  en: boolean;
+};
+
+/** Strip private progress and locked levels from an owner's collection. */
+export function profileCardData(
+  username: string,
+  games: number,
+  wins: number,
+  earned: FigureLevel[],
+  pinned: number[],
+  en: boolean,
+): ProfileCardData {
+  const grades = new Map<number, number>();
+  for (const { id, grade } of earned) {
+    if (!PIECES[id - 1] || !Number.isInteger(grade) || grade < 1 || grade > 3) continue;
+    grades.set(id, Math.max(grade, grades.get(id) ?? 0));
+  }
+  const display = [...new Set(pinned)]
+    .filter((id) => grades.has(id))
+    .slice(0, 3)
+    .map((id) => ({ id, grade: grades.get(id)! }));
+  return { username, games, wins, earned: grades.size, display, en };
+}
+
+export function profileCardPath(card: ProfileCardData): string {
+  const templateVersion = 1;
+  // Only public values that affect the rendered image belong in the cache key.
+  const levels = card.display.flatMap(({ id, grade }) => [id, grade]);
+  const version = [templateVersion, card.games, card.wins, card.earned, ...levels].join('-');
+  return '/players/' + encodeURIComponent(card.username) + (card.en ? '/card.en.jpg?v=' : '/card.jpg?v=') + version;
+}
+
 export type ProfileIdentity = {
   username: string;
   createdAt: Date | string;
@@ -216,7 +254,7 @@ export type ProfileIdentity = {
   isBot?: boolean;
 };
 
-/** The profile page is about a player. The share artwork represents a piece, not their portrait. */
+/** The profile page is about a player. A social card is not a portrait. */
 export function profileSchemaJson(
   user: ProfileIdentity | null | undefined,
   canonical: string,
@@ -249,31 +287,37 @@ export function profileCopy(
   pinned: number[],
   english: boolean,
   requested?: number,
+  publicWins?: number,
 ) {
-  const featured = earned.find((p) => p.id === requested) ?? earned.find((p) => p.id === pinned[0]);
-  const figure = featured && pieceInfo(featured, english);
-  const title = username + (english ? ' — player profile' : ' — профиль игрока') + ' | DuoChess';
-  const base = english ? username + ' · Completed games ' + total : username + ' · Завершено партий ' + total;
-  if (!figure)
-    return {
-      title,
-      description:
-        base +
-        (english
-          ? '. Ratings and chess statistics on DuoChess.'
-          : '. Рейтинги и шахматная статистика в DuoChess.'),
-    };
-  const names = [figure.id, ...pinned.filter((id) => id !== figure.id)]
-    .slice(0, 3)
-    .flatMap((id) => earned.filter((p) => p.id === id).map((p) => pieceInfo(p, english).name));
-  const size = english
-    ? ' · ' + earned.length + ' of ' + PIECES.length + ' pieces'
-    : ' · Фигурки ' + earned.length + ' из ' + PIECES.length;
+  const ogTitle = username + (english ? ' — player profile' : ' — профиль игрока');
+  const title = ogTitle + ' | DuoChess';
+  const ru = new Intl.PluralRules('ru');
+  const count = (n: number, en: string, one: string, few: string, many: string) => {
+    const form = ru.select(n);
+    return n + ' ' + (english ? en + (n === 1 ? '' : 's') : form === 'one' ? one : form === 'few' ? few : many);
+  };
+  const games = count(total, 'game', 'партия', 'партии', 'партий');
+  // A missing public record is distinct from a new player with zero wins.
+  if (publicWins === undefined)
+    return { title, description: username + ' · ' + games + ' · DuoChess' };
+
+  const card = profileCardData(username, total, publicWins, earned, pinned, english);
+  const selected = earned.find((p) => p.id === requested && p.grade > 0);
+  const featured = selected && pieceInfo(selected, english);
+  const shown = selected ? [selected, ...card.display.filter((p) => p.id !== selected.id)] : card.display;
+  const names = shown.slice(0, 3).map((p) => pieceInfo(p, english).name);
+  const wins = count(publicWins, 'win', 'победа', 'победы', 'побед');
+  const progress = english ? `${card.earned} of ${PIECES.length} pieces` : `${card.earned} из ${PIECES.length} фигурок`;
+  const size = english ? progress + ' collected' : 'В коллекции ' + progress;
+  const stats = `${games}, ${wins}. ${size}.` + (names.length ? ' ' + names.join(', ') + '.' : '');
   return {
     title,
-    description: base + size + '. ' + names.join(', ') + '.',
-    image: previewImage(figure),
-    alt: figure.name + ' · ' + figure.metal + ' · DuoChess',
+    description: username + ' · ' + stats,
+    // Messengers already show the site name, and narrow previews should leave room for the artwork.
+    ogTitle: featured ? undefined : ogTitle,
+    ogDescription: featured ? undefined : [games, wins, progress].join(' · '),
+    image: featured ? previewImage(featured) : profileCardPath(card),
+    alt: featured ? featured.name + ' · ' + featured.metal + ' · DuoChess' : title + '. ' + stats,
   };
 }
 

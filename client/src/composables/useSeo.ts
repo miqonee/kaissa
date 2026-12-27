@@ -311,11 +311,14 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('property', 'og:description', resolvedOgDescription.value);
       setMetaTag('property', 'og:image', resolvedOgImage.value);
       const isDefaultImage = resolvedOgImage.value === DEFAULT_OG_IMAGE;
-      const isPiece = resolvedOgImage.value.startsWith(BASE_CANONICAL_DOMAIN + '/collection/v1/social/');
+      const profileRoute = canonicalBase.value.startsWith(BASE_CANONICAL_DOMAIN + '/players/');
+      const cardUrl = canonicalBase.value + (isEn ? '/card.en.jpg?v=' : '/card.jpg?v=');
+      const isJpeg = resolvedOgImage.value.startsWith(BASE_CANONICAL_DOMAIN + '/collection/v1/social/') ||
+        (profileRoute && resolvedOgImage.value.startsWith(cardUrl));
       const imageAlt = isDefaultImage ? socialImage.alt[locale.value] : toValue(options.ogImageAlt) ?? null;
-      setMetaTag('property', 'og:image:type', isDefaultImage ? socialImage.type : isPiece ? 'image/jpeg' : null);
-      setMetaTag('property', 'og:image:width', isDefaultImage ? String(socialImage.width) : isPiece ? '1200' : null);
-      setMetaTag('property', 'og:image:height', isDefaultImage ? String(socialImage.height) : isPiece ? '630' : null);
+      setMetaTag('property', 'og:image:type', isDefaultImage ? socialImage.type : isJpeg ? 'image/jpeg' : null);
+      setMetaTag('property', 'og:image:width', isDefaultImage ? String(socialImage.width) : isJpeg ? '1200' : null);
+      setMetaTag('property', 'og:image:height', isDefaultImage ? String(socialImage.height) : isJpeg ? '630' : null);
       setMetaTag('property', 'og:image:alt', imageAlt);
       setMetaTag('property', 'og:url', resolvedOgUrl.value);
       setMetaTag('property', 'og:site_name', SITE_NAME);
@@ -331,7 +334,6 @@ export function usePageSeo(options: PageSeoOptions = {}): ResolvedSeoMeta {
       setMetaTag('name', 'robots', resolvedRobots.value);
 
       let schema = document.getElementById('kaissa-schema');
-      const profileRoute = canonicalBase.value.startsWith(BASE_CANONICAL_DOMAIN + '/players/');
       const profile = profileRoute
         ? profileSchemaJson(toValue(options.profileUser), canonicalUrl, locale.value, resolvedTitle.value, resolvedDescription.value)
         : null;

@@ -12,7 +12,7 @@ import {
 import { api } from "../api/rest";
 import { useAuthStore } from "../stores/auth";
 import { useI18n } from "../stores/i18n";
-import { usePageSeo } from "../composables/useSeo";
+import { BASE_CANONICAL_DOMAIN, usePageSeo } from "../composables/useSeo";
 import { isMuted, toggleSound } from "../audio/sounds";
 import { useSettingsStore, type AnimationMode, type AutoQueenMode } from "../stores/settings";
 import FeedbackLink from "../components/FeedbackLink.vue";
@@ -84,17 +84,32 @@ const completedGames = computed(() => {
   const player = profile.value?.user;
   return profile.value?.completedGames ?? (player ? player.wins + player.draws + player.losses : 0);
 });
-const seo = computed(()=>profileCopy(String(route.params.username), completedGames.value,
-  shelf.value?.pieces.filter(p=>p.grade>0) ?? [],shelf.value?.pinned??[],en.value,sharedPiece.value?.id));
+const canonical = computed(() => '/players/' + encodeURIComponent(String(route.params.username)));
+const noindex = computed(() => !!error.value || !!profile.value?.user.isGuest || !!profile.value?.user.isBot);
+const seo = computed(() => profileCopy(
+  String(route.params.username),
+  completedGames.value,
+  shelf.value?.pieces ?? [],
+  shelf.value?.pinned ?? [],
+  en.value,
+  sharedPiece.value?.id,
+  profile.value && !noindex.value ? profile.value.completedWins ?? profile.value.user.wins : undefined,
+));
+// Keep the initial server preview intact while the two public requests resolve.
+const initialCanonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href');
 usePageSeo({
-  noindex: computed(() => !!error.value || !!profile.value?.user.isGuest || !!profile.value?.user.isBot),
-  description: computed(()=>seo.value.description),
-  title: computed(()=>seo.value.title),
-  ogImage: computed(()=>seo.value.image),
-  ogImageAlt: computed(()=>seo.value.alt),
+  active: () => noindex.value || !!shelf.value ||
+    initialCanonical !== BASE_CANONICAL_DOMAIN + canonical.value + (en.value ? '?lang=en' : ''),
+  noindex,
+  description: () => seo.value.description,
+  title: () => seo.value.title,
+  ogTitle: () => seo.value.ogTitle,
+  ogDescription: () => seo.value.ogDescription,
+  ogImage: () => seo.value.image,
+  ogImageAlt: () => seo.value.alt,
   profilePiece: computed(() => sharedPiece.value?.id),
   profileUser: computed(() => profile.value?.user),
-  canonical: computed(() => `/players/${route.params.username}`),
+  canonical,
 });
 async function load() {
   const current = ++version;

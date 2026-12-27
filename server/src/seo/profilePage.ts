@@ -1,4 +1,6 @@
-import { pieceInfo, profileCopy, profileSchemaJson } from 'shared/figures';
+import { pieceInfo, previewImage, profileCardData, profileCopy, profileSchemaJson } from 'shared/figures';
+import { getProfileCard } from './profileCardQueue.js';
+import { fileURLToPath } from 'node:url';
 import { publicCollection } from '../collection/public.js';
 import { profileTotals } from '../ratings/profileTotals.js';
 import { readFile } from 'node:fs/promises';
@@ -42,13 +44,42 @@ function sendProfileNotFound(res: Response): void {
     .send(NOT_FOUND_HTML);
 }
 
+function findPlayer(username: string) {
+  return prisma.user.findUnique({
+    where: { username },
+    select: { id: true, username: true, isGuest: true, isBot: true, wins: true, losses: true, draws: true, createdAt: true },
+  });
+}
+
+profilePages.get(
+  ['/players/:username/card.jpg', '/players/:username/card.en.jpg'],
+  asyncRoute(async (req, res) => {
+    res.set({ 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' });
+    const user = await findPlayer(String(req.params.username));
+    if (!user || user.isGuest || user.isBot) return void res.sendStatus(404);
+
+    // The version in the URL only invalidates external caches. Never trust URL stats or trophy IDs.
+    const [totals, cabinet] = await Promise.all([profileTotals(user), publicCollection(user.id)]);
+    const en = /\/card\.en\.jpg\/?$/i.test(req.path);
+    const card = profileCardData(user.username, totals.games, totals.wins, cabinet.pieces, cabinet.pinned, en);
+    let bytes: Buffer;
+    try {
+      bytes = await getProfileCard(card);
+    } catch (error) {
+      // Keep a valid preview even during a cold burst or if a native dependency fails to load.
+      console.warn('Using static profile preview', error instanceof Error ? error.message : 'render failed');
+      const path = card.display.length ? previewImage(card.display[0]) : '/og-image-v2.png';
+      const fallback = new URL('../../../client/dist' + path, import.meta.url);
+      return void res.sendFile(fileURLToPath(fallback), { cacheControl: false });
+    }
+    res.set('Cache-Control', 'public, max-age=300').type('image/jpeg').send(bytes);
+  }),
+);
+
 profilePages.get(
   '/players/:username',
   asyncRoute(async (req, res) => {
-    const user = await prisma.user.findUnique({
-      where: { username: String(req.params.username) },
-      select: { id: true, username: true, isGuest: true, isBot: true, wins: true, losses: true, draws: true, createdAt: true },
-    });
+    const user = await findPlayer(String(req.params.username));
     res.setHeader('Cache-Control', 'no-cache');
     if (!user) {
       sendProfileNotFound(res);
@@ -63,16 +94,22 @@ profilePages.get(
       user.isGuest || user.isBot ? null : publicCollection(user.id),
     ]);
     const sharedPiece = cabinet?.pieces.find(p => String(p.id) === req.query.piece);
-    const { title, description, image, alt } = profileCopy(
+    const { title, description, ogTitle, ogDescription, image, alt } = profileCopy(
       user.username,
       totals.games,
       cabinet?.pieces ?? [],
       cabinet?.pinned ?? [],
       en,
       sharedPiece?.id,
+      cabinet ? totals.wins : undefined,
     );
     // A social cache may distinguish earned pieces while search sees one canonical profile.
     const socialUrl = sharedPiece ? url + '?piece=' + sharedPiece.id + (en ? '&lang=en' : '') : canonical;
+    const social: Record<string, string> = {
+      url: socialUrl,
+      title: ogTitle ?? title,
+      description: ogDescription ?? description,
+    };
     const robots = user.isGuest || user.isBot ? 'noindex, follow' : 'index, follow';
     const schema = profileSchemaJson(user, canonical, en ? 'en' : 'ru', title, description);
     let html: string;
@@ -105,17 +142,24 @@ profilePages.get(
       .replace(
         /<meta (property|name)="(og|twitter):(title|description|url)" content="[^"]*"\s*\/?>/g,
         (_tag, attr, prefix, key) =>
-          `<meta ${attr}="${prefix}:${key}" content="${escapeHtml(key === 'title' ? title : key === 'description' ? description : socialUrl)}">`,
+          `<meta ${attr}="${prefix}:${key}" content="${escapeHtml(social[key])}">`,
       )
       .replace(
         /<script id="kaissa-schema" type="application\/ld\+json">.*?<\/script>/s,
         () => schema ? `<script id="kaissa-schema" type="application/ld+json">${schema}</script>` : '',
       );
     if (image && alt) {
+      const fields: Record<string, string> = {
+        '': 'https://duochess.ru' + image,
+        ':alt': alt,
+        ':type': 'image/jpeg',
+        ':width': '1200',
+        ':height': '630',
+      };
       html = html.replace(
-        /<meta (property|name)="(og|twitter):image(:type|:alt)?" content="[^"]*"\s*\/?>/g,
-        (_, attr, network, field) =>
-          `<meta ${attr}="${network}:image${field ?? ''}" content="${escapeHtml(field === ':alt' ? alt : field === ':type' ? 'image/jpeg' : 'https://duochess.ru' + image)}">`,
+        /<meta (property|name)="(og|twitter):image(:type|:alt|:width|:height)?" content="[^"]*"\s*\/?>/g,
+        (_, attr, network, field = '') =>
+          `<meta ${attr}="${network}:image${field}" content="${escapeHtml(fields[field])}">`,
       );
     }
     const suffix = en ? '?lang=en' : '';

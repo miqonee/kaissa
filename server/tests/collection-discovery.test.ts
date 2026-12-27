@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { profileCopy, profileSchemaJson } from 'shared/figures';
+import { profileCardData, profileCardPath, profileCopy, profileSchemaJson } from 'shared/figures';
 import { prisma } from '../src/prisma.js';
 import { env } from '../src/env.js';
 import { guestPreview, prepareGuestOffer, recordGuestRematch } from '../src/collection/guest.js';
@@ -123,6 +123,30 @@ describe('temporary guest pawn', () => {
 });
 
 describe('public achievement summaries', () => {
+  it('versions public card artwork by visible stats and the ordered, earned display only', () => {
+    const levels = [
+      { id: 1, grade: 1, current: 13, required: 25 },
+      { id: 1, grade: 2 },
+      { id: 2, grade: 1 },
+      { id: 3, grade: 1 },
+      { id: 4, grade: 3 },
+      { id: 5, grade: 0 },
+    ];
+    const data = profileCardData('A B', 58, 8, levels, [3, 5, 1, 1, 6, 4, 2], false);
+    expect(data).toEqual({
+      username: 'A B', games: 58, wins: 8, earned: 4, en: false,
+      display: [{ id: 3, grade: 1 }, { id: 1, grade: 2 }, { id: 4, grade: 3 }],
+    });
+    const path = profileCardPath(data);
+    expect(path).toBe('/players/A%20B/card.jpg?v=1-58-8-4-3-1-1-2-4-3');
+    expect(profileCardPath({ ...data, en: true })).toBe(path.replace('card.jpg', 'card.en.jpg'));
+    expect(profileCardPath({ ...data, display: [...data.display].reverse() })).not.toBe(path);
+    expect(profileCardPath({ ...data, wins: 9 })).not.toBe(path);
+    expect(profileCardPath({ ...data, games: 59 })).not.toBe(path);
+    expect(profileCardPath({ ...data, earned: 5 })).not.toBe(path);
+    expect(profileCardPath({ ...data, display: data.display.map((p) => ({ ...p, grade: 1 })) })).not.toBe(path);
+  });
+
   it('only serializes the public identity, escaping script delimiters and dropping time of day', () => {
     const user = { username: 'Alice', createdAt: new Date('2025-11-02T03:42:11Z'), id: 937, isAdmin: true };
     const url = 'https://duochess.ru/players/Alice?lang=en';
@@ -152,12 +176,15 @@ describe('public achievement summaries', () => {
     );
     expect(c.pinned).toEqual([5, 1, 6]);
     expect(c.pieces).toHaveLength(4);
-    const ru = profileCopy('player', 32, c.pieces, c.pinned, false, 1);
+    const ru = profileCopy('player', 32, c.pieces, c.pinned, false, 1, 1);
     expect(ru.description).toContain('4 из 16');
+    expect(ru.description).toContain('32 партии, 1 победа');
     expect(ru.image).toBe('/collection/v1/social/01-2.jpg');
-    expect(profileCopy('player', 32, c.pieces, c.pinned, true, 16).image).toBe(
-      '/collection/v1/social/05-1.jpg',
-    );
+    const general = profileCopy('player', 32, c.pieces, c.pinned, true, undefined, 1);
+    expect(general.image).toBe('/players/player/card.en.jpg?v=1-32-1-4-5-1-1-2-6-3');
+    expect(general.alt).toContain('32 games, 1 win.');
+    expect(profileCopy('player', 32, c.pieces, c.pinned, true, 16, 1)).toEqual(general);
+    expect(profileCopy('player', 0, [], [], true, 16, 0).image).toBe('/players/player/card.en.jpg?v=1-0-0-0');
     expect(profileCopy('player', 0, [], [], true, 16).image).toBeUndefined();
   });
 });

@@ -1,6 +1,7 @@
 // Run against the migrated, local integration database and a running test server.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { loadImage } from '@napi-rs/canvas';
 import jwt from 'jsonwebtoken';
 import { prisma as db } from '../server/dist/prisma.js';
 import { seasonYear } from '../server/dist/collection/rules.js';
@@ -267,6 +268,72 @@ async function checkOldProfiles() {
   assert.equal(await db.pieceGrant.count({ where: { userId: legacy.id } }), 4);
 }
 
+function socialImage(html) {
+  const og = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+  assert.ok(og, 'Missing Open Graph image');
+  assert.equal(html.match(/<meta name="twitter:image" content="([^"]+)"/)?.[1], og);
+  assert(html.includes('property="og:image:type" content="image/jpeg"'));
+  assert(html.includes('property="og:image:width" content="1200"'));
+  assert(html.includes('property="og:image:height" content="630"'));
+  return og;
+}
+
+async function profileCard(address, en = false) {
+  const response = await fetch(base + address + (en ? '?lang=en' : ''));
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const summary = en ? '2 games · 1 win · 2 of 16 pieces' : '2 партии · 1 победа · 2 из 16 фигурок';
+  assert(html.includes(`property="og:description" content="${summary}"`));
+  assert(html.includes(`name="twitter:description" content="${summary}"`));
+  const image = new URL(socialImage(html));
+  assert.equal(image.origin, 'https://duochess.ru');
+  assert.equal(image.pathname, address + (en ? '/card.en.jpg' : '/card.jpg'));
+  assert.match(image.search, /^\?v=\d+(?:-\d+)*$/);
+  return image.pathname + image.search;
+}
+
+async function readCard(path) {
+  // Exercise the same anonymous GET a social crawler makes, against the local server.
+  const response = await fetch(base + path, { redirect: 'error' });
+  assert.equal(response.status, 200, path);
+  assert.equal(response.headers.get('Content-Type'), 'image/jpeg');
+  assert.match(response.headers.get('Cache-Control') ?? '', /\bpublic,\s*max-age=300\b/);
+  assert.equal(response.headers.get('Set-Cookie'), null);
+  const etag = response.headers.get('ETag');
+  assert.ok(etag);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.equal(bytes.readUInt16BE(), 0xffd8, 'Expected a JPEG stream');
+  const { width, height } = await loadImage(bytes);
+  assert.deepEqual([width, height], [1200, 630]);
+  return { bytes, etag };
+}
+
+async function checkProfileCards(player, address) {
+  const path = await profileCard(address);
+  // Template version, completed games, wins, earned count and ordered (id, grade) pairs.
+  assert.match(path, /\?v=\d+-2-1-2-3-1-1-1$/);
+  assert.equal(await profileCard(address), path);
+  const first = await readCard(path);
+  const repeat = await readCard(path);
+  const spoofed = await readCard(address + '/card.jpg?v=1-999-999-16-16-3');
+  assert(first.bytes.equals(spoofed.bytes), 'Image content should ignore untrusted version parameters');
+  assert.equal(repeat.etag, first.etag);
+  assert(first.bytes.equals(repeat.bytes), 'Unchanged profile should yield the same JPEG');
+  const english = await readCard(await profileCard(address, true));
+  assert(!first.bytes.equals(english.bytes), 'English card should be localized');
+  const forged = await (await fetch(base + address + '?piece=16')).text();
+  assert.equal(socialImage(forged), 'https://duochess.ru' + path);
+  assert(!forged.includes('/collection/v1/social/16-3.jpg'));
+  await call(player, 'pins', 200, { ids: [1, 3] });
+  const reordered = await profileCard(address);
+  assert.notEqual(reordered, path, 'Reordering pins should change the image version');
+  const updated = await readCard(reordered);
+  assert.notEqual(updated.etag, first.etag);
+  assert(!updated.bytes.equals(first.bytes), 'Changed pin order should change the rendered card');
+  await call(player, 'pins', 200, { ids: [3, 1] });
+  assert.equal(await profileCard(address), path, 'Restoring the same display should restore the version');
+}
+
 try {
   for (const suffix of ['a', 'b', 'guest']) {
     people.push(
@@ -315,12 +382,13 @@ try {
   // Legacy counters in this fixture are zero, but both completed games are archived.
   const profile = await (await fetch(base + '/api/users/' + a.username)).json();
   assert.equal(profile.completedGames, 2);
+  assert.equal(profile.completedWins, 1);
   const address = '/players/' + a.username;
+  await checkProfileCards(a, address);
   const html = await (await fetch(base + address + '?piece=1')).text();
-  assert(html.includes('Завершено партий 2'));
+  assert.match(html, /2 партии/);
   assert(html.includes(`rel="canonical" href="https://duochess.ru${address}"`));
   assert(html.includes(`property="og:url" content="https://duochess.ru${address}?piece=1"`));
-  assert(html.includes('/collection/v1/social/01-1.jpg'));
   const english = await (await fetch(base + address + '?piece=1&lang=en')).text();
   for (const [locale, page] of [['ru', html], ['en', english]]) {
     const url = 'https://duochess.ru' + address + (locale === 'en' ? '?lang=en' : '');
@@ -333,11 +401,8 @@ try {
     assert.equal(schema[0].url, url);
     assert.equal(schema[0].dateCreated, a.createdAt.toISOString().slice(0, 10));
     assert.deepEqual(schema[0].mainEntity, { '@type': 'Person', name: a.username, url });
-    assert(page.includes('property="og:image" content="https://duochess.ru/collection/v1/social/01-1.jpg"'));
+    assert.equal(socialImage(page), 'https://duochess.ru/collection/v1/social/01-1.jpg');
   }
-  const forged = await (await fetch(base + address + '?piece=16')).text();
-  assert(forged.includes('/collection/v1/social/03-1.jpg'));
-  assert(!forged.includes('/collection/v1/social/16-3.jpg'));
   await call(b, 'seen', 409, { id: 3, grade: 1 }, a.id);
   await call(b, 'seen', 204, { id: 3, grade: 1 });
   assert.equal((await call(a, 'me', 200)).pending.length, 1);
@@ -355,11 +420,20 @@ try {
     assert.equal((await call(a, 'me', 200)).season.hidden, true);
   } else await call(a, 'year', 404);
   await checkOldProfiles();
-  for (const account of [guest, people.find((u) => u.isBot)]) {
+  const bot = people.find((u) => u.isBot);
+  for (const account of [guest, bot]) {
     const response = await fetch(base + '/players/' + account.username);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, follow');
     assert(!(await response.text()).includes('application/ld+json'));
+  }
+  for (const username of [guest.username, bot.username, 'missing' + Date.now()]) {
+    for (const file of ['card.jpg', 'card.en.jpg']) {
+      const path = '/players/' + username + '/' + file;
+      const response = await fetch(base + path, { redirect: 'error' });
+      assert.equal(response.status, 404, path);
+      await response.arrayBuffer();
+    }
   }
   await checkClub();
   await checkOfferReport();

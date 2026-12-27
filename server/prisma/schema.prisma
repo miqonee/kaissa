@@ -31,6 +31,7 @@ model User {
   feedback       FeedbackThread[]
   feedbackPosts  FeedbackMessage[]
   collection     PlayerCollection?
+  collectionUsage CollectionUsage[]
   guestOffer     GuestOffer?
 
   @@index([rating])
@@ -237,4 +238,30 @@ model PieceGrant {
   version    Int      @default(1)
 
   @@id([userId, piece, grade])
+}
+
+enum CollectionAction {
+  collection_open
+  year_open
+  year_last
+  year_share
+}
+
+enum CollectionDeck {
+  collection
+  personal
+  club
+}
+
+// UTC date for a voluntary visit, December 26 of the season for a review milestone.
+model CollectionUsage {
+  action   CollectionAction
+  bucket   DateTime @db.Date
+  deck     CollectionDeck
+  userId   Int
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  multiple Boolean @default(false)
+
+  @@id([action, bucket, deck, userId])
+  @@index([userId])
 }

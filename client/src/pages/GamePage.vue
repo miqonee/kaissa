@@ -1418,7 +1418,7 @@ function resultHeadline(): string {
           </div>
 
           <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
-            place="result" :game-id="state.gameId" />
+            place="result" :game-id="state.gameId" :analytics-public="state.analyticsPublic" />
           <MatchCard :game="{ ...state, id: state.gameId, startedAt: new Date(state.startedAt).toISOString(), endedAt: null }" :viewer-id="auth.user?.id" compact />
           <GuestReward v-if="auth.user?.isGuest && isParticipant && state.status === 'finished'" place="result" :game-id="gameId">
             <GuestNotice compact />

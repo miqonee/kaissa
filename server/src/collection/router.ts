@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { currentUser } from '../auth/auth.js';
+import { currentPayload, currentUser } from '../auth/auth.js';
+import { sendCollectionGoal } from '../analytics/collectionMetrica.js';
 import { asyncRoute } from '../http/asyncRoute.js';
 import { prisma } from '../prisma.js';
 import { guestPreview } from './guest.js';
@@ -8,11 +9,19 @@ import { publicCollection } from './public.js';
 import { loadCollection, recap } from './service.js';
 import { seasonYear } from './rules.js';
 import { clubReview } from './club.js';
+import { recordUsage } from './usage.js';
 
 export const collectionRouter = Router();
 const id = z.number().int().min(1).max(16);
 const slots = z.object({ ids: z.array(id).min(1).max(3) }).strict();
 const seen = z.object({ id, grade: z.number().int().min(1).max(3) }).strict();
+const usage = z.discriminatedUnion('event', [
+  z.object({ event: z.literal('collection_open') }).strict(),
+  z.object({
+    event: z.enum(['year_open', 'year_last', 'year_share']),
+    year: z.number().int(), deck: z.enum(['personal', 'club']), multiple: z.boolean(),
+  }).strict(),
+]).refine(e => e.event !== 'year_last' || e.multiple);
 const progress = z
   .object({ year: z.number().int(), step: z.number().int().min(0).max(5), hidden: z.boolean() })
   .strict();
@@ -65,6 +74,38 @@ collectionRouter.get(
     res.json(data);
   }),
 );
+collectionRouter.post(
+  '/usage',
+  asyncRoute(async (req, res) => {
+    const site = req.get('sec-fetch-site');
+    const session = currentPayload(req);
+    if (!session || (site && site !== 'same-origin')) return void res.sendStatus(403);
+    if (req.get('X-DuoChess-Player') !== String(session.uid)) return void res.sendStatus(409);
+    const input = usage.safeParse(req.body);
+    if (!input.success) return void res.sendStatus(400);
+    const event = input.data;
+    const deck = event.event === 'collection_open' ? undefined : event.deck;
+    const now = new Date();
+    if (event.event !== 'collection_open' && event.year !== seasonYear(now)) return void res.sendStatus(404);
+    // Validate the session without loading ratings or updating guest activity.
+    // Eligibility for the personal deck is already cached in the collection.
+    const user = await prisma.user.findUnique({
+      where: {
+        id: session.uid, sessionVersion: session.sv, isBot: false,
+        isGuest: deck === 'club' ? undefined : false,
+        collection: event.event !== 'collection_open' && event.deck === 'personal'
+          ? { progress: { path: ['byYear', String(event.year)], gt: 0 } }
+          : undefined,
+      },
+      select: { id: true },
+    });
+    if (!user) return void res.sendStatus(403);
+    const added = await recordUsage(user.id, event, now);
+    if (!added) return void res.sendStatus(404);
+    for (const { action } of added) void sendCollectionGoal(req, action, deck);
+    res.sendStatus(204);
+  }),
+);
 collectionRouter.use(
   asyncRoute(async (req, res, next) => {
     const user = await currentUser(req);
@@ -86,10 +127,12 @@ collectionRouter.post(
     const input = seen.safeParse(req.body);
     if (!input.success) return void res.sendStatus(400);
     const { id: piece, grade } = input.data;
-    await prisma.pieceGrant.updateMany({
+    const [grant] = await prisma.pieceGrant.updateManyAndReturn({
       where: { userId: res.locals.playerId, piece, grade, seenAt: null },
       data: { seenAt: new Date() },
+      select: { gameId: true },
     });
+    if (grant?.gameId) void sendCollectionGoal(req, 'award_seen', undefined, grant.gameId);
     res.sendStatus(204);
   }),
 );

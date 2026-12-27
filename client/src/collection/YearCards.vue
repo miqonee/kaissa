@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import type { ClubReview, YearReview } from 'shared';
+import type { ClubReview, ReviewDeck, YearReview } from 'shared';
 import AppIcon from '../components/AppIcon.vue';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
@@ -8,6 +8,7 @@ import { accountApi } from '../api/rest';
 import { useCollection } from './store';
 import { renderCard } from './yearArt';
 import { yearCards, clubCards } from './yearDeck';
+import { trackUsage } from './usage';
 
 const auth = useAuthStore(),
   collection = useCollection(),
@@ -17,6 +18,7 @@ const t = (ru: string, en: string) => (english.value ? en : ru);
 const dialog = ref<HTMLDialogElement>(),
   mount = ref<HTMLDivElement>();
 const year = collection.clubYear!;
+const playerId = auth.user?.id;
 const hasPersonal = computed(() => !!collection.mine?.season);
 const club = ref(!hasPersonal.value);
 const personalPage = ref(collection.mine?.season?.step ?? 0);
@@ -46,6 +48,23 @@ const canCopy = !!navigator.clipboard?.write && typeof ClipboardItem !== 'undefi
 const shareLabel = computed(() =>
   canShare.value ? t('Поделиться', 'Share') : copied.value ? t('Скопировано', 'Copied') : t('Скопировать', 'Copy'),
 );
+
+const shown = new Set<ReviewDeck>();
+function review() {
+  const deck: ReviewDeck = club.value ? 'club' : 'personal';
+  return { year, deck, multiple: cards.value.length > 1 };
+}
+function recordVisibleCard() {
+  if (!playerId || playerId !== auth.user?.id || !dialog.value?.open || document.hidden || !file.value) return;
+  const info = review();
+  if (last.value && info.multiple) {
+    // This also records the opening when resuming directly on the last card.
+    void trackUsage(playerId, { ...info, event: 'year_last' });
+  } else if (!shown.has(info.deck)) {
+    void trackUsage(playerId, { ...info, event: 'year_open' });
+  }
+  shown.add(info.deck);
+}
 
 function completePersonal() {
   if (!club.value && last.value && file.value) void collection.saveYear(0, true);
@@ -134,6 +153,7 @@ async function paint() {
     if (!blob) throw Error();
     mount.value.replaceChildren(canvas);
     file.value = new File([blob], `DuoChess-${year}-${current.art}.png`, { type: blob.type });
+    recordVisibleCard();
     // A club visit or a failed render should never move the personal bookmark.
     if (!club.value && collection.mine?.season?.step !== page.value) void collection.saveYear(page.value);
   } catch {
@@ -152,8 +172,11 @@ function save() {
 async function share() {
   if (!file.value) return;
   try {
-    if (canShare.value) await navigator.share({ files: [file.value] });
-    else if (canCopy) {
+    if (canShare.value) {
+      const info = review();
+      await navigator.share({ files: [file.value] });
+      if (playerId && playerId === auth.user?.id) void trackUsage(playerId, { ...info, event: 'year_share' });
+    } else if (canCopy) {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': file.value })]);
       copied.value = true;
     }
@@ -163,9 +186,11 @@ async function share() {
 }
 onMounted(() => {
   dialog.value?.showModal();
+  document.addEventListener('visibilitychange', recordVisibleCard);
   void load();
 });
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', recordVisibleCard);
   version++;
   request++;
   dialog.value?.close();

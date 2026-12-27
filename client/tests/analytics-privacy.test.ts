@@ -42,6 +42,28 @@ afterEach(() => {
 });
 
 describe('Metrica privacy boundary', () => {
+  it('only adds collection attribution for eligible sessions and routes without loading a profile SDK', async () => {
+    const key = 'duochess.metrica.public-session';
+    const marker = JSON.stringify({ id: '12345', until: Date.now() + 60000 });
+    const { collectionHeaders, fakeWindow } = await boot('/players/fixture?lang=en');
+    expect(collectionHeaders()).toEqual({});
+    sessionStorage.setItem(key, marker);
+    expect(collectionHeaders()).toEqual({ 'X-DuoChess-Metrica': '12345' });
+    expect(fakeWindow.ym).toBeUndefined();
+    expect(document.head.appendChild).not.toHaveBeenCalled();
+    for (const path of ['/players/fixture?token=secret', '/invite/SECRET', '/login', '/admin', '/game/123']) {
+      fakeWindow.location = new URL(path, origin);
+      expect(collectionHeaders()).toEqual({});
+    }
+    expect(collectionHeaders(123)).toEqual({ 'X-DuoChess-Metrica': '12345', 'X-DuoChess-Award-Game': '123' });
+    expect(collectionHeaders(124)).toEqual({});
+    const home = await boot('/');
+    sessionStorage.setItem(key, marker);
+    expect(home.collectionHeaders()).toEqual({ 'X-DuoChess-Metrica': '12345' });
+    vi.stubGlobal('navigator', { doNotTrack: '1' });
+    expect(home.collectionHeaders()).toEqual({});
+  });
+
   it.each(privatePaths)('never initializes or calls the SDK on %s', async (path) => {
     const { fakeWindow, needsAnalyticsDocumentNavigation, trackPage, trackGoal } = await boot(path);
     trackPage(path);

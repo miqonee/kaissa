@@ -14,6 +14,7 @@ import { calculatePlatformDurationMetrics } from './durationStats.js';
 import { botOutcome } from './botResults.js';
 import { parseActivityPeriod, readActivity } from './activityStats.js';
 import { readAccountCounts } from './accountCounts.js';
+import { readCollectionStats } from './collectionStats.js';
 import { adminReadViews } from './readViews.js';
 import { asyncRoute } from '../http/asyncRoute.js';
 import { feedbackRouter } from '../feedback/router.js';
@@ -49,7 +50,7 @@ adminRouter.get('/metrics', asyncRoute(async (req, res) => {
     if (!period) return void res.status(400).json({ error: 'Некорректный период метрик' });
     // Lifetime saved rows are independent of the selected cohort, even if a
     // stored match has a future start timestamp and is excluded from activity.
-    const [accounts, finishedGames, activity, totalGames, totalMoves] = await Promise.all([
+    const [accounts, finishedGames, activity, totalGames, totalMoves, collection] = await Promise.all([
       readAccountCounts(),
       prisma.game.findMany({
         where: { status: 'finished', endedAt: { not: null } },
@@ -59,6 +60,7 @@ adminRouter.get('/metrics', asyncRoute(async (req, res) => {
       }),
       readActivity(period),
       prisma.game.count(), prisma.gameMove.count(),
+      readCollectionStats(period),
     ]);
     const { avgGameDurationSec, durationStats } = calculatePlatformDurationMetrics(finishedGames);
     const payload: PlatformMetrics = {
@@ -68,7 +70,7 @@ adminRouter.get('/metrics', asyncRoute(async (req, res) => {
       personalityMetricsVsHuman: [], personalityMetricsVsBot: [],
       bestPair: null, worstPair: null, topLevel: null, topPersonality: null,
     };
-    res.json({ ...payload, activity });
+    res.json({ ...payload, activity, collection });
     return;
   }
   const [accounts, totalGames, totalMoves, finishedGames, botParts] = await Promise.all([

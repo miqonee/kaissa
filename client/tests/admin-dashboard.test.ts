@@ -45,6 +45,37 @@ beforeEach(async () => {
 afterEach(() => { app.unmount(); root.remove(); vi.restoreAllMocks(); });
 
 describe('admin dashboard read workflows', () => {
+  it('uses the overview period and switches seasonal decks locally, with no division by zero', async () => {
+    const collection = {
+      trackingSince: '2026-12-27T18:00:00Z', opened: 4, returned: 1, awarded: 0, viewed: 0,
+      season: { year: 2026,
+        personal: { opened: 7, multiple: 5, reachedLast: 3, shared: 2 },
+        club: { opened: 2, multiple: 0, reachedLast: 0, shared: 0 } },
+    };
+    api.get.mockResolvedValue({ ...metrics, collection });
+    click('.period-picker button');
+    await flush();
+    const panel = () => root.querySelector('.collection-stats')!.textContent!;
+    expect(panel()).toContain('25%');
+    expect(panel()).toContain('60%');
+    expect(panel()).toContain('—');
+    const n = api.get.mock.calls.length;
+    click('.collection-stats section:nth-child(2) button:last-child');
+    await flush();
+    expect(panel()).toContain('включая гостей');
+    expect(panel()).not.toContain('60%');
+    expect(api.get).toHaveBeenCalledTimes(n);
+    click('.collection-stats section:first-child button:last-child');
+    await flush();
+    expect(api.get).toHaveBeenLastCalledWith('/api/admin/metrics?scope=overview&period=all');
+    expect(panel()).toContain('включая гостей');
+    api.get.mockResolvedValueOnce({ ...metrics, collection: { ...collection, season: null } });
+    click('.period-picker button');
+    await flush();
+    expect(panel()).not.toContain('Итоги года');
+    expect(panel()).not.toMatch(/NaN|Infinity/);
+  });
+
   it('loads lightweight overview and lazy bot metrics without fetching all accounts', async () => {
     expect(api.get).toHaveBeenCalledWith('/api/admin/metrics?scope=overview&period=30');
     expect(api.get).toHaveBeenCalledTimes(1);

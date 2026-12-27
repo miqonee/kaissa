@@ -6,8 +6,9 @@ import { currentUser } from '../auth/auth.js';
 import { env } from '../env.js';
 import { prisma } from '../prisma.js';
 import { gamesManager, lobbies } from '../state.js';
+import { origins, sendMeasurement, publicAnalyticsEnabled } from './measurement.js';
+export { publicAnalyticsEnabled } from './measurement.js';
 
-const origins = new Set(['https://duochess.ru', 'https://www.duochess.ru']);
 const modes = new Set<string>(GAME_MODES);
 const clientId = z.string().regex(/^[0-9]{1,20}$/);
 const base = { clientId, internal: z.boolean() };
@@ -144,7 +145,6 @@ export function makePublicAnalyticsHandler(token: string, deps: PublicAnalyticsD
   };
 }
 
-export const publicAnalyticsEnabled = process.env.NODE_ENV === 'production' && Boolean(env.metricaMeasurementToken);
 export const publicAnalyticsEvent = makePublicAnalyticsHandler(publicAnalyticsEnabled ? env.metricaMeasurementToken : '', {
   getLobby: id => lobbies.getById(id),
   getActiveGame: id => gamesManager.getActive(id),
@@ -156,11 +156,5 @@ export const publicAnalyticsEvent = makePublicAnalyticsHandler(publicAnalyticsEn
   hasMove: async (gameId, userId, drop) => Boolean(await prisma.gameMove.findFirst({
     where: { gameId, userId, ...(drop ? { dropPiece: { not: null } } : {}) }, select: { id: true },
   })),
-  send: async body => {
-    const response = await fetch('https://mc.yandex.ru/collect', {
-      method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(3000),
-    });
-    try { await response.body?.cancel(); } catch { /* No response data is needed. */ }
-    return response.ok;
-  },
+  send: sendMeasurement,
 });

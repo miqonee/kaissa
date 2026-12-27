@@ -2,13 +2,16 @@
 export class ApiError extends Error {
   constructor(message: string, public status = 0, public code?: string, public revision?: string) { super(message); this.name = 'ApiError'; }
 }
-async function request<T>(method: string, url: string, body?: unknown, expectedPlayer?: number): Promise<T> {
+type PostOptions = { headers?: Record<string, string>; keepalive?: boolean };
+async function request<T>(method: string, url: string, body?: unknown, expectedPlayer?: number, options?: PostOptions): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
     const res = await fetch(url, {
       method, credentials: 'include', signal: controller.signal,
+      keepalive: options?.keepalive,
       headers: {
+        ...options?.headers,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(expectedPlayer !== undefined ? { 'X-DuoChess-Player': String(expectedPlayer) } : {}),
       },
@@ -32,7 +35,7 @@ export const api = {
 };
 
 /** A private view must not silently switch accounts if a different tab signs in. */
-export const accountApi = (playerId: number) => ({
+export const accountApi = (playerId: number, options?: PostOptions) => ({
   get: <T>(url: string) => request<T>('GET', url, undefined, playerId),
-  post: <T>(url: string, body: unknown) => request<T>('POST', url, body, playerId),
+  post: <T>(url: string, body: unknown) => request<T>('POST', url, body, playerId, options),
 });

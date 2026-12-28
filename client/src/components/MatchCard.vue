@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { isFreeForAll, isMultiplayer, modeLabel, timeControlLabel, type GameSummary, type MultiColor } from "shared";
 import { useI18n } from "../stores/i18n";
-import { matchOutcome, ratingLabel, endReason, resultPlayerName } from "../utils/match";
+import { matchOutcome, ratingLabel, endReason, participantName, resultPlayerName } from "../utils/match";
 import { openLichessAnalysis } from "../api/lichess";
 const analyzing = ref(false);
 async function analyze() { analyzing.value = true; try { await openLichessAnalysis(props.game.id); } finally { analyzing.value = false; } }
@@ -22,7 +22,7 @@ function colorName(color?: MultiColor | null): string {
   return (en.value ? { yellow: 'Yellow', red: 'Red', green: 'Green', blue: 'Blue' } : { yellow: 'Жёлтые', red: 'Красные', green: 'Зелёные', blue: 'Синие' })[color] ?? '';
 }
 const displayName = (player: GameSummary['participants'][number]) =>
-  props.compact ? resultPlayerName(player, props.game.participants, en.value) : player.username;
+  props.compact ? resultPlayerName(player, props.game.participants, en.value) : participantName(player, en.value);
 const duelResult = computed(() => props.compact && props.game.mode === 'crazyhouse' &&
   props.game.status === 'finished' && props.game.participants.length === 2);
 const isMulti = computed(() => isFreeForAll(props.game.mode));
@@ -73,11 +73,12 @@ const date = computed(() =>
         <div class="player">
           <div class="player-identity">
             <strong v-if="p.place" class="mono">#{{ p.place }}</strong>
-            <router-link :to="`/players/${encodeURIComponent(p.username)}`" :title="displayName(p) !== p.username ? p.username : undefined">
+            <span v-if="p.isArchived" class="dim">{{ displayName(p) }}</span>
+            <router-link v-else :to="`/players/${encodeURIComponent(p.username)}`" :title="displayName(p) !== p.username ? p.username : undefined">
               {{ displayName(p) }}
             </router-link>
             <span v-if="p.userId === viewerId" class="badge">{{ en ? "You" : "Вы" }}</span>
-            <span v-if="p.isBot || (p.isGuest && displayName(p) === p.username)" class="badge">{{ p.isBot ? (en ? "Bot" : "Бот") : (en ? "Guest" : "Гость") }}</span>
+            <span v-if="p.isBot || (p.isGuest && !p.isArchived && displayName(p) === p.username)" class="badge">{{ p.isBot ? (en ? "Bot" : "Бот") : (en ? "Guest" : "Гость") }}</span>
             <span v-if="p.score != null" class="badge mono">{{ p.score }} {{ en ? "pts" : "очк." }}</span>
           </div>
           <div class="player-rating mono" v-if="hasGuestRating && p.guestRatingBefore != null && p.guestRatingAfter != null">
@@ -133,13 +134,14 @@ const date = computed(() =>
           class="player"
         >
           <div class="player-identity">
-            <router-link :to="`/players/${encodeURIComponent(p.username)}`" :title="displayName(p) !== p.username ? p.username : undefined">{{
+            <span v-if="p.isArchived" class="dim">{{ displayName(p) }}</span>
+            <router-link v-else :to="`/players/${encodeURIComponent(p.username)}`" :title="displayName(p) !== p.username ? p.username : undefined">{{
               displayName(p)
             }}</router-link
             ><span v-if="p.userId === viewerId" class="badge">{{
               en ? "You" : "Вы"
             }}</span
-            ><span v-if="p.isBot || (p.isGuest && displayName(p) === p.username)" class="badge">{{
+            ><span v-if="p.isBot || (p.isGuest && !p.isArchived && displayName(p) === p.username)" class="badge">{{
               p.isBot
                 ? en
                   ? "Bot"

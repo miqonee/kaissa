@@ -73,7 +73,7 @@ export async function leaderboardPage(mode: Mode, query: { page?: unknown; sort?
     LEFT JOIN "Game" g ON g.id = p."gameId" AND g.status = 'finished'
       AND (${mode} = 'all' OR g.mode = ${mode})
     LEFT JOIN results r ON r."userId" = u.id
-    WHERE NOT u."isBot" AND NOT u."isGuest"
+    WHERE NOT u."isBot" AND NOT u."isGuest" AND NOT u."isArchived"
     GROUP BY u.id
     ), counted AS (
       SELECT *, "savedWins" + "savedLosses" + "savedDraws" AS saved

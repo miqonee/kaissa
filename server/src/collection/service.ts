@@ -234,7 +234,7 @@ async function yearPartner(stats: ReturnType<typeof annualStats>) {
   if (!top) return null;
   const [id, games] = top;
   const user = await prisma.user.findFirst({
-    where: { id: Number(id), isGuest: false, isBot: false },
+    where: { id: Number(id), isGuest: false, isBot: false, isArchived: false },
     select: { username: true },
   });
   return user ? { username: user.username, games, wins: stats.duoWins[id] ?? 0 } : null;

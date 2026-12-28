@@ -35,7 +35,7 @@ collectionRouter.get(
     const uid = Number(req.params.id);
     if (!Number.isInteger(uid) || uid < 1 || uid > 2147483647) return void res.sendStatus(400);
     const target = await prisma.user.findFirst({
-      where: { id: uid, isGuest: false, isBot: false },
+      where: { id: uid, isGuest: false, isBot: false, isArchived: false },
       select: { id: true },
     });
     if (!target) return void res.sendStatus(404);
@@ -91,7 +91,7 @@ collectionRouter.post(
     // Eligibility for the personal deck is already cached in the collection.
     const user = await prisma.user.findUnique({
       where: {
-        id: session.uid, sessionVersion: session.sv, isBot: false,
+        id: session.uid, sessionVersion: session.sv, isBot: false, isArchived: false,
         isGuest: deck === 'club' ? undefined : false,
         collection: event.event !== 'collection_open' && event.deck === 'personal'
           ? { progress: { path: ['byYear', String(event.year)], gt: 0 } }

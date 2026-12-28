@@ -11,7 +11,7 @@ import AppIcon from './AppIcon.vue';
 import ReplayOpening from './ReplayOpening.vue';
 import { useReplayLayout } from '../composables/useReplayLayout';
 import { buildMoveRows, buildReplay, type ReplayMoveView } from '../game/replay';
-import { matchOutcome, endReason } from '../utils/match';
+import { matchOutcome, endReason, participantName } from '../utils/match';
 import {
   playMoveSound,
   playCaptureSound,
@@ -48,7 +48,8 @@ function playerColor(seat: number | null | undefined): string {
   return isMulti.value ? (SEAT_COLORS[props.game.mode as MultiMode][seat ?? 0] ?? 'currentColor') : 'currentColor';
 }
 function moverName(mv: ReplayMoveView): string {
-  return props.game.participants.find(p => p.userId === mv.userId)?.username ?? (i18n.locale === 'en' ? 'Unknown player' : 'Неизвестный игрок');
+  const player = props.game.participants.find(p => p.userId === mv.userId);
+  return player ? participantName(player, en.value) : (en.value ? 'Unknown player' : 'Неизвестный игрок');
 }
 function moverColor(mv: ReplayMoveView): string {
   return playerColor(props.game.participants.find(p => p.userId === mv.userId)?.seat);
@@ -258,8 +259,8 @@ function moveClasses(mv: ReplayMoveView | null): Record<string, boolean> {
 const teams = computed(() => {
   const g = props.game;
   return {
-    t1: g.participants.filter((p) => p.team === 1).map((p) => p.username).join(' / ') || '—',
-    t2: g.participants.filter((p) => p.team === 2).map((p) => p.username).join(' / ') || '—',
+    t1: g.participants.filter((p) => p.team === 1).map((p) => participantName(p, en.value)).join(' / ') || '—',
+    t2: g.participants.filter((p) => p.team === 2).map((p) => participantName(p, en.value)).join(' / ') || '—',
   };
 });
 
@@ -303,11 +304,11 @@ watch(movesList, (list, _, cleanup) => {
     <header class="replayer-head">
       <div v-if="isMulti" class="rh-multi-players" role="radiogroup" :aria-label="en ? 'View from' : 'Вид со стороны'">
         <span class="rh-perspective-label" aria-hidden="true">{{ en ? 'View from' : 'Ракурс' }}</span>
-        <label v-for="player in multiPlayers" :key="player.userId" class="rh-player" :title="player.username">
+        <label v-for="player in multiPlayers" :key="player.userId" class="rh-player" :title="participantName(player, en)">
           <input v-model="viewerSeat" type="radio" :name="perspectiveGroup" :value="player.seat ?? 0" />
           <span class="rh-player-chip">
             <i class="seat-dot" :style="{ background: playerColor(player.seat) }" aria-hidden="true" />
-            <strong class="truncate">{{ player.username }}</strong>
+            <strong class="truncate">{{ participantName(player, en) }}</strong>
             <small v-if="game.mode === 'double'">{{ en ? 'Team' : 'Команда' }} {{ player.team }}</small>
             <AppIcon class="rh-perspective-check" name="check" :size="12" />
           </span>

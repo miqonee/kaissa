@@ -162,6 +162,7 @@ export interface AdminGameRow {
   participants: {
     id: number;
     username: string;
+    isArchived?: boolean;
     isGuest: boolean;
     wasGuest: boolean;
     isBot: boolean;
@@ -253,6 +254,7 @@ export type EndReason =
 
 export interface GameParticipantInfo {
   isGuest?: boolean;
+  isArchived?: boolean;
   userId: number;
   username: string;
   team: Team;

@@ -72,7 +72,7 @@ export async function loadPlayerRatings<
   const humans = players.filter((p) => !p.isBot);
   if (!humans.length) return players;
   const users = await prisma.user.findMany({
-    where: { id: { in: humans.map((p) => p.uid) } },
+    where: { id: { in: humans.map((p) => p.uid) }, isArchived: false },
     include: { modeRatings: { where: { mode } } },
   });
   return players.map((p) => {

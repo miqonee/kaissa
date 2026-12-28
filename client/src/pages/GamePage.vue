@@ -5,7 +5,7 @@ import MyTableGameHost from '../components/MyTableGameHost.vue';
 import RematchAction from '../components/RematchAction.vue';
 import { applyMoveUpdate, applyEndUpdate } from '../game/sync';
 import { createPositionAnalysis } from '../game/positionAnalysis';
-import { ratingLabel, resultPlayerName } from '../utils/match';
+import { participantName, ratingLabel, resultPlayerName } from '../utils/match';
 import MatchCard from '../components/MatchCard.vue';
 import GuestNotice from '../components/GuestNotice.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue';
@@ -66,8 +66,8 @@ const pageTitle = computed(() => {
   const isEn = i18n.locale === 'en';
   if (!state.value) return `${isEn ? 'Match' : 'Партия'} #${id} | ${i18n.t.nav.brand}`;
   const mode = modeLabel(state.value.mode, i18n.locale);
-  const t1 = state.value.participants.filter((p) => p.team === 1).map((p) => p.username).join(' / ');
-  const t2 = state.value.participants.filter((p) => p.team === 2).map((p) => p.username).join(' / ');
+  const t1 = state.value.participants.filter((p) => p.team === 1).map((p) => participantName(p, isEn)).join(' / ');
+  const t2 = state.value.participants.filter((p) => p.team === 2).map((p) => participantName(p, isEn)).join(' / ');
   if (t1 && t2) {
     return `${isEn ? 'Match' : 'Партия'} #${id} (${mode}): ${t1} vs ${t2} | ${i18n.t.nav.brand}`;
   }
@@ -82,8 +82,8 @@ const pageOgDescription = computed(() => {
   }
   const mode = modeLabel(state.value.mode, i18n.locale);
   const tc = timeControlLabel(state.value.timeControl);
-  const t1 = state.value.participants.filter((p) => p.team === 1).map((p) => p.username).join(' / ') || (isEn ? 'Team 1' : 'Команда 1');
-  const t2 = state.value.participants.filter((p) => p.team === 2).map((p) => p.username).join(' / ') || (isEn ? 'Team 2' : 'Команда 2');
+  const t1 = state.value.participants.filter((p) => p.team === 1).map((p) => participantName(p, isEn)).join(' / ') || (isEn ? 'Team 1' : 'Команда 1');
+  const t2 = state.value.participants.filter((p) => p.team === 2).map((p) => participantName(p, isEn)).join(' / ') || (isEn ? 'Team 2' : 'Команда 2');
   const statusText =
     state.value.status === 'active'
       ? (isEn ? 'Game in progress' : 'Партия в игре')
@@ -470,7 +470,7 @@ function roleOf(p: GameParticipantInfo): PlayerRole {
 // Отображаемое имя: у ботов технический username (bot_xxx) не показываем —
 // только «Бот · badge», полный стиль виден при наведении на бейдж.
 function displayName(p: GameParticipantInfo): string {
-  if (!p.isBot) return p.username;
+  if (!p.isBot) return participantName(p, i18n.locale === 'en');
   const perso = getBotPersonality(p.username);
   const badge = (i18n.locale === 'en' && perso?.badgeEn) || perso?.badge;
   const botWord = i18n.locale === 'en' ? 'Bot' : 'Бот';
@@ -898,7 +898,7 @@ function resultHeadline(): string {
                 :class="[roleOf(teamModeSides.top.players[0]), { 'active-turn': isPlayerTurn(teamModeSides.top.players[0].userId) }]"
               >
                 <span v-if="state.mode !== 'crazyhouse' && !teamModeSides.top.players[0].isBot" class="slot-num mono">1</span>
-                <span v-if="!teamModeSides.top.players[0].isBot" class="member-name" :title="teamModeSides.top.players[0].username">{{ teamModeSides.top.players[0].username }}</span>
+                <span v-if="!teamModeSides.top.players[0].isBot" class="member-name" :title="displayName(teamModeSides.top.players[0])">{{ displayName(teamModeSides.top.players[0]) }}</span>
                 <BotHoverCard
                   v-if="teamModeSides.top.players[0].isBot"
                   :username="teamModeSides.top.players[0].username"
@@ -933,7 +933,7 @@ function resultHeadline(): string {
                 :class="[roleOf(teamModeSides.top.players[1]), { 'active-turn': isPlayerTurn(teamModeSides.top.players[1].userId) }]"
               >
                 <span v-if="!teamModeSides.top.players[1].isBot" class="slot-num mono">2</span>
-                <span v-if="!teamModeSides.top.players[1].isBot" class="member-name" :title="teamModeSides.top.players[1].username">{{ teamModeSides.top.players[1].username }}</span>
+                <span v-if="!teamModeSides.top.players[1].isBot" class="member-name" :title="displayName(teamModeSides.top.players[1])">{{ displayName(teamModeSides.top.players[1]) }}</span>
                 <BotHoverCard
                   v-if="teamModeSides.top.players[1].isBot"
                   :username="teamModeSides.top.players[1].username"
@@ -1031,7 +1031,7 @@ function resultHeadline(): string {
                 :class="[roleOf(teamModeSides.bottom.players[0]), { 'active-turn': isPlayerTurn(teamModeSides.bottom.players[0].userId) }]"
               >
                 <span v-if="state.mode !== 'crazyhouse' && !teamModeSides.bottom.players[0].isBot" class="slot-num mono">1</span>
-                <span v-if="!teamModeSides.bottom.players[0].isBot" class="member-name" :title="teamModeSides.bottom.players[0].username">{{ teamModeSides.bottom.players[0].username }}</span>
+                <span v-if="!teamModeSides.bottom.players[0].isBot" class="member-name" :title="displayName(teamModeSides.bottom.players[0])">{{ displayName(teamModeSides.bottom.players[0]) }}</span>
                 <BotHoverCard
                   v-if="teamModeSides.bottom.players[0].isBot"
                   :username="teamModeSides.bottom.players[0].username"
@@ -1066,7 +1066,7 @@ function resultHeadline(): string {
                 :class="[roleOf(teamModeSides.bottom.players[1]), { 'active-turn': isPlayerTurn(teamModeSides.bottom.players[1].userId) }]"
               >
                 <span v-if="!teamModeSides.bottom.players[1].isBot" class="slot-num mono">2</span>
-                <span v-if="!teamModeSides.bottom.players[1].isBot" class="member-name" :title="teamModeSides.bottom.players[1].username">{{ teamModeSides.bottom.players[1].username }}</span>
+                <span v-if="!teamModeSides.bottom.players[1].isBot" class="member-name" :title="displayName(teamModeSides.bottom.players[1])">{{ displayName(teamModeSides.bottom.players[1]) }}</span>
                 <BotHoverCard
                   v-if="teamModeSides.bottom.players[1].isBot"
                   :username="teamModeSides.bottom.players[1].username"
@@ -1454,7 +1454,7 @@ function resultHeadline(): string {
         </div>
 
         <div class="modal-foot">
-          <RematchAction v-if="isParticipant" :game-id="gameId" />
+          <RematchAction v-if="isParticipant && !state?.participants.some(p => p.isArchived)" :game-id="gameId" />
           <router-link to="/" class="button ghost">
             {{ i18n.t.game.backToLobby }}
           </router-link>

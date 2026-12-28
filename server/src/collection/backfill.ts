@@ -6,7 +6,7 @@ import { collect } from './service.js';
 export async function missingCollections(after: number, until: Date) {
   return prisma.$queryRaw<{ id: number }[]>`
     SELECT u.id FROM "User" u LEFT JOIN "PlayerCollection" c ON u.id=c."userId"
-    WHERE u.id > ${after} AND NOT u."isGuest" AND NOT u."isBot"
+    WHERE u.id > ${after} AND NOT u."isGuest" AND NOT u."isBot" AND NOT u."isArchived"
       AND u."createdAt" < ${until}
       AND (
         ((c."userId" IS NULL OR NOT (c.progress ? 'history')) AND u.wins+u.losses+u.draws > 0)

@@ -12,6 +12,8 @@ model User {
   username     String   @unique
   passwordHash String?
   isGuest      Boolean  @default(false)
+  // Anonymous identities for historical seats and moves only. Never accounts.
+  isArchived   Boolean  @default(false)
   sessionVersion Int   @default(0)
   rating       Int      @default(1200)
   wins         Int      @default(0)
@@ -120,7 +122,7 @@ model GameParticipant {
   outcome       String?
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@unique([gameId, userId])
   @@index([userId, gameId])
@@ -140,7 +142,7 @@ model GameMove {
   clocksAfter String? // JSON "[wMs,bMs]" или null при игре без часов
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([gameId, boardIndex, ply])
 }

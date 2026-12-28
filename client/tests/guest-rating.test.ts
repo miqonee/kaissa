@@ -73,6 +73,21 @@ async function mount({ match = game, guest = true, saveGuestRating = true } = {}
   app.mount(el);
   return el;
 }
+it.each(['team', 'four-player'] as const)('shows deleted seats without a profile link in %s', async mode => {
+  const el = await mount({ match: {
+    ...game, mode, result: mode === 'team' ? '1-0' : 'ffa',
+    participants: game.participants.map((p, i) => ({
+      ...p, team: mode === 'team' ? (i % 2 ? 2 : 1) : p.team,
+      ...(i === 0 ? { isArchived: true, username: 'Deleted player' } : {}),
+    })),
+  } });
+  expect(el.querySelector('.match-card')?.textContent).toContain('Удалённый игрок');
+  expect(el.querySelectorAll('.player-identity a')).toHaveLength(3);
+  expect(el.querySelector('a[href*="Deleted"]')).toBeNull();
+  useI18n().setLocale('en', false);
+  await vi.waitFor(() => expect(el.querySelector('.match-card')?.textContent).toContain('Deleted player'));
+});
+
 it('shows early resignation without public accusations or a fabricated Elo change', async () => {
   const match: GameSummary = { ...game, ratingKind: 'early-resign',
     participants: game.participants.map(({ guestRatingBefore, guestRatingAfter, ...p }) => ({ ...p, isGuest: false })),

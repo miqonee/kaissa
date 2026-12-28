@@ -9,7 +9,7 @@ export async function socketAuth(socket: Socket): Promise<AuthedSocket | null> {
   const token = parseCookie(socket.handshake.headers.cookie ?? '', 'kaissa_token');
   const p = token ? verifyToken(token) : null;
   if (!p) return null;
-  const user = await prisma.user.findUnique({ where: { id: p.uid } });
+  const user = await prisma.user.findUnique({ where: { id: p.uid, isArchived: false } });
   if (user && user.sessionVersion === p.sv) await touchGuest(user);
   return user && user.sessionVersion === p.sv ? { uid: user.id, username: user.username, sv: p.sv } : null;
 }

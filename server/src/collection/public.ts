@@ -21,7 +21,7 @@ export function showcase(userId: number, pinned: number[], levels: FigureLevel[]
 // Neither path runs a collection replay, marks grants as seen or discloses a game.
 export async function publicCollection(userId: number): Promise<PublicCollection> {
   const record = await prisma.playerCollection.findFirst({
-    where: { userId, user: { isGuest: false, isBot: false } },
+    where: { userId, user: { isGuest: false, isBot: false, isArchived: false } },
     select: { pinned: true, grants: { select: { piece: true, grade: true } } },
   });
   return showcase(

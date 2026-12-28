@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { fmtDuration, GAME_MODES, modeLabel, type GameMode, type AdminUserRow, type AdminUserDetail, type AdminUserSearchResult, type AdminAccountCounts, type AdminGameRow, type AdminActivityPeriod, type PlatformMetrics } from 'shared';
+import { participantName } from '../utils/match';
 import { api } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
@@ -282,7 +283,10 @@ const warningLabel = (warning: string) => ({
 
 async function deleteUser(u: AdminUserRow) {
   if (busyId.value !== null) return;
-  if (!confirm(`Вы действительно хотите удалить аккаунт «${u.username}» и ВСЕ его партии? Они исчезнут из истории всех участников.`)) {
+  if (!confirm(txt(
+    `Удалить аккаунт «${u.username}» без возможности восстановления? Партии и ходы сохранятся. Вместо ника будет указано «Удалённый игрок».`,
+    `Permanently delete the account “${u.username}”? Games and moves will be kept. The name will be replaced with “Deleted player”.`,
+  ))) {
     return;
   }
   busyId.value = u.id;
@@ -290,7 +294,9 @@ async function deleteUser(u: AdminUserRow) {
     await api.delete(`/api/admin/users/${u.id}`);
     await Promise.all([loadUsers(userPage.value), loadData()]);
   } catch (e: any) {
-    actionError.value = e.message || 'Ошибка удаления';
+    actionError.value = e.status === 409
+      ? txt('Дождитесь окончания партии игрока.', 'Wait for the player’s game to finish.')
+      : e.message || txt('Ошибка удаления', 'Could not delete the account');
   } finally {
     busyId.value = null;
   }
@@ -358,7 +364,10 @@ const diagnosisHeading = (game: AdminGameRow) => {
   return txt('Состояние партии', 'Match state');
 };
 function playerNames(game: AdminGameRow, ids: number[]) {
-  return ids.map(id => game.participants.find(p => p.id === id)?.username ?? '#' + id).join(', ') || '—';
+  return ids.map(id => {
+    const player = game.participants.find(p => p.id === id);
+    return player ? participantName(player, en.value) : '#' + id;
+  }).join(', ') || '—';
 }
 function inspectActive() {
   gameQuery.value = ''; gameMode.value = 'all'; gameClock.value = 'all';
@@ -432,7 +441,7 @@ function inspectActive() {
       <div v-else-if="!gameError" class="match-list">
         <article v-for="game in games" :key="game.id" class="admin-match" :class="{ selected: selectedGame?.id === game.id }">
           <div class="match-summary"><strong class="mono">#{{ game.id }}</strong><span>{{ adminModeLabel(game.mode) }}</span><span class="badge" :class="{ on: game.status === 'active' }">{{ game.diagnostics.paused ? txt('Пауза', 'Paused') : statusLabel(game.status) }}</span><span class="hint mono">{{ game.noClock ? txt('Без часов', 'Untimed') : `${game.baseMin}+${game.incSec}` }}</span></div>
-          <div class="match-people"><span v-for="player in game.participants" :key="player.id"><i class="dot" :class="{ on: player.online }" />{{ player.username }}<small v-if="player.isBot || player.isGuest" class="dim"> · {{ player.isBot ? txt('бот', 'bot') : txt('гость', 'guest') }}</small></span></div>
+          <div class="match-people"><span v-for="player in game.participants" :key="player.id"><i class="dot" :class="{ on: player.online }" />{{ participantName(player, en) }}<small v-if="player.isBot || player.isGuest" class="dim"> · {{ player.isBot ? txt('бот', 'bot') : txt('гость', 'guest') }}</small></span></div>
           <div class="match-footer"><span class="hint">{{ fmtDate(game.startedAt) }} · {{ game.moves }} {{ txt('полуходов', 'plies') }} · {{ gameRatingLabel(game) }}</span><span v-if="game.diagnostics.warnings.length" class="warning-text">{{ txt('Сигналов', 'Signals') }}: {{ game.diagnostics.warnings.length }}</span><button class="small" @click="selectedGame = selectedGame?.id === game.id ? null : game">{{ selectedGame?.id === game.id ? txt('Свернуть', 'Collapse') : txt('Диагностика', 'Inspect') }}</button><router-link class="small" :to="`/game/${game.id}`">{{ txt('Открыть', 'Open') }}</router-link></div>
           <div v-if="selectedGame?.id === game.id" class="diagnostics">
             <div class="diagnosis-title"><h3>{{ diagnosisHeading(game) }}</h3><span class="badge">{{ txt('Только чтение', 'Read only') }}</span></div>
@@ -478,7 +487,7 @@ function inspectActive() {
       <article v-if="selectedUser" class="panel account-detail"><div class="section-heading"><div><h3>{{ selectedUser.username }} <small class="dim mono">#{{ selectedUser.id }}</small> <span class="badge account-role" :class="{ 'account-role-guest': selectedUser.isGuest }">{{ roleLabel(selectedUser) }}</span></h3><p class="hint">{{ txt('Аккаунт создан', 'Account created') }}: {{ fmtDate(selectedUser.createdAt) }} · {{ txt('Сохранённая отметка посещения', 'Stored last-seen timestamp') }}: {{ fmtDate(selectedUser.lastSeenAt) }}</p></div><button class="small ghost" @click="selectedUser = null">{{ txt('Закрыть', 'Close') }}</button></div><div class="detail-links"><router-link :to="{ path: '/history', query: { playerId: selectedUser.id, player: selectedUser.username } }">{{ txt('История партий', 'Match history') }}</router-link><router-link v-if="selectedUser.activeGameId" :to="`/game/${selectedUser.activeGameId}`">{{ txt('Активная партия', 'Active match') }} #{{ selectedUser.activeGameId }}</router-link></div>
         <div class="rating-cards"><div v-for="rating in selectedUser.modeRatings" :key="rating.mode"><strong>{{ adminModeLabel(rating.mode) }}</strong><span class="mono">{{ rating.rating }} Elo</span><small class="hint">{{ txt('Рейтинг В/П/Н', 'Rated W/L/D') }}: {{ rating.wins }}/{{ rating.losses }}/{{ rating.draws }}</small><small class="hint">{{ txt('Тренировки В/П/Н', 'Training W/L/D') }}: {{ rating.trainingWins }}/{{ rating.trainingLosses }}/{{ rating.trainingDraws }}</small></div></div>
         <button class="small ghost danger-reveal" :aria-expanded="showDanger" @click="showDanger = !showDanger">{{ txt('Управление аккаунтом · опасные действия', 'Account management · sensitive actions') }}</button>
-        <div v-if="showDanger" class="danger-zone"><h4>{{ txt('Изменения влияют на реальные данные', 'These actions affect real data') }}</h4><p>{{ txt('Удаление аккаунта удаляет его партии из истории всех участников. Сброс изменяет рейтинг и результаты. Права администратора открывают управление платформой. Каждое действие требует отдельного подтверждения.', 'Deleting an account removes its matches from every participant’s history. Reset changes ratings and results. Administrator access grants platform management permissions. Each action requires separate confirmation.') }}</p><p v-if="actionError" role="alert" class="error-text">{{ actionError }}</p><div class="admin-actions"><button :disabled="busyId !== null" @click="resetRating(selectedUser)">{{ txt('Сбросить рейтинг на 1200', 'Reset rating to 1200') }}</button><button :disabled="busyId !== null || selectedUser.id === auth.user?.id || selectedUser.isGuest || selectedUser.isBot" @click="toggleAdmin(selectedUser)">{{ selectedUser.isAdmin ? txt('Снять права админа', 'Remove admin access') : txt('Предоставить права админа', 'Grant admin access') }}</button><button class="danger" :disabled="busyId !== null || selectedUser.id === auth.user?.id" @click="deleteUser(selectedUser)">{{ txt('Удалить аккаунт и партии', 'Delete account and matches') }}</button></div></div>
+        <div v-if="showDanger" class="danger-zone"><h4>{{ txt('Изменения влияют на реальные данные', 'These actions affect real data') }}</h4><p>{{ txt('После удаления аккаунта партии и ходы останутся в архиве без ника игрока. Сброс изменяет рейтинг и результаты. Права администратора открывают управление платформой. Каждое действие требует отдельного подтверждения.', 'Deleting an account keeps archived games and moves without the player’s name. Reset changes ratings and results. Administrator access grants platform management permissions. Each action requires separate confirmation.') }}</p><p v-if="actionError" role="alert" class="error-text">{{ actionError }}</p><div class="admin-actions"><button :disabled="busyId !== null" @click="resetRating(selectedUser)">{{ txt('Сбросить рейтинг на 1200', 'Reset rating to 1200') }}</button><button :disabled="busyId !== null || selectedUser.id === auth.user?.id || selectedUser.isGuest || selectedUser.isBot" @click="toggleAdmin(selectedUser)">{{ selectedUser.isAdmin ? txt('Снять права админа', 'Remove admin access') : txt('Предоставить права админа', 'Grant admin access') }}</button><button class="danger" :disabled="busyId !== null || selectedUser.id === auth.user?.id" @click="deleteUser(selectedUser)">{{ txt('Удалить аккаунт', 'Delete account') }}</button></div></div>
       </article>
     </section>
 

@@ -19,6 +19,7 @@ import type { Pocket, DropPieceType, PieceType } from 'shared';
 import { gamesManager, lobbies } from '../state.js';
 import { presence } from './presence.js';
 import { authEvents } from '../auth/auth.js';
+import { playerIdentity } from '../games/identity.js';
 import { socketAuth } from './authSocket.js';
 import { env } from '../env.js';
 import { prisma } from '../prisma.js';
@@ -383,7 +384,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
               const seat = p.seat ?? idx;
               return {
                 userId: p.userId,
-                username: p.user.username,
+                ...playerIdentity(p.user),
                 isGuest: p.wasGuest,
                 isBot: p.user.isBot,
                 botLevel: p.user.botLevel,
@@ -460,7 +461,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
           turnUserIds: dbGame.mode === 'bughouse' ? [0, 0] : [0],
           participants: dbGame.participants.map((p: any) => ({
             userId: p.userId,
-            username: p.user.username,
+            ...playerIdentity(p.user),
             isGuest: p.wasGuest,
             isBot: p.user.isBot,
             botLevel: p.user.botLevel,

@@ -184,7 +184,7 @@ export async function login(req: Request, res: Response): Promise<void> {
   const name = String(req.body?.username ?? "").trim();
   const password = req.body?.password;
   const user = await prisma.user.findUnique({
-    where: { username: name },
+    where: { username: name, isArchived: false },
     include: { modeRatings: true },
   });
   if (
@@ -258,7 +258,7 @@ export async function currentUser(req: Request) {
   const p = currentPayload(req);
   if (!p) return null;
   const user = await prisma.user.findUnique({
-    where: { id: p.uid },
+    where: { id: p.uid, isArchived: false },
     include: { modeRatings: true },
   });
   if (!user || user.sessionVersion !== p.sv) return null;

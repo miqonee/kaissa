@@ -54,11 +54,12 @@ const settings = useSettingsStore();
 const { gameRoot, boardsRoot, compactLayout } = useGameLayout();
 const socket = getSocket();
 const connection = useConnectionStore();
-const canViewArchive = computed(() => !!auth.user && !auth.user.isGuest);
 const archiveLogin = computed(() => ({ path: '/login', query: { redirect: '/history', ...(auth.user?.isGuest ? { claim: '1' } : {}) } }));
 const gameId = Number(route.params.id);
 
 const state = ref<GameState | null>(null);
+const stoppedDemo = computed(() => gameId < 0 && state.value?.status === 'abandoned');
+const canViewArchive = computed(() => !stoppedDemo.value && !!auth.user && !auth.user.isGuest);
 const drawerChat = computed(() => compactLayout.value || state.value?.mode === 'bughouse');
 
 const pageTitle = computed(() => {
@@ -616,7 +617,13 @@ function scrollChat(): void { void chatPanel.value?.scrollToEnd(); }
 let offResync: (() => void) | null = null;
 let watchRetryTimer: number | undefined;
 
+// Demo IDs are reused. The next match in this slot has its own spectators.
+watch(stoppedDemo, stopped => {
+  if (stopped) socket.emit('game:leave', gameId);
+});
+
 function requestWatch(retries: number = 3): void {
+  if (stoppedDemo.value) return;
   socket.emit('game:watch', gameId);
   if (retries > 0 && !state.value) {
     clearTimeout(watchRetryTimer);
@@ -706,6 +713,7 @@ onMounted(() => {
       void auth.check();
       showResult.value = true;
     }
+    if (stoppedDemo.value) return;
     const myTeam = myParticipant.value?.team;
     const won = myTeam ? (payload.result === '1-0' && myTeam === 1) || (payload.result === '0-1' && myTeam === 2) : true;
     playGameEndSound(won);
@@ -1411,7 +1419,10 @@ function resultHeadline(): string {
           </button>
         </div>
 
-        <div class="modal-body">
+        <div v-if="stoppedDemo" class="modal-body">
+          <p>{{ i18n.locale === 'en' ? 'The bot demo stopped because a public game is live.' : 'Демонстрация ботов остановлена. На главной можно посмотреть партию с игроками.' }}</p>
+        </div>
+        <div v-else class="modal-body">
           <div class="headline-box">
             <h3>{{ resultHeadline() }}</h3>
             <p v-if="gameId < 0 && !isParticipant" class="dim next-game-hint">{{ i18n.locale === 'en' ? 'Next auto-game starts automatically…' : 'Следующая автопартия начнётся автоматически…' }}</p>

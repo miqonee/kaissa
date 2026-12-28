@@ -154,6 +154,11 @@ const TEAM_COLORS_BUGHOUSE: Record<1 | 2, Record<Board, SideColor>> = {
   2: { 0: 'b', 1: 'w' },
 };
 
+function isLiveGame(game: ActiveGame): boolean {
+  return game.status === 'active' && game.pacing?.pauseUntil === undefined &&
+    (game.isDemo === true || (game.analyticsPublic === true && game.participants.some(p => !p.isBot)));
+}
+
 export class GamesManager {
   onGuestClaimed(uid: number, username: string): void {
     for (const g of this.games.values()) {
@@ -236,10 +241,8 @@ export class GamesManager {
       g.botEpoch++;
       this.cancelBotTimers(gameId);
       this.io?.to(this.gameRoom(gameId)).emit('game:state', this.toGameState(g));
-      if (g.analyticsPublic) {
-        if (paused) this.io?.to('live').emit('live:hide', { gameId });
-        else this.io?.to('live').emit('live:new', this.liveInfo(g));
-      }
+      if (paused && g.analyticsPublic) this.io?.to('live').emit('live:hide', { gameId });
+      if (!paused) this.publishLiveGame(g);
       if (!paused) this.triggerBotTurn(gameId);
       return { ok: true };
     });
@@ -506,7 +509,7 @@ export class GamesManager {
       }
       this.cancelBotTimers(game.id);
       this.games.set(game.id, game);
-      if (game.analyticsPublic || game.isDemo) this.io?.to('live').emit('live:new', this.liveInfo(game));
+      this.publishLiveGame(game);
       this.triggerBotTurn(game.id);
       return game.id;
     } finally { humans.forEach(uid => this.startingUsers.delete(uid)); }
@@ -620,7 +623,7 @@ export class GamesManager {
     }
 
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-    if (g.status === 'active' && (g.analyticsPublic || g.isDemo)) this.io?.to('live').emit('live:update', this.liveInfo(g));
+    if (isLiveGame(g)) this.io?.to('live').emit('live:update', this.liveInfo(g));
     if (g.status === 'active' && !g.pendingFinish) {
       this.triggerBotTurn(g.id);
     }
@@ -660,7 +663,7 @@ export class GamesManager {
       await this.finish(g, g.mode === 'double' ? mc.teamResult() : 'ffa', (outcome.endReason ?? 'timeout') as EndReason, 0);
     } else {
       this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-      if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:update', this.liveInfo(g));
+      if (isLiveGame(g)) this.io?.to('live').emit('live:update', this.liveInfo(g));
       this.triggerBotTurn(g.id);
     }
   }
@@ -793,7 +796,7 @@ export class GamesManager {
     });
     await this.checkEndAfterMove(g, data.boardIndex as Board);
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-    if (g.status === 'active' && (g.analyticsPublic || g.isDemo)) this.io?.to('live').emit('live:update', this.liveInfo(g));
+    if (isLiveGame(g)) this.io?.to('live').emit('live:update', this.liveInfo(g));
     if (g.status === 'active' && !g.pendingFinish) {
       this.triggerBotTurn(g.id);
     }
@@ -948,7 +951,7 @@ export class GamesManager {
           return;
         }
         this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-        if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:update', this.liveInfo(g));
+        if (isLiveGame(g)) this.io?.to('live').emit('live:update', this.liveInfo(g));
         this.triggerBotTurn(g.id);
       }
       return;
@@ -1173,6 +1176,30 @@ export class GamesManager {
 
   // ---------------- Live ----------------
 
+  hasLivePlayerGame(): boolean {
+    for (const game of this.games.values()) {
+      if (!game.isDemo && isLiveGame(game)) return true;
+    }
+    return false;
+  }
+
+  private publishLiveGame(game: ActiveGame): void {
+    if (!isLiveGame(game)) return;
+    if (game.isDemo) {
+      // A player game may have started while createGame awaited the rosters.
+      if (this.hasLivePlayerGame()) {
+        void this.abortUnrated(game);
+        return;
+      }
+    } else {
+      for (const demo of this.games.values()) {
+        // In-memory demos stop synchronously, including their bot timers.
+        if (demo.isDemo && demo.status === 'active') void this.abortUnrated(demo);
+      }
+    }
+    this.io?.to('live').emit('live:new', this.liveInfo(game));
+  }
+
   liveInfo(g: ActiveGame): LiveGameInfo {
     const fens =
       g.engine instanceof MultiChess
@@ -1200,7 +1227,7 @@ export class GamesManager {
 
   liveSnapshot(): LiveGameInfo[] {
     return [...this.games.values()]
-      .filter((g) => g.status === 'active' && g.pacing?.pauseUntil === undefined && (g.analyticsPublic || g.isDemo))
+      .filter(isLiveGame)
       .map((g) => this.liveInfo(g));
   }
 

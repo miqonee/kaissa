@@ -34,6 +34,27 @@ function mount(games: LiveGameInfo[], feed = ref(games)) {
 beforeEach(() => { localStorage.clear(); root = document.createElement('div'); document.body.appendChild(root); });
 afterEach(() => { app?.unmount(); root.remove(); });
 describe('live game previews', () => {
+  it('counts and displays only player games while a mixed table is live, even with a late demo update', async () => {
+    const demo = { ...game('team', -1), isDemo: true };
+    demo.players.forEach(p => { p.isBot = true; });
+    const mixed = game('bughouse', 42);
+    mixed.players.slice(1).forEach(p => { p.isBot = true; });
+    const feed = ref([demo] as LiveGameInfo[]);
+    mount([], feed);
+    expect(root.querySelectorAll('article.live-game')).toHaveLength(1);
+    feed.value = [mixed, { ...demo, moveNumber: 5 }];
+    await nextTick();
+    expect(root.querySelector('.live-list.single-game .live-boards.two')).not.toBeNull();
+    expect(root.querySelector('.panel-head .badge')?.textContent).toMatch(/^1 /);
+    feed.value = [demo, mixed, game('double', 12)];
+    await nextTick();
+    expect(root.querySelectorAll('article.live-game')).toHaveLength(2);
+    expect(root.querySelector('.live-boards.double')).not.toBeNull();
+    feed.value = [demo];
+    await nextTick();
+    expect(root.querySelectorAll('article.live-game')).toHaveLength(1);
+    expect(root.querySelector('.live-boards.two')).toBeNull();
+  });
   it('removes and restores just the paused preview on the mounted home feed', async () => {
     const router = makeRouter();
     app = createApp({ setup() {

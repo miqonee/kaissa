@@ -522,7 +522,7 @@ export class LobbiesManager {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby) return { ok: false, error: 'Лобби не найдено' };
     if (!this.mayJoin(lobby, uid, privateCode)) return { ok: false, code: 'forbidden', error: 'Стол не найден' };
-    const user = await prisma.user.findUnique({ where: { id: uid }, include: { modeRatings: true } });
+    const user = await prisma.user.findUnique({ where: { id: uid, isArchived: false }, include: { modeRatings: true } });
     if (!user) return { ok: false, error: 'Пользователь не найден' };
     return this.join(lobby, {
       uid: user.id,

@@ -95,7 +95,7 @@ export async function getActivePlayers(options?: { activeOnly?: boolean; limit?:
   const activeOnly = options?.activeOnly ?? true;
   const limit = options?.limit ?? 45_000;
 
-  const where: any = { isBot: false, isGuest: false };
+  const where: any = { isBot: false, isGuest: false, isArchived: false };
   if (activeOnly) {
     where.OR = [
       { participations: { some: {} } },

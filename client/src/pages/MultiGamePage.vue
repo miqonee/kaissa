@@ -26,7 +26,7 @@ import ClockDisplay from '../components/ClockDisplay.vue';
 import { useVisualClockTicker } from '../composables/useVisualClockTicker';
 import { useInitialBoardScroll } from '../composables/useInitialBoardScroll';
 import { applyEndUpdate } from '../game/sync';
-import { ratingLabel, resultPlayerName } from '../utils/match';
+import { participantName, ratingLabel, resultPlayerName } from '../utils/match';
 import { getSocket, onSocketResync } from '../api/socket';
 import { api } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
@@ -277,7 +277,7 @@ function statusLabel(st: SeatStatus, isTurn: boolean): string {
 
 function displayName(p: GameParticipantInfo | null): string {
   if (!p) return '—';
-  if (!p.isBot) return p.username;
+  if (!p.isBot) return participantName(p, i18n.locale === 'en');
   const perso = getBotPersonality(p.username);
   const badge = (i18n.locale === 'en' && perso?.badgeEn) || perso?.badge;
   const botWord = i18n.locale === 'en' ? 'Bot' : 'Бот';
@@ -378,7 +378,7 @@ const pageTitle = computed(() => {
   const en = i18n.locale === 'en';
   if (!state.value) return `${en ? 'Match' : 'Партия'} #${id} | ${i18n.t.nav.brand}`;
   const mode = modeLabel(state.value.mode, i18n.locale);
-  const names = state.value.participants.map((p) => p.username).filter(Boolean).join(' vs ');
+  const names = state.value.participants.map((p) => participantName(p, en)).filter(Boolean).join(' vs ');
   if (names) {
     return `${en ? 'Match' : 'Партия'} #${id} (${mode}): ${names} | ${i18n.t.nav.brand}`;
   }
@@ -393,7 +393,7 @@ const pageOgDescription = computed(() => {
   }
   const mode = modeLabel(state.value.mode, i18n.locale);
   const tc = timeControlLabel(state.value.timeControl);
-  const names = state.value.participants.map((p) => p.username).filter(Boolean).join(' vs ');
+  const names = state.value.participants.map((p) => participantName(p, en)).filter(Boolean).join(' vs ');
   const statusText =
     state.value.status === 'active'
       ? (en ? 'Free-For-All game in progress' : 'Партия в игре (каждый за себя)')
@@ -664,7 +664,7 @@ onBeforeUnmount(() => {
               >
                 <span class="seat-username bot">{{ displayName(card.participant) }}</span>
               </BotHoverCard>
-              <span v-else class="seat-username" :title="card.participant.username">{{ card.participant.username }}</span>
+              <span v-else class="seat-username" :title="displayName(card.participant)">{{ displayName(card.participant) }}</span>
               <span v-if="!card.participant.isGuest" class="seat-rating mono dim">
                 ({{ card.participant.ratingBefore }})
               </span>
@@ -769,7 +769,7 @@ onBeforeUnmount(() => {
           </GuestReward>
         </div>
         <div class="modal-foot">
-          <RematchAction v-if="isParticipant" :game-id="gameId" />
+          <RematchAction v-if="isParticipant && !state?.participants.some(p => p.isArchived)" :game-id="gameId" />
           <button v-if="canViewArchive" @click="showResult = false; showReplay = true">
             <AppIcon name="play" :size="14" />
             {{ i18n.locale === 'en' ? 'Replay' : 'Смотреть повтор' }}

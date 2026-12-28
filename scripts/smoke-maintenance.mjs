@@ -1,6 +1,7 @@
 // Disposable local database only. See docs/QA-2026-10-27.md.
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
+import { Chess } from 'chess.js';
 import { io } from 'socket.io-client';
 import { execFileSync } from 'node:child_process';
 import { PrismaClient } from '@prisma/client';
@@ -23,12 +24,24 @@ async function user(name, data = {}) {
 async function game(u, mode, kind, status = 'finished', result = '1-0') {
   const g = await db.game.create({ data: { mode, ratingKind: kind, status, result,
     reason: result === '*' ? 'repetition' : 'resign',
-    participants: { create: { userId: u.id, team: 1, color: 'w', boardIndex: 0, ratingBefore: 1300, ratingAfter: 1316 } },
+    participants: { create: { userId: u.id, wasGuest: u.isGuest, team: 1, color: 'w', boardIndex: 0, ratingBefore: 1300, ratingAfter: 1316 } },
   } });
   games.push(g); return g;
 }
 const cookie = u => `kaissa_token=${jwt.sign({ uid: u.id, username: u.username, sv: u.sessionVersion }, process.env.JWT_SECRET)}`;
 async function get(path, u) { return fetch(base + path, { headers: u ? { Cookie: cookie(u) } : {} }); }
+async function watchGame(id, u) {
+  const socket = io(base, { transports: ['websocket'], extraHeaders: u ? { Cookie: cookie(u) } : {}, reconnection: false });
+  try {
+    return await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Archive socket timeout')), 5000);
+      socket.on('connect', () => socket.emit('game:watch', id));
+      for (const name of ['game:state', 'game:unavailable']) {
+        socket.on(name, payload => { clearTimeout(timer); resolve({ name, payload }); });
+      }
+    });
+  } finally { socket.disconnect(); }
+}
 try {
   const player = await user('player', { rating: 1470 });
   const practice = await user('practice');
@@ -84,15 +97,8 @@ try {
   const publicProfile = await (await get(`/api/users/${player.username}`)).json();
   assert.equal(publicProfile.recentGames.length, 0);
   for (const u of [undefined, guest, player]) {
-    const socket = io(base, { transports: ['websocket'], extraHeaders: u ? { Cookie: cookie(u) } : {}, reconnection: false });
-    try {
-      const event = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Archive socket timeout')), 5000);
-        socket.on('connect', () => socket.emit('game:watch', historical.id));
-        for (const name of ['game:state', 'game:unavailable']) socket.on(name, () => { clearTimeout(timer); resolve(name); });
-      });
-      assert.equal(event, u === player ? 'game:state' : 'game:unavailable');
-    } finally { socket.disconnect(); }
+    const event = await watchGame(historical.id, u);
+    assert.equal(event.name, u === player ? 'game:state' : 'game:unavailable');
   }
   console.log('OK: anonymous and guest archive denied over HTTP and socket; registered archive/replay/PGN allowed');
 
@@ -125,8 +131,20 @@ try {
   const prepared = await loadPlayerRatings([carried, ...teammates].map(u => ({ uid: u.id, username: u.username, rating: u.rating, isBot: false, isGuest: false })), 'team');
   assert.equal(prepared[0].rating, 1370);
   const participants = prepared.map((p, index) => ({ ...p, team: index < 2 ? 1 : 2, ratingBefore: p.rating, ratingAfter: null }));
-  const next = await db.game.create({ data: { mode: 'team', ratingKind: 'rated', participants: { create: participants.map(p => ({ userId: p.uid, team: p.team, color: p.team === 1 ? 'w' : 'b', boardIndex: 0, ratingBefore: p.ratingBefore })) } } });
+  const next = await db.game.create({ data: { mode: 'team', ratingKind: 'rated', participants: { create: participants.map((p, i) => ({ userId: p.uid, moveSlot: i % 2, team: p.team, color: p.team === 1 ? 'w' : 'b', boardIndex: 0, ratingBefore: p.ratingBefore })) } } });
   games.push(next);
+  const admin = await user('admin', { isAdmin: true });
+  const remove = (target, actor = admin) => fetch(base + '/api/admin/users/' + target.id, {
+    method: 'DELETE', headers: { Cookie: cookie(actor) },
+  });
+  assert.equal((await remove(teammates[0], carried)).status, 403);
+  assert.equal((await remove(teammates[0])).status, 409);
+  const chess = new Chess();
+  const movers = [carried, teammates[1], teammates[0], teammates[2]];
+  await db.gameMove.createMany({ data: ['e4', 'e5', 'Nf3', 'Nc6'].map((san, i) => {
+    const { from, to } = chess.move(san);
+    return { gameId: next.id, userId: movers[i].id, boardIndex: 0, ply: i + 1, from, to, fenAfter: chess.fen() };
+  }) });
   const auditCount = await db.dataPatch.count();
   const nextResult = { id: next.id, mode: 'team', ratingKind: 'rated', participants };
   // A short non-resignation still settles normally, even on retry.
@@ -140,7 +158,74 @@ try {
   assert.equal(await db.dataPatch.count(), auditCount);
   console.log('OK: restored Elo continues normally, inherited totals persist, duplicate results do not count twice, repair audit untouched');
 
-
+  // The match must still be replayable after deleting two different seats.
+  const replayPath = '/api/games/' + next.id;
+  const original = await (await get(replayPath, carried)).json();
+  const history = () => db.ratingHistory.findMany({ where: { userId: carried.id }, orderBy: { id: 'asc' } });
+  const before = await history();
+  await assert.rejects(db.user.delete({ where: { id: teammates[0].id } }), { code: 'P2003' });
+  for (const target of teammates.slice(0, 2)) {
+    const response = await remove(target);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, username: target.username, preservedGames: 1, deletedGames: 0 });
+    assert.equal((await get('/api/auth/me', target)).status, 401);
+    assert.equal((await get('/api/users/' + target.username)).status, 404);
+    assert.equal((await remove(target)).status, 404);
+  }
+  const replay = await (await get(replayPath, carried)).json();
+  const seats = replay.game.participants;
+  const archived = seats.filter(p => p.isArchived);
+  assert.equal(archived.length, 2);
+  assert.equal(new Set(seats.map(p => p.userId)).size, 4);
+  assert(archived.every(p => p.username === 'Deleted player'));
+  assert(!JSON.stringify(replay).includes('archive:'));
+  const withoutId = ({ userId, ...m }) => m;
+  assert.deepEqual(replay.moves.map(withoutId), original.moves.map(withoutId));
+  for (const [i, move] of replay.moves.entries()) {
+    const seat = seats.find(p => p.userId === move.userId);
+    const prev = original.game.participants.find(p => p.userId === movers[i].id);
+    assert.deepEqual([seat.team, seat.moveSlot, seat.ratingAfter], [prev.team, prev.moveSlot, prev.ratingAfter]);
+  }
+  assert.deepEqual(await history(), before);
+  const mine = await (await get('/api/games/mine?gameId=' + next.id, carried)).json();
+  assert.equal(mine.games[0].id, next.id);
+  const watched = await watchGame(next.id, carried);
+  assert.equal(watched.name, 'game:state');
+  assert.equal(watched.payload.participants.filter(p => p.isArchived && p.username === 'Deleted player').length, 2);
+  assert.deepEqual(watched.payload.moves, ['e4', 'e5', 'Nf3', 'Nc6']);
+  const pgn = await (await get(replayPath + '/pgn', carried)).text();
+  assert.match(pgn, /Deleted player/);
+  assert(pgn.includes('1. e4 e5 2. Nf3 Nc6'));
+  assert.equal((await (await get('/api/admin/users/search?q=archive%3A', admin)).json()).total, 0);
+  assert.equal((await (await get('/api/users/search?q=archive%3A')).json()).users.length, 0);
+  const standings = await leaderboard('all');
+  assert(!standings.some(r => archived.some(p => p.userId === r.userId)));
+  assert.equal(standings.find(r => r.userId === carried.id).totalGames, 15);
+  for (const p of archived) {
+    const identity = await db.user.findUniqueOrThrow({ where: { id: p.userId } });
+    users.push(identity);
+    assert.equal(identity.passwordHash, null);
+    assert.equal((await get('/api/collection/player/' + identity.id)).status, 404);
+    assert.equal((await get('/players/' + encodeURIComponent(identity.username))).status, 404);
+    assert.equal((await remove(identity)).status, 404);
+  }
+  const collection = await fetch(base + '/api/collection/me', {
+    headers: { Cookie: cookie(carried), 'X-DuoChess-Player': String(carried.id) },
+  });
+  assert.equal((await collection.json()).moves, 1);
+  assert.equal((await get(replayPath + '/rematch', carried)).status, 409);
+  const interrupted = await game(guest, 'team', 'guest', 'abandoned', '*');
+  await db.gameParticipant.create({ data: {
+    gameId: interrupted.id, userId: carried.id, team: 2, color: 'b', boardIndex: 0, ratingBefore: 1200,
+  } });
+  assert.equal((await remove(guest)).status, 200);
+  const guestSeat = await db.gameParticipant.findFirstOrThrow({ where: { gameId: recorded.id }, include: { user: true } });
+  users.push(guestSeat.user);
+  assert(guestSeat.wasGuest && guestSeat.user.isArchived);
+  const cancelled = await (await get('/api/games/mine?status=abandoned', carried)).json();
+  assert.equal(cancelled.games[0].id, interrupted.id);
+  assert(cancelled.games[0].participants.some(p => p.isArchived && p.userId === guestSeat.userId));
+  console.log('OK: account deletion preserves moves, seats, replay, PGN, Elo and collection progress');
 } finally {
   await db.game.deleteMany({ where: { id: { in: games.map(g => g.id) } } });
   await db.user.deleteMany({ where: { id: { in: users.map(u => u.id) } } });

@@ -5,6 +5,7 @@ import { prisma } from '../prisma.js';
 import { presence } from '../socket/presence.js';
 import { gamesManager } from '../state.js';
 import { readAccountCounts } from './accountCounts.js';
+import { playerIdentity } from '../games/identity.js';
 import { asyncRoute } from '../http/asyncRoute.js';
 
 /** Mounted behind requireAdmin. All handlers are read-only, including diagnostics. */
@@ -57,7 +58,7 @@ adminReadViews.get('/users/search', asyncRoute(async (req, res) => {
   const { q, page, pageSize, skip, kind, online } = options;
   const onlineIds = presence.onlineUids();
   const onlineSet = new Set(onlineIds);
-  const where: Prisma.UserWhereInput = { isBot: false };
+  const where: Prisma.UserWhereInput = { isBot: false, isArchived: false };
   if (kind === 'guest') where.isGuest = true;
   if (kind === 'registered') where.isGuest = false;
   if (kind === 'admin') where.isAdmin = true;
@@ -113,7 +114,7 @@ adminReadViews.get('/games', asyncRoute(async (req, res) => {
   if (q) {
     const id = queryId(q);
     where.OR = [
-      { participants: { some: { user: { username: { contains: q, mode: 'insensitive' } } } } },
+      { participants: { some: { user: { isArchived: false, username: { contains: q, mode: 'insensitive' } } } } },
       ...(id ? [{ id }] : []),
     ];
   }
@@ -129,7 +130,7 @@ adminReadViews.get('/games', asyncRoute(async (req, res) => {
           select: { ply: true, boardIndex: true, userId: true } },
         participants: { orderBy: [{ team: 'asc' }, { moveSlot: 'asc' }, { id: 'asc' }], select: {
           team: true, wasGuest: true, guestRatingBefore: true, guestRatingAfter: true,
-          user: { select: { id: true, username: true, isGuest: true, isBot: true } },
+          user: { select: { id: true, username: true, isGuest: true, isBot: true, isArchived: true } },
         } },
       },
     }),
@@ -138,7 +139,10 @@ adminReadViews.get('/games', asyncRoute(async (req, res) => {
   const games = found.map(g => {
     const runtime = gamesManager.getActive(g.id);
     const active = g.status === 'active' && runtime?.status === 'active' ? runtime : undefined;
-    const participants = g.participants.map(p => ({ ...p.user, team: p.team, wasGuest: p.wasGuest, online: online.has(p.user.id) }));
+    const participants = g.participants.map(p => ({
+      id: p.user.id, ...playerIdentity(p.user), isGuest: p.user.isGuest, isBot: p.user.isBot,
+      team: p.team, wasGuest: p.wasGuest, online: online.has(p.user.id),
+    }));
     // Use historical settlement evidence, not the current guest flag or match classification.
     const guestEloAwarded = g.status === 'finished' && g.mode === 'four-player'
       && g.participants.length === 4 && new Set(g.participants.map(p => p.user.id)).size === 4

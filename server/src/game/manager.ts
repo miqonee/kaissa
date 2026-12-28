@@ -359,6 +359,14 @@ export class GamesManager {
     return this.games.get(id);
   }
 
+  // Recently ended tables can stay in memory for 30 minutes. Reload their
+  // anonymized rosters from the archive on the next watch request.
+  forgetArchivedGames(uid: number): void {
+    for (const [id, game] of this.games) {
+      if (game.status !== 'active' && game.participants.some(p => p.uid === uid)) this.games.delete(id);
+    }
+  }
+
   /** Найти активную партию, где uid — действующий участник (не выбывший в FFA) */
   activeGameOf(uid: number): number | null {
     for (const g of this.games.values()) {
@@ -1334,11 +1342,12 @@ export class GamesManager {
   /** Данные игроков для реванша */
   async rematchPlayers(
     gameId: number,
-  ): Promise<{ uid: number; username: string; rating: number; isGuest?: boolean; isBot?: boolean; botLevel?: number | null; team: number; seat: number }[]> {
+  ): Promise<{ uid: number; username: string; rating: number; isGuest?: boolean; isBot?: boolean; botLevel?: number | null; team: number; seat: number }[] | null> {
     const parts = await prisma.gameParticipant.findMany({
       where: { gameId },
       include: { user: { include: { modeRatings: true } }, game: true },
     });
+    if (parts.some(p => p.user.isArchived)) return null;
     return parts.map((p) => ({
       uid: p.userId,
       username: p.user.username,

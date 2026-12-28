@@ -46,7 +46,7 @@ function sendProfileNotFound(res: Response): void {
 
 function findPlayer(username: string) {
   return prisma.user.findUnique({
-    where: { username },
+    where: { username, isArchived: false },
     select: { id: true, username: true, isGuest: true, isBot: true, wins: true, losses: true, draws: true, createdAt: true },
   });
 }

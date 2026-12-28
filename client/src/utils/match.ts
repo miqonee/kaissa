@@ -1,7 +1,13 @@
 import { isFreeForAll, normalizedResult, type GameSummary, type GameParticipantInfo } from "shared";
+
+export function participantName(player: Pick<GameParticipantInfo, 'username' | 'isArchived'>, en: boolean) {
+  return player.isArchived ? (en ? 'Deleted player' : 'Удалённый игрок') : player.username;
+}
+
 // Assign short guest labels in seat order, even when the standings are sorted by place.
 // Keep actual names for players who registered after starting a guest game.
 export function resultPlayerName(player: GameParticipantInfo, seats: GameParticipantInfo[], en: boolean) {
+  if (player.isArchived) return participantName(player, en);
   if (!player.isGuest || !/^Guest_[a-f0-9]{16}$/.test(player.username)) return player.username;
   const index = seats.findIndex((p) => p.userId === player.userId);
   return index < 0 ? player.username : (en ? "Guest " : "Гость ") + (index + 1);
@@ -30,8 +36,8 @@ export function matchOutcome(
     if (winner) {
       const pts = winner.score ?? 0;
       return en
-        ? `Winner: ${winner.username} (${pts} pts)`
-        : `Победил ${winner.username} (${pts} очк.)`;
+        ? `Winner: ${participantName(winner, en)} (${pts} pts)`
+        : `Победил ${participantName(winner, en)} (${pts} очк.)`;
     }
     return en ? "FFA finished" : "Партия завершена";
   }

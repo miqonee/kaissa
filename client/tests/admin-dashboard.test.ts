@@ -174,6 +174,11 @@ describe('admin dashboard read workflows', () => {
     buttons[0].click(); await flush();
     buttons[2].click(); await flush();
     expect(window.confirm).toHaveBeenCalledTimes(2);
+    expect(buttons[2].textContent).toContain('Удалить аккаунт');
+    expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining('Партии и ходы сохранятся'));
+    useI18n().setLocale('en', false); await flush();
+    buttons[2].click(); await flush();
+    expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining('Games and moves will be kept'));
     expect(buttons[1].disabled).toBe(true); // Guest cannot gain administrative access.
     expect(api.post).not.toHaveBeenCalled(); expect(api.delete).not.toHaveBeenCalled();
     await tab('games'); await tab('users');

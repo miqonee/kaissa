@@ -83,8 +83,8 @@ describe('Read-only admin views', () => {
     });
     expect(db.$queryRaw.mock.calls[0][0].values).toHaveLength(1);
     expect(db.game.findMany.mock.calls[0][0].take).toBe(200);
-    expect(db.user.groupBy).toHaveBeenCalledWith({ by: ['isBot', 'isGuest'], _count: { _all: true } });
-    expect(db.user.count).toHaveBeenCalledWith({ where: { isBot: false, id: { in: [2, 5] } } });
+    expect(db.user.groupBy).toHaveBeenCalledWith({ by: ['isBot', 'isGuest'], where: { isArchived: false }, _count: { _all: true } });
+    expect(db.user.count).toHaveBeenCalledWith({ where: { isBot: false, isArchived: false, id: { in: [2, 5] } } });
     expect(db.gameParticipant.findMany).not.toHaveBeenCalled();
     expect(db.user.findMany).not.toHaveBeenCalled();
   });
@@ -140,7 +140,7 @@ describe('Read-only admin views', () => {
       users: [{ id: 2, isGuest: true, isAdmin: false, online: true, activeGameId: 155, games: 3, lastSeenAt: new Date(1000).toISOString() }],
     });
     const query = db.user.findMany.mock.calls[0][0];
-    expect(query).toMatchObject({ skip: 10, take: 10, where: { isBot: false, isGuest: true, id: { in: [2] } } });
+    expect(query).toMatchObject({ skip: 10, take: 10, where: { isBot: false, isArchived: false, isGuest: true, id: { in: [2] } } });
     expect(query.select.passwordHash).toBeUndefined();
     expect(query.select.sessionVersion).toBeUndefined();
     expect(db.user.count).toHaveBeenCalledWith({ where: query.where });

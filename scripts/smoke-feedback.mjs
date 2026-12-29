@@ -10,6 +10,7 @@ assert(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base));
 const db = new PrismaClient();
 const ids = [];
 const root = '/api/feedback';
+const usage = root + '/usage';
 const inbox = '/api/admin/feedback';
 const kind = 'idea';
 async function user(suffix, extra = {}) {
@@ -46,9 +47,38 @@ try {
     await call(actor, root, status);
     await call(actor, root + '/unread', status);
     await call(actor, root + '/status', status);
+    await call(actor, usage, status, { event: 'shown' });
     await call(actor, root, status, { text, kind });
   }
   await call(player, inbox, 403);
+  const metrics = '/api/admin/metrics?scope=overview&period=';
+  const stats = async period => (await call(admin, metrics + period, 200)).feedback;
+  await call(player, metrics + '7', 403);
+  await call(other, usage, 403, { event: 'shown' }, { 'X-DuoChess-Player': String(player.id) });
+  await call(player, usage, 403, { event: 'shown' }, { 'Sec-Fetch-Site': 'cross-site' });
+  for (const bad of [{ event: 'sent' }, { event: 'shown', text }, { event: 'attempt', userId: other.id }]) {
+    await call(player, usage, 400, bad);
+  }
+  const initialStats = await stats('7');
+  assert.equal(initialStats.period, '7');
+  assert.ok(Date.parse(initialStats.trackingSince));
+  const before = initialStats.counts;
+  await Promise.all(['shown', 'shown', 'home', 'home', 'direct', 'attempt', 'attempt'].map(event =>
+    call(player, usage, 204, { event })));
+  await call(other, usage, 204, { event: 'direct' });
+  const bumped = (action, users, events) => ({
+    users: before[action].users + users, events: before[action].events + events,
+  });
+  assert.deepEqual((await stats('7')).counts, {
+    shown: bumped('shown', 1, 1), home: bumped('home', 1, 1), direct: bumped('direct', 2, 2),
+    opened: bumped('opened', 2, 3), attempt: bumped('attempt', 1, 2), sent: before.sent,
+  });
+  // An extra day for the same player affects the event count, never the reach.
+  const olderDay = new Date(Date.now() - 10 * 86_400_000);
+  const month = (await stats('30')).counts.shown;
+  await db.feedbackUsage.create({ data: { bucket: olderDay, userId: player.id, action: 'shown' } });
+  assert.deepEqual((await stats('7')).counts.shown, bumped('shown', 1, 1));
+  assert.deepEqual((await stats('30')).counts.shown, { ...month, events: month.events + 1 });
   await call(admin, inbox + '/status', 400);
   await call(other, root + '/status', 403, undefined, { 'X-DuoChess-Player': String(player.id) });
   await call(player, root + '/status?targets=2', 400);
@@ -64,6 +94,13 @@ try {
   ]) await call(player, root, 400, bad);
   await call(player, root, 403, { text, kind }, { 'Sec-Fetch-Site': 'cross-site' });
   const { id } = await call(player, root, 201, { text, kind });
+  const firstPost = { threadId_seq: { threadId: id, seq: 1 } };
+  const saved = await db.feedbackMessage.findUniqueOrThrow({ where: firstPost });
+  await db.feedbackMessage.update({
+    where: firstPost, data: { createdAt: new Date(Date.parse(initialStats.trackingSince) - 1000) },
+  });
+  assert.deepEqual((await stats('7')).counts.sent, before.sent);
+  await db.feedbackMessage.update({ where: firstPost, data: { createdAt: saved.createdAt } });
   assert.deepEqual(await status(player), { ...empty, waiting: true, waitingThreadId: id });
   assert.deepEqual(await status(other), empty);
   assert.deepEqual(await call(player, root + '/status', 200), { unread: false, waiting: true });
@@ -91,6 +128,7 @@ try {
   await call(player, own + '/messages', 201, { text: 'More details', revision: 1 });
   await call(admin, manage + '/messages', 409, { text: 'Stale reply', revision: 1 });
   await call(admin, manage + '/messages', 201, { text: 'Thanks', revision: 2 });
+  assert.deepEqual((await stats('7')).counts.sent, bumped('sent', 1, 1));
   assert.equal((await call(admin, inbox + '?waiting=1', 200)).threads.some(t => t.id === id), false);
   await call(admin, manage, 200);
   assert.deepEqual(await call(player, root + '/unread', 200), { unread: true });
@@ -125,6 +163,7 @@ try {
   assert.equal(await db.feedbackMessage.count({ where: { threadId: id } }), 23);
   for (let i = 0; i < 2; i++) await call(player, root, 201, { text, kind });
   await call(player, root, 429, { text, kind });
+  assert.deepEqual((await stats('7')).counts.sent, bumped('sent', 1, 3));
   await db.feedbackThread.createMany({
     data: Array.from({ length: 20 }, (_, i) => ({ ownerId: player.id, kind, preview: 'Same timestamp ' + i })),
   });
@@ -143,7 +182,8 @@ try {
   await db.user.delete({ where: { id: player.id } });
   assert.equal(await db.feedbackThread.count({ where: { ownerId: player.id } }), 0);
   assert.equal(await db.feedbackMessage.count({ where: { threadId: id } }), 0);
-  console.log('OK: private feedback, owner/admin isolation, reply/read races, compact owner status across pages, limits, paging, revocation and cleanup');
+  assert.equal(await db.feedbackUsage.count({ where: { userId: player.id } }), 0);
+  console.log('OK: private feedback, deduplicated usage, UTC periods, confirmed new submissions, owner/admin isolation, reply/read races, limits, paging, revocation and cleanup');
 } finally {
   await db.user.deleteMany({ where: { id: { in: ids } } });
   await db.$disconnect();

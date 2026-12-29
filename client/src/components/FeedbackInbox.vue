@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useId, watch, watchPostEffect } from 'vue';
 import { FEEDBACK_KINDS, FEEDBACK_TEXT_LIMIT, type FeedbackDetail, type FeedbackKind, type FeedbackList } from 'shared';
 import { accountApi, ApiError } from '../api/rest';
+import { trackFeedback } from '../utils/feedbackUsage';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import { feedbackDrafts, useFeedbackDraftStore, type FeedbackTarget } from '../stores/feedbackDrafts';
@@ -121,6 +122,13 @@ async function loadThread(id: number, older = false) {
   detail.value = data;
 }
 
+// Count the mounted new-message form, never an inbox, reply or loading shell.
+watchPostEffect(() => {
+  if (!props.admin && props.active && creating.value && !suspended.value && field.value?.isConnected) {
+    void trackFeedback(props.playerId, props.compact ? 'home' : 'direct');
+  }
+});
+
 // Loading history or opening a background tab must not acknowledge an unseen reply.
 watchPostEffect(onCleanup => {
   const thread = detail.value?.thread;
@@ -202,6 +210,7 @@ async function send() {
     return;
   }
   sending.value = true;
+  if (!props.admin && target === 'new') void trackFeedback(props.playerId, 'attempt');
   status.value = error.value = '';
   try {
     const result = target === 'new'

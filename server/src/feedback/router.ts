@@ -1,9 +1,11 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
-import { FEEDBACK_KINDS, FEEDBACK_TEXT_LIMIT, type FeedbackStatus } from 'shared';
+import { FEEDBACK_EVENTS, FEEDBACK_KINDS, FEEDBACK_TEXT_LIMIT, type FeedbackStatus } from 'shared';
 import { currentUser } from '../auth/auth.js';
+import { utcDay } from '../collection/usage.js';
 import { asyncRoute } from '../http/asyncRoute.js';
 import { prisma } from '../prisma.js';
+import { presence } from '../socket/presence.js';
 
 const PAGE = 20;
 const positive = z.number().int().positive().max(2147483647);
@@ -11,6 +13,7 @@ const idParam = z.string().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(positi
 const text = z.string().max(FEEDBACK_TEXT_LIMIT).trim().min(1)
   .refine(value => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff]/u.test(value));
 const create = z.object({ kind: z.enum(FEEDBACK_KINDS), text }).strict();
+const usage = z.object({ event: z.enum(FEEDBACK_EVENTS) }).strict();
 const read = z.object({ revision: positive }).strict();
 const append = read.extend({ text });
 const cursor = z.string().regex(/^\d{1,13}:[1-9]\d{0,9}$/).transform(value => value.split(':').map(Number))
@@ -70,6 +73,22 @@ export function feedbackRouter(admin: boolean) {
   }));
 
   if (!admin) {
+    router.post('/usage', asyncRoute(async (req, res) => {
+      const input = usage.safeParse(req.body);
+      if (!input.success) return bad(res);
+      const key = { userId: res.locals.playerId as number, bucket: utcDay(new Date()), action: input.data.event };
+      // Reloads and concurrent tabs share one impression/open per day and entry point.
+      // Explicit retries are separate attempts. Never accept a client-reported success.
+      if (key.action === 'attempt') {
+        await prisma.feedbackUsage.upsert({
+          where: { bucket_userId_action: key }, create: key, update: { events: { increment: 1 } },
+        });
+      } else {
+        await prisma.feedbackUsage.createMany({ data: [key], skipDuplicates: true });
+      }
+      res.sendStatus(204);
+    }));
+
     router.get('/unread', asyncRoute(async (_req, res) => {
       const reply = await prisma.feedbackThread.findFirst({ where: { ...scope(res), unread: true }, select: { id: true } });
       res.json({ unread: !!reply });
@@ -102,6 +121,7 @@ export function feedbackRouter(admin: boolean) {
         },
         select: { id: true },
       });
+      presence.feedbackChanged(ownerId);
       res.status(201).json(thread);
     }));
 
@@ -115,6 +135,7 @@ export function feedbackRouter(admin: boolean) {
         data: { unread: false },
       });
       if (!count) return missing(res);
+      presence.feedbackChanged(res.locals.playerId);
       res.sendStatus(204);
     }));
   }
@@ -161,22 +182,24 @@ export function feedbackRouter(admin: boolean) {
     if (!allowPost(res, false)) return;
     const { revision, text } = parsed.data;
     const where = { id: id.data, ...scope(res) };
-    const posted = await prisma.$transaction(async tx => {
+    const updated = await prisma.$transaction(async tx => {
       // Optimistic concurrency: do not reply past an unseen message, or mark it read.
-      const { count } = await tx.feedbackThread.updateMany({
+      const [thread] = await tx.feedbackThread.updateManyAndReturn({
         where: { ...where, revision },
         data: { revision: { increment: 1 }, waiting: !admin, unread: admin, lastPostedAt: new Date() },
+        select: { ownerId: true },
       });
-      if (!count) return false;
+      if (!thread) return null;
       await tx.feedbackMessage.create({
         data: { threadId: id.data, seq: revision + 1, authorId: res.locals.playerId, fromAdmin: admin, text },
       });
-      return true;
+      return thread;
     });
-    if (!posted) {
+    if (!updated) {
       if (!await prisma.feedbackThread.findUnique({ where, select: { id: true } })) return missing(res);
       return void res.status(409).json({ error: 'Conversation has changed' });
     }
+    presence.feedbackChanged(updated.ownerId);
     res.status(201).json({ id: id.data });
   }));
 

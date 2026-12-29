@@ -85,6 +85,13 @@ export interface PublicUser {
 export const FEEDBACK_KINDS = ['feedback', 'idea', 'bug'] as const;
 export type FeedbackKind = typeof FEEDBACK_KINDS[number];
 export const FEEDBACK_TEXT_LIMIT = 2000;
+export const FEEDBACK_EVENTS = ['shown', 'home', 'direct', 'attempt'] as const;
+export type FeedbackEvent = typeof FEEDBACK_EVENTS[number];
+export type FeedbackStats = {
+  trackingSince: string | null;
+  period: AdminActivityPeriod;
+  counts: Record<FeedbackEvent | 'opened' | 'sent', { users: number; events: number }>;
+};
 
 export interface FeedbackThread {
   id: number;
@@ -407,6 +414,7 @@ export type ServerToClientEvents = {
   // Лобби
   'lobby:list:update': (lobbies: LobbySummary[]) => void;
   'my-table:changed': () => void;
+  'feedback:changed': () => void;
   'rematch:changed': (gameId: number) => void;
   'lobby:state': (lobby: LobbySummary) => void;
   'lobby:chat': (msg: ChatMessage & { lobbyId: string }) => void;
@@ -1133,6 +1141,7 @@ export interface PlatformMetrics {
   accounts: AdminAccountCounts;
   activity?: AdminActivity;
   collection?: import('./collection.js').CollectionStats;
+  feedback?: FeedbackStats;
   onlineUsers: number;
   totalUsers: number;
   totalGames: number;

@@ -95,6 +95,7 @@ async function main(): Promise<void> {
   app.post('/api/collection/usage', createRateLimiter(60_000, 120, 'Too many requests'));
   app.use('/api/collection', collectionRouter);
   app.use('/api/games', gamesRouter);
+  app.post('/api/feedback/usage', createRateLimiter(60_000, 120, 'Too many requests'));
   app.use('/api/feedback', feedbackRouter(false));
   app.use('/api/admin', requireAuth, adminRouter);
 

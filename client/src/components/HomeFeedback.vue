@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, watchPostEffect } from 'vue';
 import type { FeedbackStatus } from 'shared';
 import { useRouter } from 'vue-router';
 import { accountApi, ApiError } from '../api/rest';
+import { getSocket } from '../api/socket';
+import { observeFeedbackButton } from '../utils/feedbackUsage';
 import { useAuthStore } from '../stores/auth';
 import { latestDraft, useFeedbackDraftStore, type FeedbackTarget } from '../stores/feedbackDrafts';
 import { useI18n } from '../stores/i18n';
@@ -20,7 +22,8 @@ const uid = useId();
 const hiddenKey = 'duochess:feedback:hidden:' + props.playerId;
 const openKey = 'duochess:feedback:open:' + props.playerId;
 const title = computed(() => txt('Обратная связь', 'Feedback'));
-const dismissed = ref(false);
+// Wait for the account's stored preference before mounting a measurable button.
+const dismissed = ref(true);
 const authorized = ref(true);
 const status = ref<FeedbackStatus>();
 const draft = computed(() => latestDraft(draftState.items));
@@ -54,13 +57,49 @@ let version = 0;
 let panelVersion = 0;
 let checking = false;
 let pollTimer: number | undefined;
+let socket: ReturnType<typeof getSocket> | undefined;
 let hintTimer: number | undefined;
 let justClosedAt = -Infinity;
 
+const DAY = 86_400_000;
+let hiddenUntil = 0;
+let cooldownTimer: number | undefined;
+
+function scheduleReturn() {
+  clearTimeout(cooldownTimer);
+  const remaining = hiddenUntil - Date.now();
+  dismissed.value = remaining > 0;
+  // Thirty days exceeds the signed 32-bit timeout limit. Recheck the
+  // absolute deadline after waking up instead of starting another cooldown.
+  if (remaining > 0) cooldownTimer = window.setTimeout(scheduleReturn, Math.min(remaining, 2_147_483_647));
+}
+
+function dismiss() {
+  // Two tabs closing the same prompt share one pause. Keep expired deadlines
+  // so the next empty dismissal lasts thirty days, even after a reload.
+  if (hiddenUntil > Date.now()) return;
+  hiddenUntil = Date.now() + (hiddenUntil ? 30 : 14) * DAY;
+  try { localStorage.setItem(hiddenKey, String(hiddenUntil)); } catch { /* This document only. */ }
+  scheduleReturn();
+}
+
 function syncDismissal(event?: StorageEvent) {
   if (event && event.key !== hiddenKey && event.key !== null) return;
-  try { dismissed.value = localStorage.getItem(hiddenKey) === '1'; } catch { /* In-memory dismissal is enough. */ }
+  try {
+    const raw = localStorage.getItem(hiddenKey);
+    // The permanent flag has no timestamp. Migrate once on first use.
+    if (raw === '1') { dismiss(); return; }
+    const deadline = Number(raw);
+    hiddenUntil = Number.isSafeInteger(deadline) && deadline > 1 && deadline <= Date.now() + 30 * DAY ? deadline : 0;
+  } catch { /* Retain the in-memory deadline if storage is unavailable. */ }
+  scheduleReturn();
 }
+
+watchPostEffect(onCleanup => {
+  if (!open.value && activity.value && launcher.value) {
+    onCleanup(observeFeedbackButton(launcher.value, props.playerId));
+  }
+});
 
 async function refresh(force = false) {
   if (!live || !authorized.value || document.hidden || (checking && !force)) return;
@@ -85,7 +124,20 @@ async function refresh(force = false) {
 
 // The cookie may have changed while an earlier status request was still in
 // flight. Discard that snapshot when the user returns to the tab.
-function visibleAgain() { if (!document.hidden) void refresh(true); }
+function visibleAgain() {
+  if (document.hidden) return;
+  scheduleReturn();
+  void refresh(true);
+}
+function restored(event: PageTransitionEvent) {
+  if (!event.persisted) return;
+  syncDismissal();
+  void refresh(true);
+}
+function reconnected() {
+  // Don't supersede the status request choosing the panel's initial thread.
+  void refresh();
+}
 watch(() => draftState.event, (event) => {
   if (!authorized.value) return;
   if (event?.type === 'sent') {
@@ -154,8 +206,7 @@ async function closed() {
     return;
   }
   justClosedAt = Date.now();
-  dismissed.value = true;
-  try { localStorage.setItem(hiddenKey, '1'); } catch { /* Keep the in-memory dismissal. */ }
+  if (!draftState.sending && draft.value === undefined && !status.value?.waiting) dismiss();
   showReturnHint();
   void refresh(true);
   await nextTick();
@@ -244,6 +295,10 @@ onMounted(() => {
   window.addEventListener('resize', positionShortcut);
   window.addEventListener('scroll', onScroll, true);
   syncDismissal();
+  socket = getSocket();
+  socket.on('feedback:changed', visibleAgain);
+  socket.on('connect', reconnected);
+  window.addEventListener('pageshow', restored);
   window.addEventListener('storage', syncDismissal);
   window.addEventListener('focus', visibleAgain);
   document.addEventListener('visibilitychange', visibleAgain);
@@ -263,6 +318,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   live = false;
   clearInterval(pollTimer);
+  clearTimeout(cooldownTimer);
+  socket?.off('feedback:changed', visibleAgain);
+  socket?.off('connect', reconnected);
+  window.removeEventListener('pageshow', restored);
   observer?.disconnect();
   cancelAnimationFrame(layoutFrame);
   window.removeEventListener('resize', positionShortcut);

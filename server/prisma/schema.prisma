@@ -32,6 +32,7 @@ model User {
   modeRatings    ModeRating[]
   feedback       FeedbackThread[]
   feedbackPosts  FeedbackMessage[]
+  feedbackUsage  FeedbackUsage[]
   collection     PlayerCollection?
   collectionUsage CollectionUsage[]
   guestOffer     GuestOffer?
@@ -168,6 +169,25 @@ enum FeedbackKind {
   feedback
   idea
   bug
+}
+
+enum FeedbackAction {
+  shown
+  home
+  direct
+  attempt
+}
+
+// One UTC day per account and step. Sent messages already live in FeedbackMessage.
+model FeedbackUsage {
+  bucket DateTime       @db.Date
+  userId Int
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action FeedbackAction
+  events Int            @default(1)
+
+  @@id([bucket, userId, action])
+  @@index([userId])
 }
 
 model FeedbackThread {

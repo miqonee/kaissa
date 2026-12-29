@@ -10,6 +10,7 @@ import { useTableSort } from '../composables/useTableSort';
 import AppIcon from '../components/AppIcon.vue';
 import AdminAccountSummary from '../components/AdminAccountSummary.vue';
 import AdminCollectionStats from '../components/AdminCollectionStats.vue';
+import AdminFeedbackStats from '../components/AdminFeedbackStats.vue';
 import AdminSelect from '../components/AdminSelect.vue';
 import { usePageSeo } from '../composables/useSeo';
 
@@ -417,6 +418,7 @@ function inspectActive() {
         </div>
         <AdminAccountSummary v-if="metrics.accounts" :counts="metrics.accounts" :english="en" />
         <AdminCollectionStats v-if="metrics.collection" v-model:period="period" :stats="metrics.collection" :english="en" />
+        <AdminFeedbackStats v-if="metrics.feedback" :stats="metrics.feedback" :english="en" />
         <div class="overview-details">
           <article class="panel insight-card"><h3>{{ txt('Длительность партий', 'Match duration') }}</h3><strong class="metric-val mono" :title="durationTooltip">{{ fmtDuration((metrics.durationStats?.timedCount ? metrics.durationStats.timedAvgSec : metrics.durationStats?.noClockAvgSec) ?? metrics.avgGameDurationSec) }}</strong><p class="hint">{{ txt('По последним завершённым партиям, до 200. С часами, если они есть.', 'Up to 200 recently finished matches. Timed matches when available.') }}</p>
             <dl v-if="metrics.durationStats" class="fact-list"><div><dt>{{ txt('С часами', 'Timed') }}</dt><dd>{{ fmtDuration(metrics.durationStats.timedAvgSec) }} <small class="dim">({{ metrics.durationStats.timedCount }})</small></dd></div><div><dt>{{ txt('Без часов', 'Untimed') }}</dt><dd>{{ fmtDuration(metrics.durationStats.noClockAvgSec) }} <small class="dim">({{ metrics.durationStats.noClockCount }})</small></dd></div><div v-for="control in metrics.durationStats.byTimeControl.filter(c => c.label !== 'Без часов')" :key="control.label"><dt>{{ control.label }}</dt><dd>{{ fmtDuration(control.avgSec) }} <small class="dim">({{ control.count }})</small></dd></div></dl>

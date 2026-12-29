@@ -45,6 +45,30 @@ beforeEach(async () => {
 afterEach(() => { app.unmount(); root.remove(); vi.restoreAllMocks(); });
 
 describe('admin dashboard read workflows', () => {
+  it('distinguishes reach from events and separates home and direct feedback openings', async () => {
+    const feedback = {
+      trackingSince: '2026-12-29T04:00:00Z', period: '7',
+      counts: { shown: { users: 12, events: 15 }, opened: { users: 6, events: 9 },
+        home: { users: 4, events: 5 }, direct: { users: 3, events: 4 },
+        attempt: { users: 2, events: 3 }, sent: { users: 1, events: 2 } },
+    };
+    api.get.mockResolvedValueOnce({ ...metrics, feedback });
+    click('.period-picker button');
+    await flush();
+    const panel = root.querySelector('.feedback-stats')!;
+    expect(panel.textContent).toContain('7 дней · UTC');
+    expect([...panel.querySelectorAll('tbody tr')].map(tr =>
+      [...tr.children].map(c => c.textContent))).toEqual([
+      ['Показ кнопки на главной', '12', '15'], ['Открытие формы', '6', '9'],
+      ['С главной', '4', '5'], ['Из профиля или по ссылке', '3', '4'],
+      ['Попытка отправки', '2', '3'], ['Обращение получено', '1', '2'],
+    ]);
+    useI18n().setLocale('en', false);
+    await flush();
+    expect(panel.textContent).toContain('7 days · UTC');
+    expect(panel.textContent).toContain('Submission received');
+  });
+
   it('uses the overview period and switches seasonal decks locally, with no division by zero', async () => {
     const collection = {
       trackingSince: '2026-12-27T18:00:00Z', opened: 4, returned: 1, awarded: 0, viewed: 0,

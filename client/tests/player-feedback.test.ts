@@ -6,6 +6,8 @@ import { accountApi, ApiError } from '../src/api/rest';
 import FeedbackInbox from '../src/components/FeedbackInbox.vue';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock('../src/utils/feedbackUsage', () => ({ trackFeedback: track }));
 vi.mock('../src/api/rest', async importActual => ({
   ...await importActual<typeof import('../src/api/rest')>(),
   accountApi: vi.fn(() => api),
@@ -49,14 +51,17 @@ afterEach(() => {
 describe('private player feedback', () => {
   it('opens the composer for a first-time author and clears private drafts on account mismatch', async () => {
     await mount(false, []);
+    expect(track).toHaveBeenCalledWith(7, 'direct');
     expect(field().maxLength).toBe(2000);
     expect(root.querySelector('h1')?.textContent).toBe('Написать команде');
     expect(root.querySelector('h2')).toBeNull();
     await send('   ');
     expect(api.post).not.toHaveBeenCalled();
+    expect(track).toHaveBeenCalledTimes(1);
     expect(field().getAttribute('aria-invalid')).toBe('true');
     api.post.mockRejectedValueOnce(new ApiError('Denied', 403));
     await send(' Draft ');
+    expect(track).toHaveBeenLastCalledWith(7, 'attempt');
     expect(api.post).toHaveBeenCalledWith('/api/feedback', { kind: 'feedback', text: 'Draft' });
     expect(root.querySelector('[role=alert]')).not.toBeNull();
     expect(field()).toBeNull();
@@ -65,9 +70,11 @@ describe('private player feedback', () => {
 
   it('keeps the compact editor labelled and focuses the selected topic without opening the keyboard', async () => {
     await mount(false, [thread], false, true);
+    expect(track).not.toHaveBeenCalled();
     const write = () => root.querySelector<HTMLButtonElement>('.toolbar .primary')!.click();
     write();
     await flush();
+    expect(track).toHaveBeenCalledWith(7, 'home');
     expect(document.activeElement).toBe(root.querySelector('input[value=feedback]'));
     expect(field().labels![0]?.textContent?.trim()).toBe('Сообщение');
     expect(field().getAttribute('aria-describedby')).toBe(root.querySelector('.count')!.id);
@@ -106,6 +113,7 @@ describe('private player feedback', () => {
     submit();
     await flush();
     expect(api.post).toHaveBeenCalledTimes(1);
+    expect(track.mock.calls).toEqual([[7, 'direct'], [7, 'attempt']]);
     expect(api.post).toHaveBeenCalledWith('/api/feedback', { kind: 'idea', text: message });
     finish({ id: 42 });
     await flush();
@@ -162,6 +170,7 @@ describe('private player feedback', () => {
     expect(api.post).not.toHaveBeenCalled();
     api.post.mockRejectedValueOnce(new ApiError('Stale', 409));
     await send('Reply');
+    expect(track).not.toHaveBeenCalled();
     expect(api.post).toHaveBeenCalledWith('/api/admin/feedback/42/messages', { text: 'Reply', revision: 2 });
     api.get.mockResolvedValueOnce({ ...detail, thread: { ...thread, revision: 3 } });
     root.querySelector<HTMLButtonElement>('[role=alert] button')!.click();

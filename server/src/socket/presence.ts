@@ -26,6 +26,7 @@ export class PresenceHub {
   }
 
   tableChanged(uid: number): void { this.io?.to(this.userRoom(uid)).emit('my-table:changed'); }
+  feedbackChanged(uid: number): void { this.io?.to(this.userRoom(uid)).emit('feedback:changed'); }
 
   onConnect(uid: number, socketId: string): void {
     let set = this.conns.get(uid);

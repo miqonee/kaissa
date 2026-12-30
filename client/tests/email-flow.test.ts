@@ -14,7 +14,7 @@ vi.mock('../src/api/socket', () => ({ resetSocket: vi.fn() }));
 vi.mock('../src/composables/useSeo', () => ({ usePageSeo: vi.fn() }));
 vi.mock('../src/utils/analytics', () => ({ trackGoal: vi.fn() }));
 let cleanup: () => void;
-afterEach(() => { cleanup?.(); vi.resetAllMocks(); });
+afterEach(() => { cleanup?.(); vi.resetAllMocks(); vi.unstubAllGlobals(); });
 const username = 'RookMate', password = 'example-password', email = 'rook@example.com';
 const user = { id: 8, username };
 async function mount(path = '/login?claim=1', profile = false) {
@@ -85,6 +85,76 @@ it('lets the player continue if delivery fails, without registering twice', asyn
   await vi.waitFor(() => expect(root.textContent).toContain('Аккаунт создан'));
   root.querySelector<HTMLButtonElement>('.finish')!.click();
   await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'));
+  expect(requests.post).toHaveBeenCalledTimes(1);
+});
+
+it('accepts a single code from pasted email text and keeps leading zeros without automatic submission', async () => {
+  requests.get.mockResolvedValue({ pending: { email, retryAfter: 30 } });
+  const { root, input, submit } = await mount('/login', true);
+  await vi.waitFor(() => expect(root.querySelector('.summary .primary')).toBeTruthy());
+  root.querySelector<HTMLButtonElement>('.summary .primary')!.click();
+  await vi.waitFor(() => expect(input('email-code')).toBeTruthy());
+  const field = input('email-code');
+  expect(field.autocomplete).toBe('one-time-code');
+  expect(field.inputMode).toBe('numeric');
+  expect(field.maxLength).toBe(6);
+  async function paste(value: string) {
+    const event = new Event('paste', { cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { getData: () => value } });
+    field.dispatchEvent(event);
+    await nextTick();
+    expect(event.defaultPrevented).toBe(true);
+  }
+  for (const invalid of ['1234567', 'Код 123456 или 654321', '10 минут']) {
+    await paste(invalid);
+    expect(field.value).toBe('');
+    expect(root.querySelector('[role=alert]')).toBeTruthy();
+  }
+  await paste('010-203');
+  expect(field.value).toBe('010203');
+  await paste('Код подтверждения\n004271\nКод действует 10 минут');
+  expect(field.value).toBe('004271');
+  expect(root.querySelector('[role=alert]')).toBeNull();
+  expect(requests.post).not.toHaveBeenCalled();
+  requests.post.mockResolvedValueOnce({ masked: 'r•••@example.com', pending: null });
+  await submit();
+  expect(requests.post).toHaveBeenCalledWith('/api/auth/email/verify', { email, code: '004271', locale: 'ru' });
+});
+
+it('asks for clipboard access only on click and supports manual entry if the browser blocks it', async () => {
+  const readText = vi.fn();
+  vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { readText } } }));
+  const { root, input, fill, submit, pinia } = await mount('/login');
+  root.querySelector<HTMLButtonElement>('.forgot')!.click();
+  await nextTick();
+  fill('recovery-email', email);
+  requests.post.mockResolvedValue({ ok: true });
+  await submit();
+  await vi.waitFor(() => expect(input('email-code')).toBeTruthy());
+  const field = input('email-code');
+  const paste = root.querySelector<HTMLButtonElement>('.paste-code')!;
+  expect(paste.textContent).toContain('Вставить');
+  expect(readText).not.toHaveBeenCalled();
+  readText.mockRejectedValueOnce(new Error('Denied'));
+  paste.click();
+  await vi.waitFor(() => expect(root.querySelector('#paste-help')?.textContent).toContain('Ctrl+V'));
+  expect(document.activeElement).toBe(field);
+  fill('email-code', '012345');
+  useI18n(pinia).setLocale('en', false);
+  await nextTick();
+  expect(root.querySelector('#paste-help')).toBeNull();
+  expect(paste.textContent).toContain('Paste');
+  readText.mockResolvedValueOnce('Your verification code\n001203\n10 minutes');
+  paste.click();
+  await vi.waitFor(() => expect(field.value).toBe('001203'));
+  let resolve!: (value: string) => void;
+  readText.mockReturnValueOnce(new Promise<string>(r => { resolve = r; }));
+  paste.click();
+  fill('email-code', '123456');
+  resolve('000000');
+  await vi.waitFor(() => expect(paste.disabled).toBe(false));
+  expect(field.value).toBe('123456');
+  expect(readText).toHaveBeenCalledTimes(3);
   expect(requests.post).toHaveBeenCalledTimes(1);
 });
 

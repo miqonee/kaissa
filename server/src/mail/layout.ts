@@ -3,7 +3,7 @@ export interface EmailContent {
   preview: string;
   title: string;
   intro: string;
-  focus: { code: string; expiry: string } | { action: string } | { detail: string };
+  focus: { label: string; code: string; expiry: string; hint: string } | { action: string } | { detail: string };
   warning?: string;
   note: string;
 }
@@ -29,10 +29,12 @@ function centerpiece(copy: EmailContent['focus'], home: string) {
     return `<table ${table} width="100%" style="width:100%">
       <tr>
         <td align="center" class="dc-ticket" bgcolor="#f7f1df" style="border:1px solid #e1cc9a;border-radius:12px;padding:20px 4px 18px">
-          <div class="dc-number" dir="ltr" style="font-family:'Courier New',monospace;font-size:40px;font-weight:bold;line-height:49px;color:#183f33;letter-spacing:7px;padding-left:7px;white-space:nowrap;user-select:all">${escape(copy.code)}</div>
+          <div class="dc-time" style="font:bold 14px/21px ${sans};color:#6b582c;padding-bottom:3px">${escape(copy.label)}</div>
+          <div class="dc-number" dir="ltr" style="font-family:'Courier New',monospace;font-size:40px;font-weight:bold;line-height:49px;color:#183f33;letter-spacing:7px;padding-left:7px;white-space:nowrap;-webkit-user-select:all;user-select:all">${escape(copy.code)}</div>
           <div class="dc-time" style="font-family:${sans};font-size:14px;line-height:21px;color:#6b582c;padding-top:3px">${escape(copy.expiry)}</div>
         </td>
       </tr>
+      <tr><td align="center" class="dc-note" style="font:14px/21px ${sans};color:#625e52;padding:12px 8px 0">${escape(copy.hint)}</td></tr>
     </table>`;
   }
   if ('action' in copy) {

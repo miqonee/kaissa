@@ -11,11 +11,18 @@ for (const locale of ['ru', 'en'] as const) {
 
     it.each(['verify-email', 'reset-password'] as const)('keeps the %s code intact in both bodies only', (kind) => {
       const mail = renderAccountEmail({ kind, locale, code, expiresInMinutes: 10 });
+      const label = kind === 'verify-email'
+        ? (locale === 'ru' ? 'Код подтверждения' : 'Verification code')
+        : (locale === 'ru' ? 'Код для сброса пароля' : 'Password reset code');
       expect(mail.subject).not.toContain(code);
       expect(mail.html.slice(0, mail.html.indexOf('<h1'))).not.toContain(code);
-      expect(mail.html).toContain(`>${code}</div>`);
-      expect(mail.text.split('\n')).toContain(code);
+      expect(mail.text.split('\n').slice(0, 2)).toEqual([label, code]);
+      const visible = mail.html.slice(mail.html.indexOf('<body')).replace(/<[^>]*>|&\w+;/g, ' ').replace(/\s+/g, ' ');
+      expect(visible).toContain(`${label} ${code} `);
+      expect(visible.match(/\d+/)?.[0]).toBe(code);
+      expect(mail.html).toMatch(new RegExp(`<div class="dc-number"[^>]*user-select:all[^>]*>${code}</div>`));
       for (const body of [mail.html, mail.text]) {
+        expect(body).toContain(locale === 'ru' ? '«Вставить»' : '“Paste”');
         expect(body.split(code)).toHaveLength(2);
         expect(body).toContain(locale === 'ru' ? '10 минут' : '10 minutes');
         expect(body).toContain(locale === 'ru' ? 'Никому не сообщайте код' : 'Never share this code');

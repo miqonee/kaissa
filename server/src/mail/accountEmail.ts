@@ -30,12 +30,18 @@ function contentFor(input: AccountEmail): EmailContent {
         : `Код действует ${expiresInMinutes} ${count === 'one' ? 'минуту' : count === 'few' ? 'минуты' : 'минут'}`;
       const warning = en ? 'Never share this code with anyone.' : 'Никому не сообщайте код.';
       const verification = input.kind === 'verify-email';
+      const label = verification
+        ? (en ? 'Verification code' : 'Код подтверждения')
+        : (en ? 'Password reset code' : 'Код для сброса пароля');
+      const hint = en
+        ? 'Copy the six digits and choose “Paste” on DuoChess.'
+        : 'Скопируйте шесть цифр и нажмите «Вставить» на сайте.';
       const copy = verification ? {
         subject: en ? 'Your DuoChess verification code' : 'Код подтверждения почты в DuoChess',
         title: en ? 'Verify your email' : 'Подтвердите почту',
         intro: en
-          ? 'Enter this code in DuoChess. Once verified, you can use your email to sign in and reset your password.'
-          : 'Введите код на сайте DuoChess. После подтверждения вы сможете входить по почте и восстанавливать пароль.',
+          ? 'Enter this one-time code on DuoChess to verify your email.'
+          : 'Введите одноразовый код на сайте DuoChess, чтобы подтвердить адрес почты.',
         note: en
           ? 'If you didn’t add this address to DuoChess, you can ignore this email.'
           : 'Если вы не добавляли почту, просто удалите это письмо.',
@@ -43,13 +49,13 @@ function contentFor(input: AccountEmail): EmailContent {
         subject: en ? 'Your DuoChess password reset code' : 'Код для сброса пароля в DuoChess',
         title: en ? 'Reset your password' : 'Сброс пароля',
         intro: en
-          ? 'Enter this code in DuoChess to set a new password.'
-          : 'Введите код на сайте DuoChess, чтобы задать новый пароль.',
+          ? 'Enter this one-time code on DuoChess to set a new password.'
+          : 'Введите одноразовый код на сайте DuoChess, чтобы задать новый пароль.',
         note: en
           ? 'If you didn’t request a reset, ignore this email. Your password won’t change.'
           : 'Если вы не запрашивали сброс, удалите письмо. Ваш пароль останется прежним.',
       };
-      return { ...copy, preview: `${expiry}. ${warning}`, warning, focus: { code, expiry } };
+      return { ...copy, preview: warning, warning, focus: { label, code, expiry, hint } };
     }
     case 'email-verified':
       return {
@@ -95,10 +101,12 @@ export function renderAccountEmail(input: AccountEmail) {
   const footer = locale === 'en' ? 'This inbox isn’t monitored.' : 'На это письмо не нужно отвечать.';
   const copy = contentFor(input);
   const { focus } = copy;
-  const main = 'code' in focus ? `${focus.code}\n${focus.expiry}`
-    : 'action' in focus ? `${focus.action} — ${home}` : focus.detail;
+  // Keep the label and uninterrupted digits together, before any other numbers.
+  const body = 'code' in focus
+    ? [`${focus.label}\n${focus.code}\n${focus.expiry}`, copy.intro, focus.hint]
+    : [copy.title, copy.intro, 'action' in focus ? `${focus.action} — ${home}` : focus.detail];
   const text = [
-    copy.title, copy.intro, main, copy.warning, copy.note,
+    ...body, copy.warning, copy.note,
     'action' in focus ? footer : `${home}\n${footer}`,
   ].filter(Boolean).join('\n\n');
 

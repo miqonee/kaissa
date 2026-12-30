@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { ARMAGEDDON_MS, boardColor, currentBoards } from 'shared';
+import { boardColor, clashTimeControl, currentBoards } from 'shared';
 import type { ClashBoard, ClashBoardId, ClashState, EndReason, PieceType, TimeControl } from 'shared';
 import { TeamGame } from './teamGame.js';
 import { clockOnMove, clockSnapshot, initClock, startClockFor, type ClockState } from './clock.js';
@@ -7,7 +7,7 @@ import { clockOnMove, clockSnapshot, initClock, startClockFor, type ClockState }
 type Team = 1 | 2;
 type Player = { uid: number; team: number; boardIndex: number };
 type Move = { from: string; to: string; promotion?: PieceType };
-type Result = { result: '1-0' | '0-1'; reason: EndReason; board: number };
+type Result = { result: '1-0' | '0-1' | '1/2-1/2'; reason: EndReason; board: number };
 type Persist = (fen: string, clocks: [number, number] | null) => Promise<void>;
 type Table = { engine: TeamGame; clock: ClockState | null; info: ClashBoard };
 
@@ -31,7 +31,7 @@ function winner(board: ClashBoard): Team | null {
   return board.outcome === 'w' ? board.whiteTeam : board.whiteTeam === 1 ? 2 : 1;
 }
 
-// Board IDs never repeat, including when Armageddon skips the singles final.
+// Board IDs never repeat, even when two draws skip the singles final.
 // Participants keep their original team and seat throughout the match.
 export class DuoClash {
   private tables: Table[] = [];
@@ -53,8 +53,8 @@ export class DuoClash {
     const engine = new TeamGame();
     const white = players.filter(p => p.team === whiteTeam).map(p => p.uid);
     const black = players.filter(p => p.team !== whiteTeam).map(p => p.uid);
-    const base = id === 3 ? { ...initClock(ARMAGEDDON_MS.w, 0), blackMs: ARMAGEDDON_MS.b }
-      : this.tc.kind === 'clock' ? initClock(this.tc.baseMin * 60_000, this.tc.incSec * 1000) : null;
+    const tc = clashTimeControl(id, this.tc);
+    const base = tc.kind === 'clock' ? initClock(tc.baseMin * 60_000, tc.incSec * 1000) : null;
     const clock = base && startClockFor(base, 'w', now);
     this.tables.push({ engine, clock, info: {
       id, white, black, whiteTeam, fen: engine.fen(), turn: 'w', mover: white[0],
@@ -84,8 +84,8 @@ export class DuoClash {
       this.result = { result: t === 1 ? '1-0' : '0-1', reason, board: b.id };
     };
     if (b.id === 3) {
-      // Keep the drawn board result in history, but award the match to Black.
-      finish(team ?? (b.whiteTeam === 1 ? 2 : 1));
+      if (team) finish(team);
+      else this.result = { result: '1/2-1/2', reason, board: b.id };
       return;
     }
     if (b.id === 2) {
@@ -102,7 +102,7 @@ export class DuoClash {
         return;
       }
     }
-    this.stage = 'armageddon';
+    this.stage = 'team-final';
     this.start(3, this.players, this.drawWhite(), now);
   }
 

@@ -338,7 +338,7 @@
   "/rules/duo-clash": {
     "ru": {
       "title": "Duo Clash — командные шахматы на двух досках | DuoChess",
-      "description": "Правила Duo Clash для четырёх игроков. Две одновременные партии, финал 1×1 с подсказками напарников и командный Армагеддон при ничьей.",
+      "description": "Правила Duo Clash для четырёх игроков. Две одновременные партии, финал 1×1 с подсказками напарников и классический 2×2 с контролем 5+0 при ничьей.",
       "heading": "Правила Duo Clash",
       "intro": "У каждой команды по два игрока. Сначала каждый играет свою партию 1×1. У досок отдельные часы, взятые фигуры остаются вне игры. Матч сохраняется в истории без изменения рейтинга.",
       "sections": [
@@ -356,17 +356,17 @@
           ]
         },
         {
-          "heading": "Армагеддон 2×2",
+          "heading": "Классический 2×2 · 5+0",
           "paragraphs": [
             "После двух ничьих в первом раунде или ничьей в финале все четверо играют решающую партию на одной доске. Напарники по очереди ходят за свой цвет. Assist выключен.",
-            "Цвета определяет жребий. У белых три минуты, у чёрных две, без добавления. Белым нужна победа. Чёрные выигрывают матч и при победе, и при ничьей."
+            "Цвета определяет жребий. У каждой команды по 5 минут без добавления. Победитель этой партии выигрывает матч. Если партия заканчивается вничью, весь матч завершается вничью."
           ]
         }
       ]
     },
     "en": {
       "title": "Duo Clash rules for teams of two | DuoChess",
-      "description": "Play two games at once, reach a singles final with private arrows from your partner and settle drawn rounds in team Armageddon.",
+      "description": "Play two games at once, reach a singles final with private arrows from your partner and play a classic 5+0 team game after two draws or a drawn final.",
       "heading": "Duo Clash rules",
       "intro": "Two teams of two play simultaneous singles games. Each board has its own clock. Captured pieces stay out of play. The match goes into your history without affecting your rating.",
       "sections": [
@@ -384,10 +384,10 @@
           ]
         },
         {
-          "heading": "Team Armageddon",
+          "heading": "Classic 2×2 · 5+0",
           "paragraphs": [
             "Two drawn games in the opening round or a drawn final bring all four players back to one board. Teammates alternate moves for their side. Assist is off.",
-            "Colours are random. White gets three minutes and Black gets two with no increment. White must win. A draw wins the match for Black."
+            "Colours are random. Each team gets five minutes with no increment. The winning team wins the match. If this game ends in a draw, the match is drawn."
           ]
         }
       ]

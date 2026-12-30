@@ -272,7 +272,7 @@ export class GamesManager {
       if (this.botTimers.has(key) || this.botPending.has(key)) continue;
       const clashBoard = state.clash && currentBoards(state.clash)[b];
       const colorIndex = state.turns[b] === 'w' ? 0 : 1;
-      const timed = g.timeControl.kind === 'clock' || clashBoard?.id === 3;
+      const timed = clashBoard ? !!clashBoard.clocks : g.timeControl.kind === 'clock';
       const remaining = timed ? state.clocks[b][colorIndex] : undefined;
       const teamGame = g.engine instanceof TeamGame ? g.engine : null;
       const history = teamGame?.chess.history({ verbose: true }) ?? [];
@@ -1243,7 +1243,7 @@ export class GamesManager {
         ratingKind: g.ratingKind, savingResult: Boolean(g.pendingFinish), endBoardIndex: g.endBoardIndex,
         status: g.status, result: g.result, reason: g.reason, timeControl: g.timeControl,
         participants: g.participants.map(toParticipantInfo), moveNumber: g.ply, startedAt: g.startedAt,
-        chat: g.chat.slice(-50), clash, assist: running && clash.stage !== 'armageddon', pockets: null,
+        chat: g.chat.slice(-50), clash, assist: running && clash.stage !== 'team-final', pockets: null,
         fens: boards.map(b => b.fen), turns: boards.map(b => b.turn),
         clocks: boards.map(b => b.clocks ?? [0, 0]), clocksActive: boards.map(b => running ? b.active : null),
         turnUserIds: boards.map(b => running ? b.mover ?? 0 : 0),

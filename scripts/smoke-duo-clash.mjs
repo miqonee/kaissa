@@ -128,15 +128,19 @@ try {
     }
   }
   await draw(2);
-  assert.equal(state.clash.stage, 'armageddon');
+  assert.equal(state.clash.stage, 'team-final');
   assert.equal(state.assist, false);
   assert.equal(state.clash.boards[3].black.length, 2);
-  assert.equal(state.clash.boards[3].clocks[1], 120000);
-  const blackWins = state.clash.boards[3].whiteTeam === 1 ? '0-1' : '1-0';
+  const [whiteMs, blackMs] = state.clash.boards[3].clocks;
+  assert(whiteMs > 295000 && whiteMs <= 300000);
+  assert.equal(blackMs, 300000);
+  const ended = event(helper, 'game:end', s => s.gameId === gameId);
   await draw(3);
   assert.equal(state.status, 'finished');
-  assert.equal(state.result, blackWins);
+  assert.equal(state.result, '1/2-1/2');
+  assert.equal((await ended).result, '1/2-1/2');
   const archive = await api('/api/games/' + gameId, users[0]);
+  assert.equal(archive.body.game.result, '1/2-1/2');
   assert.deepEqual(archive.body.clash, state.clash);
   assert.equal(archive.body.moves.length, 16);
   assert.equal(archive.body.clash.boards[3].outcome,'draw');
@@ -145,7 +149,7 @@ try {
   const empty = event(helper,'game:viewers', v => v.count === 0);
   viewer.emit('game:leave',gameId);
   await empty;
-  console.log('OK Duo Clash · two boards, private Assist, spectators, admin, final, Armageddon, archive');
+  console.log('OK Duo Clash · two boards, private Assist, spectators, admin, final, 5+0 team draw, archive');
 } finally {
   for (const socket of sockets) socket.disconnect();
   await db.$disconnect();

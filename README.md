@@ -14,7 +14,7 @@ In Bughouse, the knight you capture on one board becomes a piece your partner ca
 | --- | --- |
 | [Bughouse](https://duochess.ru/rules/bughouse?lang=en) | Four players, two boards and a single team result. Captures supply your partner, who plays the opposite colour. |
 | [Alternating 2v2](https://duochess.ru/rules/duo?lang=en) | One standard board. You share a colour with your partner and take turns making that side’s moves. |
-| [Duo Clash](https://duochess.ru/rules/duo-clash?lang=en) | Two simultaneous singles games. If the teams split the wins, the winners play a final. Two draws or a drawn final trigger team Armageddon. Matches are unrated. |
+| [Duo Clash](https://duochess.ru/rules/duo-clash?lang=en) | Two simultaneous singles games. If the teams split the wins, the winners play a final. After two draws or a drawn final, all four play classic 2×2 at 5+0. A draw in that game means the match is drawn. Matches are unrated. |
 | [Double chess](https://duochess.ru/rules/double?lang=en) | Four armies on one 16×8 board. You each command your own pieces; an ally can help defend your king. |
 | [Crazyhouse](https://duochess.ru/rules/crazyhouse?lang=en) | Play 1v1 with your own pocket, or 2v2 with alternating partners and one pocket per team. |
 | [Three-player](https://duochess.ru/play/three-player?lang=en) and [four-player](https://duochess.ru/play/four-player?lang=en) | Every player for themselves: a 96-cell hexagonal board for three, or a cross-shaped board for four. |

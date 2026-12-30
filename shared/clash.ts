@@ -1,8 +1,12 @@
-import type { EndReason } from './index.js';
+import type { EndReason, TimeControl } from './index.js';
 
-export const ARMAGEDDON_MS = { w: 180_000, b: 120_000 };
 export type ClashBoardId = 0 | 1 | 2 | 3;
-export type ClashStage = 'duels' | 'final' | 'armageddon';
+export type ClashStage = 'duels' | 'final' | 'team-final';
+// The last game always has a shared five-minute clock per team, even in an untimed match.
+export function clashTimeControl(board: ClashBoardId, opening: TimeControl): TimeControl {
+  return board === 3 ? { kind: 'clock', baseMin: 5, incSec: 0 } : opening;
+}
+
 export interface ClashBoard {
   id: ClashBoardId;
   // Sides are independent of the team that has white in the first game.
@@ -31,7 +35,7 @@ export function boardColor(board: ClashBoard, uid: number) {
   return board.white.includes(uid) ? 'w' : board.black.includes(uid) ? 'b' : null;
 }
 export function clashAssistBoard(state: ClashState, uid: number, partnerId: number) {
-  if (state.stage === 'armageddon') return;
+  if (state.stage === 'team-final') return;
   const board = currentBoards(state).find(b => !b.outcome && boardColor(b, partnerId));
   if (!board || boardColor(board, uid)) return;
   const own = state.boards.slice(0, 2).find(b => boardColor(b, uid));

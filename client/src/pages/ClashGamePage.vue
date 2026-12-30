@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
-  boardColor, clashAssistBoard, currentBoards, getBotPersonality, timeControlLabel,
+  boardColor, clashAssistBoard, clashTimeControl, currentBoards, getBotPersonality, timeControlLabel,
   type ChatMessage, type ClashBoard, type GameState, type PieceType, type ServerToClientEvents,
 } from 'shared';
 import { getSocket, onSocketResync } from '../api/socket';
@@ -60,6 +60,7 @@ const score = computed(() => {
 });
 const winner = computed(() => state.value.result === '1-0' ? 1 : state.value.result === '0-1' ? 2 : 0);
 const endTitle = computed(() => {
+  if (state.value.result === '1/2-1/2') return en.value ? 'Match drawn' : 'Матч завершился вничью';
   if (!winner.value) return en.value ? 'Match cancelled' : 'Матч отменён';
   if (!me.value) return (en.value ? 'Winning team ' : 'Победила команда ') + winner.value;
   if (winner.value === me.value.team) return en.value ? 'Your team won' : 'Ваша команда победила';
@@ -76,7 +77,7 @@ const now = ref(Date.now());
 const firstMove = computed(() => active.value && !state.value.moveNumber && bothPlaying.value ?
   Math.max(0, 30 - Math.floor((now.value - state.value.startedAt) / 1000)) : 0);
 function title(b: ClashBoard) {
-  if (b.id === 3) return en.value ? 'Armageddon 2×2' : 'Армагеддон 2×2';
+  if (b.id === 3) return en.value ? 'Classic 2×2' : 'Классический 2×2';
   if (b.id === 2) return en.value ? 'Final 1×1' : 'Финал 1×1';
   return (en.value ? 'Board ' : 'Доска ') + (b.id+1);
 }
@@ -139,7 +140,7 @@ onBeforeUnmount(() => {
     <header class="panel clash-header">
       <router-link to="/" :aria-label="en ? 'Lobby' : 'К столам'"><AppIcon name="arrow-left" /></router-link>
       <strong>Duo Clash</strong>
-      <span class="badge">{{ timeControlLabel(state.timeControl) }}</span>
+      <span class="badge">{{ timeControlLabel(clashTimeControl(focused.id, state.timeControl)) }}</span>
       <router-link class="rules" to="/rules/duo-clash" target="_blank" :aria-label="en ? 'Rules' : 'Правила'"><AppIcon name="book-open" /></router-link>
       <div class="score">
         {{ me ? (en ? 'Us' : 'Мы') : (en ? 'Team 1' : 'Команда 1') }}
@@ -149,18 +150,17 @@ onBeforeUnmount(() => {
     </header>
     <div v-if="finished" class="summary panel" :class="{ lost:winner && me && me.team !== winner }" role="status">
       <strong>{{ endTitle }}</strong>
-      <span v-if="clash.stage === 'armageddon' && tables[0].outcome === 'draw'">{{ en ? 'Draw in Armageddon. Black wins.' : 'В Армагеддоне ничья. Победа у чёрных.' }}</span>
       <router-link to="/?mode=duo-clash">{{ en ? 'Play again' : 'Сыграть ещё' }}</router-link>
     </div>
     <p v-else-if="state.savingResult" role="status">{{ en ? 'Saving result…' : 'Сохраняем результат…' }}</p>
     <p v-else-if="firstMove" class="notice">{{ en ? 'First move in' : 'На первый ход' }} {{ firstMove }} {{ en ? 's' : 'с' }}</p>
-    <div v-if="clash.stage === 'armageddon' && !finished" class="notice panel">
+    <div v-if="clash.stage === 'team-final' && active" class="notice panel">
       <strong>{{ en ? 'All four are back' : 'Снова играют все четверо' }}</strong>
-      {{ en ? 'White 3:00, Black 2:00. Alternate moves. A draw wins for Black.' : 'Белые 3:00, чёрные 2:00. Ходите по очереди. Ничья в пользу чёрных.' }}
+      {{ en ? '5+0 per team. Alternate moves. A draw ends the match in a draw.' : 'По 5 минут на команду без добавления. Ходите по очереди. Ничья на доске означает ничью в матче.' }}
     </div>
     <div v-if="helper && active" class="notice">
       <strong>{{ en ? 'You are helping' : 'Вы помогаете' }} {{ partner?.username }}</strong>
-      {{ en ? 'Stay in the match. All four play in Armageddon.' : 'Оставайтесь в матче. В Армагеддоне снова играют все четверо.' }}
+      {{ en ? 'Stay in the match. All four players return for a possible 2×2 game.' : 'Оставайтесь в матче. В партии 2×2 снова играют все четверо.' }}
     </div>
     <div v-if="message" role="alert">{{ message }}</div>
     <div class="arena" :class="{ pair, overview, split:pair && !bothPlaying }">

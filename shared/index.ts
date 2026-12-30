@@ -67,6 +67,16 @@ export type Pocket = Record<PieceType, number>;
 
 // ---------- REST-модели ----------
 
+// Private account endpoints only. Never include these in PublicUser.
+export const EMAIL_CODE_MINUTES = 10;
+export const EMAIL_RESEND_SECONDS = 60;
+export const EMAIL_CODE_ATTEMPTS = 5;
+export type VerificationStatus = 'sent' | 'limited' | 'unavailable';
+export interface PrivateEmail {
+  masked: string | null;
+  pending: { email: string; retryAfter: number } | null;
+}
+
 export interface PublicUser {
   isGuest?: boolean;
   modeRatings?: ModeRating[];

@@ -16,6 +16,7 @@ import { BASE_CANONICAL_DOMAIN, usePageSeo } from "../composables/useSeo";
 import { isMuted, toggleSound } from "../audio/sounds";
 import { useSettingsStore, type AnimationMode, type AutoQueenMode } from "../stores/settings";
 import FeedbackLink from "../components/FeedbackLink.vue";
+import AccountEmailPanel from "../components/AccountEmailPanel.vue";
 import ModeTabs from "../components/ModeTabs.vue";
 import MatchCard from "../components/MatchCard.vue";
 import GameReplayModal from "../components/GameReplayModal.vue";
@@ -157,6 +158,10 @@ const sparkPath = computed(() => {
       <FeedbackLink v-if="auth.user && !auth.user.isGuest && !auth.user.isBot && auth.user.id === profile?.user.id"
         :key="auth.user.id" :player-id="auth.user.id" class="profile-feedback" />
     </header>
+    <AccountEmailPanel
+      v-if="auth.user && !auth.user.isGuest && !auth.user.isBot && auth.user.id === profile?.user.id && route.params.username === auth.user.username"
+      :key="auth.user.id" :player-id="auth.user.id"
+    />
     <section class="panel">
       <ModeTabs v-model="mode" />
       <div v-if="loading" class="empty" role="status">

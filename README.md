@@ -80,6 +80,18 @@ npm run dev:client
 
 Open [http://localhost:5173](http://localhost:5173). Vite forwards `/api` and Socket.IO to the server. For local profile-page HTML, also build the client with `npm run build -w client`.
 
+### DuoChess account emails
+
+Registration and guest upgrades require a username and password. Players may verify an email at signup or later in **Profile → Email and security**. Only verified addresses work for sign-in and password recovery. A change requires the current password and verification of the new address. The previous address remains active until confirmation. Resetting the password revokes all existing sessions.
+
+Connect the application server to the private Maddy network. The defaults in [.env.example](.env.example) use `duochess-smtp:2525` with mandatory STARTTLS. Configure `MADDY_SMTP_PASSWORD` and `MADDY_TLS_CERT_B64` (Base64 of the public TLS certificate) on the server. Match `MADDY_SMTP_USER` to the submission account and `MADDY_TLS_SERVERNAME` to the certificate name. Update the trusted certificate when rotating a self-signed certificate. Username registration and sign-in still work without mail configuration.
+
+Migration `20261230120000_account_email` isolates verified addresses from public player data. Six-digit codes expire in 10 minutes, allow five attempts and are replaced on resend. Each purpose allows one send per address per minute and five per address and account per hour. Only the code HMAC is stored. Recovery requests return the same response for known and unknown addresses. Run `DUOCHESS_EMAIL_INTEGRATION=1 npm run test -w server -- account-access.test.ts` against a migrated local test database to test with mail captured in memory.
+
+After `npm ci`, run `npm run preview:emails` and open `dist/mail/index.html`. Switch language, screen width and theme, hide the image or inspect the plain text. The preview uses sample codes, runs without a database and sends no mail.
+
+[renderAccountEmail](server/src/mail/accountEmail.ts) renders English and Russian email. The [delivery module](server/src/mail/delivery.ts) submits both HTML and plain text with inline artwork to Maddy.
+
 ### Checks
 
 ```sh

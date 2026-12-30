@@ -36,10 +36,55 @@ model User {
   collection     PlayerCollection?
   collectionUsage CollectionUsage[]
   guestOffer     GuestOffer?
+  accountEmail   AccountEmail?
+  emailCodes     EmailCode[]
+  emailSends     EmailSend[]
 
   @@index([rating])
   @@index([isBot])
   @@index([isGuest, lastSeenAt])
+}
+
+// Kept separate from public player data. Only a verified address gets a binding.
+model AccountEmail {
+  userId     Int      @id
+  email      String   @unique
+  verifiedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum EmailPurpose {
+  verify
+  reset
+}
+
+model EmailCode {
+  userId         Int
+  purpose        EmailPurpose
+  email          String
+  sessionVersion Int
+  digest         String
+  attempts       Int          @default(0)
+  issuedAt       DateTime
+  expiresAt      DateTime
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, purpose])
+  @@index([expiresAt])
+}
+
+// Short-lived throttling history survives resends, code consumption and restarts.
+model EmailSend {
+  id        Int          @id @default(autoincrement())
+  userId    Int
+  recipient String
+  purpose   EmailPurpose
+  createdAt DateTime
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([recipient, purpose, createdAt])
+  @@index([userId, purpose, createdAt])
+  @@index([createdAt])
 }
 
 model RatingHistory {

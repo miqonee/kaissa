@@ -8,6 +8,8 @@ import { env } from './env.js';
 import { prisma } from './prisma.js';
 import { register, login, logout, me, guest, claim } from './auth/auth.js';
 import { requireAuth } from './auth/auth.js';
+import { emailRouter } from './auth/emailRouter.js';
+import { cleanEmailData } from './auth/emailCodes.js';
 import { adminRouter, promoteConfiguredAdmins } from './admin/adminRouter.js';
 import { feedbackRouter } from './feedback/router.js';
 import { startCollectionBackfill } from './collection/backfill.js';
@@ -88,6 +90,8 @@ async function main(): Promise<void> {
 
   app.post('/api/auth/guest', authLimiter, asyncRoute(guest));
   app.post('/api/auth/claim', authLimiter, asyncRoute(claim));
+  const emailLimiter = createRateLimiter(60_000, 15, 'Слишком много попыток. Подождите минуту.');
+  app.use('/api/auth', (req, res, next) => req.method === 'POST' ? emailLimiter(req, res, next) : next(), emailRouter);
 
   // REST
   app.use('/api/lobbies', lobbyRouter);
@@ -141,6 +145,9 @@ async function main(): Promise<void> {
   const cleanGuests = () => cleanupExpiredGuests([...presence.onlineUids(), ...lobbies.memberIds()])
     .catch(error => console.error('[guest-cleanup]', error));
   void cleanGuests();
+  const cleanMail = () => cleanEmailData().catch(() => console.warn('[mail] Cleanup failed'));
+  void cleanMail();
+  setInterval(cleanMail, 15 * 60_000).unref();
   setInterval(() => { void cleanGuests(); }, 24 * 60 * 60 * 1000).unref();
   if (env.demoEnabled) demoShowcase.start(gamesManager);
 

@@ -38,6 +38,8 @@ jobs:
       - name: Shuffled chess public pages
         run: bash scripts/smoke-nginx-shuffled-seo.sh
       - run: npm run migrate:deploy -w server
+      - name: Account confirmation and password recovery with local PostgreSQL
+        run: DUOCHESS_EMAIL_INTEGRATION=1 npm run test -w server -- account-access.test.ts
       - name: Integration tests
         run: |
           NODE_ENV=test node server/dist/index.js > /tmp/kaissa-server.log 2>&1 &

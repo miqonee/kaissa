@@ -14,6 +14,7 @@ import { prisma } from "../prisma.js";
 
 import { collect } from '../collection/service.js';
 import { touchGuest } from './guestCleanup.js';
+import { normalizeEmail, signupVerification, validPassword } from './emailCodes.js';
 
 const COOKIE_NAME = "kaissa_token";
 const TOKEN_TTL_S = 60 * 60 * 24 * 30;
@@ -32,19 +33,18 @@ export interface JwtPayload {
 
 function credentials(
   body: unknown,
-): { name: string; password: string } | string {
-  const { username, password } = (body ?? {}) as Record<string, unknown>;
+): { name: string; password: string; email: string | null } | string {
+  const { username, password, email } = (body ?? {}) as Record<string, unknown>;
   const name = typeof username === "string" ? username.trim() : "";
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{1,28}[a-zA-Z0-9]$/.test(name))
     return "Ник: 3–30 символов, латиница, цифры, дефис, точка или подчёркивание";
   if (/^guest_/i.test(name)) return "Префикс Guest_ зарезервирован для гостей";
-  if (
-    typeof password !== "string" ||
-    password.length < 8 ||
-    Buffer.byteLength(password, "utf8") > 72
-  )
+  if (!validPassword(password))
     return "Пароль: от 8 символов, не более 72 байт";
-  return { name, password };
+  const optional = email == null || (typeof email === 'string' && !email.trim());
+  const address = optional ? null : normalizeEmail(email);
+  if (!optional && !address) return 'Проверьте адрес электронной почты';
+  return { name, password, email: address };
 }
 
 export async function register(req: Request, res: Response): Promise<void> {
@@ -75,7 +75,8 @@ export async function register(req: Request, res: Response): Promise<void> {
       },
     });
     issue(res, user.id, user.username, user.sessionVersion);
-    res.status(201).json({ user: toPublic(user) });
+    const verification = await signupVerification(user, parsed.email, req.body.locale === 'en' ? 'en' : 'ru');
+    res.status(201).json({ user: toPublic(user), ...verification });
   } catch (e) {
     if (isConflict(e)) {
       res.status(409).json({ error: "Это имя уже занято" });
@@ -157,7 +158,8 @@ export async function claim(req: Request, res: Response): Promise<void> {
     void collect(user.id).catch(() => console.warn('[collection] Will retry after registration'));
     authEvents.emit("changed", user.id, user.username);
     issue(res, user.id, user.username, user.sessionVersion);
-    res.json({ user: toPublic(user) });
+    const verification = await signupVerification(user, parsed.email, req.body.locale === 'en' ? 'en' : 'ru');
+    res.json({ user: toPublic(user), ...verification });
   } catch (e) {
     if (isConflict(e) || (e instanceof Error && e.message === "NAME_TAKEN")) {
       res.status(409).json({ error: "Это имя уже занято" });
@@ -180,22 +182,24 @@ function isConflict(e: unknown): boolean {
   );
 }
 
+// An unknown email should still incur the same bcrypt work as a wrong password.
+const fallbackHash = bcrypt.hashSync(randomBytes(24).toString('hex'), 10);
+
 export async function login(req: Request, res: Response): Promise<void> {
   const name = String(req.body?.username ?? "").trim();
   const password = req.body?.password;
-  const user = await prisma.user.findUnique({
-    where: { username: name, isArchived: false },
-    include: { modeRatings: true },
-  });
-  if (
-    !user ||
-    user.isGuest ||
-    !user.passwordHash ||
-    typeof password !== "string" ||
-    Buffer.byteLength(password) > 72 ||
-    !(await bcrypt.compare(password, user.passwordHash))
-  ) {
-    res.status(401).json({ error: "Неверное имя или пароль" });
+  const email = normalizeEmail(name);
+  const user = email
+    ? (await prisma.accountEmail.findUnique({
+        where: { email }, select: { user: { include: { modeRatings: true } } },
+      }))?.user
+    : await prisma.user.findUnique({
+        where: { username: name, isArchived: false }, include: { modeRatings: true },
+      });
+  const valid = typeof password === "string" && Buffer.byteLength(password) <= 72 &&
+    await bcrypt.compare(password, user?.passwordHash || fallbackHash);
+  if (!valid || !user?.passwordHash || user.isGuest || user.isBot || user.isArchived) {
+    res.status(401).json({ error: "Неверный ник, почта или пароль" });
     return;
   }
   issue(res, user.id, user.username, user.sessionVersion);

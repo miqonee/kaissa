@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import type { PublicUser } from "shared";
+import type { PublicUser, VerificationStatus } from "shared";
 import { api, ApiError } from "../api/rest";
 import { resetSocket } from "../api/socket";
 import { trackGoal } from "../utils/analytics";
@@ -78,11 +78,12 @@ export const useAuthStore = defineStore("auth", {
       this.user = res.user;
       this.checked = true;
     },
-    async register(username: string, password: string) {
+    async register(username: string, password: string, email = '', locale: 'ru' | 'en' = 'ru') {
       if (!this.checked && !await this.check()) throw new ApiError("Не удалось проверить сессию. Попробуйте ещё раз");
       const guest = this.user?.isGuest ? this.user.id : null;
       const url = guest ? "/api/auth/claim" : "/api/auth/register";
-      const res = await api.post<{ user: PublicUser }>(url, { username, password }, guest ?? undefined);
+      const body = email.trim() ? { username, password, email: email.trim(), locale } : { username, password };
+      const res = await api.post<{ user: PublicUser; verification?: VerificationStatus }>(url, body, guest ?? undefined);
       resetSocket();
       sessionChecks.delete(this);
       this.checking = false;
@@ -90,6 +91,7 @@ export const useAuthStore = defineStore("auth", {
       this.user = res.user;
       this.checked = true;
       trackGoal("registration_completed");
+      return res.verification;
     },
     async logout(locale: 'ru' | 'en' = 'ru') {
       await api.post("/api/auth/logout", {});

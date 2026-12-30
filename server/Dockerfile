@@ -34,6 +34,7 @@ RUN npm install --omit=dev
 COPY --from=backend-build /app/server/node_modules/.prisma ./node_modules/.prisma
 COPY --from=backend-build /app/server/node_modules/@prisma ./node_modules/@prisma
 COPY server/prisma ./prisma
+COPY server/assets ./assets
 COPY --from=backend-build /app/server/dist ./dist
 
 COPY --from=profile-client /app/client/dist /app/client/dist

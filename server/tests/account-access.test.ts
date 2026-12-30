@@ -109,6 +109,72 @@ describe.runIf(process.env.DUOCHESS_EMAIL_INTEGRATION === '1')('account access w
     expect((await call('/email', undefined, user.cookie)).data.pending).toBeNull();
   });
 
+  it('changes a password without mail, renewing just the requesting browser and rejecting the old password', async () => {
+    const { cookie, data: { user } } = await registerPlayer();
+    const other = await signin(user.username);
+    const change = { currentPassword: password, newPassword: 'a-new-passphrase' };
+    const calls = vi.mocked(deliver).mock.calls.length;
+    vi.mocked(mailConfigured).mockReturnValue(false);
+    try {
+      const changed = await call('/password/change', change, cookie, user.id);
+      expect(changed.status).toBe(200);
+      expect(changed.data).toEqual({ ok: true });
+      expect(changed.cookie).toMatch(/^kaissa_token=.+/);
+      expect((await call('/me', undefined, changed.cookie)).data.user.id).toBe(user.id);
+      for (const old of [cookie, other.cookie]) expect((await call('/me', undefined, old)).status).toBe(401);
+      expect((await signin(user.username)).status).toBe(401);
+      expect((await signin(user.username, change.newPassword)).data.user.id).toBe(user.id);
+      expect(deliver).toHaveBeenCalledTimes(calls);
+    } finally { vi.mocked(mailConfigured).mockReturnValue(true); }
+  });
+
+  it('requires a current owner session, matching player, correct password and a valid different password', async () => {
+    const { cookie, data: { user } } = await registerPlayer();
+    const path = '/password/change';
+    const body = { currentPassword: password, newPassword: 'a-new-passphrase' };
+    expect((await call(path, body)).status).toBe(401);
+    expect((await call(path, body, (await call('/guest', {})).cookie)).status).toBe(401);
+    expect((await call(path, body, cookie, user.id + 1)).status).toBe(409);
+    for (const currentPassword of [undefined, 'incorrect', 'x'.repeat(73)]) {
+      expect((await call(path, { ...body, currentPassword }, cookie)).status).toBe(403);
+    }
+    for (const newPassword of [undefined, 'short', 'я'.repeat(37), password]) {
+      expect((await call(path, { ...body, newPassword }, cookie)).status).toBe(400);
+    }
+    expect((await call('/me', undefined, cookie)).data.user.id).toBe(user.id);
+    expect((await signin(user.username)).status).toBe(200);
+  });
+
+  it('invalidates both kinds of codes and notifies only the verified address, even when delivery fails', async () => {
+    const email = address(), pending = address();
+    const { cookie, data: { user } } = await registerPlayer(email);
+    expect((await call('/email/verify', { email, code: latest(email) }, cookie)).status).toBe(200);
+    expect((await call('/email/request', { email: pending, password }, cookie)).status).toBe(200);
+    await call('/password/request', { email });
+    await vi.waitFor(() => expect(latest(email, 'reset-password')).toHaveLength(6));
+    const body = { currentPassword: password, newPassword: 'replacement-password', locale: 'en' };
+    vi.mocked(deliver).mockResolvedValueOnce(false);
+    const result = await call('/password/change', body, cookie, user.id);
+    expect(result.status).toBe(200);
+    expect(deliver).toHaveBeenLastCalledWith(email, { kind: 'password-changed', changedAt: expect.any(Date), locale: 'en' });
+    expect(await prisma.emailCode.count({ where: { userId: user.id } })).toBe(0);
+    expect((await call('/email/verify', { email: pending, code: latest(pending) }, result.cookie)).status).toBe(400);
+    expect((await call('/password/reset', { email, code: latest(email, 'reset-password'), password })).status).toBe(400);
+    expect((await signin(email, body.newPassword)).status).toBe(200);
+  });
+
+  it('allows just one concurrent change with the same session and current password', async () => {
+    const { cookie, data: { user } } = await registerPlayer();
+    const changes = ['first-password', 'second-password'];
+    const results = await Promise.all(changes.map(newPassword =>
+      call('/password/change', { currentPassword: password, newPassword }, cookie, user.id)));
+    const winner = results.findIndex(r => r.status === 200);
+    expect(winner).toBeGreaterThanOrEqual(0);
+    expect([401, 409]).toContain(results[1 - winner].status);
+    expect((await call('/me', undefined, results[winner].cookie)).data.user.id).toBe(user.id);
+    expect((await signin(user.username, changes[winner])).status).toBe(200);
+  });
+
   it('keeps email private, binds once, and invalidates every session after a one-use reset', async () => {
     const email = address();
     const { cookie, data } = await registerPlayer(email.toUpperCase());

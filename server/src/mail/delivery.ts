@@ -2,7 +2,7 @@ import { X509Certificate } from 'node:crypto';
 import { createTransport } from 'nodemailer';
 import { renderAccountEmail, type AccountEmail } from './accountEmail.js';
 
-function transport() {
+export function createMailTransport() {
   const {
     MADDY_SMTP_HOST: host = 'duochess-smtp',
     MADDY_SMTP_PORT: port = '2525',
@@ -11,7 +11,9 @@ function transport() {
     MADDY_TLS_CERT_B64: certificate,
     MADDY_TLS_SERVERNAME: servername = 'mail.duochess.ru',
   } = process.env;
-  if (!pass || !certificate || !servername) throw new Error('Missing Maddy configuration');
+  if (!host || !user || !pass || !certificate || !servername || !Number.isInteger(Number(port)) || Number(port) < 1 || Number(port) > 65535) {
+    throw new Error('Invalid Maddy configuration');
+  }
   const ca = new X509Certificate(Buffer.from(certificate, 'base64')).toString();
   return createTransport({
     host, port: Number(port), secure: false, requireTLS: true,
@@ -22,10 +24,10 @@ function transport() {
   });
 }
 
-let smtp: ReturnType<typeof transport> | undefined;
+let smtp: ReturnType<typeof createMailTransport> | undefined;
 export function mailConfigured() {
   try {
-    smtp ??= transport();
+    smtp ??= createMailTransport();
     return true;
   } catch {
     return false;
@@ -36,7 +38,7 @@ export function mailConfigured() {
 export async function deliver(email: string, input: AccountEmail): Promise<boolean> {
   let deadline: NodeJS.Timeout | undefined;
   try {
-    smtp ??= transport();
+    smtp ??= createMailTransport();
     return await Promise.race([
       smtp.sendMail({ ...renderAccountEmail(input), to: email }).then(result => result.accepted.length === 1),
       new Promise<false>(resolve => { deadline = setTimeout(() => resolve(false), 8000); }),

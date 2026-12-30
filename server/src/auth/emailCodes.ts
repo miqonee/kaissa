@@ -170,6 +170,26 @@ export async function requestReset(email: string, locale: Locale) {
   if (user) await sendCode(user, email, 'reset', locale);
 }
 
+// Both flows hold the account lock before replacing its password and revoking old credentials.
+async function replacePassword(tx: Tx, id: number, passwordHash: string) {
+  const updated = await tx.user.update({
+    where: { id },
+    data: { passwordHash, sessionVersion: { increment: 1 } },
+    select: { id: true, username: true, sessionVersion: true, accountEmail: { select: { email: true } } },
+  });
+  await tx.emailCode.deleteMany({ where: { userId: id } });
+  return updated;
+}
+
+export async function changePassword(user: Session, password: string) {
+  const hash = await bcrypt.hash(password, 10);
+  return prisma.$transaction(async tx => {
+    // A concurrent reset, logout or password change invalidates the password check.
+    if (!await lockUser(tx, user)) return null;
+    return replacePassword(tx, user.id, hash);
+  });
+}
+
 export async function resetPassword(email: string, code: string, password: string) {
   const user = await recoveryAccount(email);
   if (!user) return null;
@@ -177,11 +197,7 @@ export async function resetPassword(email: string, code: string, password: strin
     if (!await consume(tx, user, 'reset', email, code)) return null;
     const binding = await tx.accountEmail.findUnique({ where: { userId: user.id } });
     if (binding?.email !== email) return null;
-    await tx.user.update({
-      where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(password, 10), sessionVersion: { increment: 1 } },
-    });
-    await tx.emailCode.deleteMany({ where: { userId: user.id } });
+    await replacePassword(tx, user.id, await bcrypt.hash(password, 10));
     return user.id;
   });
 }

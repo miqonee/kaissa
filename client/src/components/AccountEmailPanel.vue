@@ -5,6 +5,7 @@ import { accountApi } from '../api/rest';
 import { useI18n } from '../stores/i18n';
 import { emailError } from '../utils/emailError';
 import EmailCodeForm from './EmailCodeForm.vue';
+import PasswordChangeForm from './PasswordChangeForm.vue';
 
 const props = defineProps<{
   playerId: number;
@@ -15,7 +16,8 @@ const i18n = useI18n();
 const en = computed(() => i18n.locale === 'en');
 const api = accountApi(props.playerId);
 const state = ref<PrivateEmail>({ masked: null, pending: null });
-const step = ref<'loading' | 'failed' | 'summary' | 'address' | 'code'>(props.signup ? 'code' : 'loading');
+const step = ref<'loading' | 'failed' | 'summary' | 'address' | 'code' | 'password'>(props.signup ? 'code' : 'loading');
+const passwordChanged = ref(false);
 const address = ref(props.signup?.email ?? '');
 const password = ref('');
 const busy = ref(false);
@@ -56,6 +58,7 @@ async function load(openCode = false) {
 onMounted(() => { if (!props.signup) void load(); });
 
 function edit(message = '') {
+  passwordChanged.value = false;
   error.value = message;
   password.value = '';
   step.value = 'address';
@@ -75,6 +78,11 @@ function confirmed(data: PrivateEmail) {
   state.value = data;
   address.value = '';
   step.value = 'summary';
+}
+function changed() {
+  passwordChanged.value = true;
+  address.value = '';
+  void load();
 }
 </script>
 
@@ -111,6 +119,7 @@ function confirmed(data: PrivateEmail) {
         {{ verified ? (en ? 'Change email' : 'Сменить почту') : (en ? 'Add email' : 'Добавить почту') }}
       </button>
     </div>
+    <PasswordChangeForm v-else-if="step === 'password'" :player-id="playerId" @changed="changed" @cancel="load()" />
     <div v-else class="editor">
       <p v-if="verified" class="note">{{ en ? 'Your previous address will work until you verify the new one.' : 'Пока новый адрес не подтверждён, действует прежний.' }}</p>
       <EmailCodeForm v-if="step === 'code'" :email="address" :player-id="playerId" :retry-after="retryAfter" @verified="confirmed" @edit="edit" />
@@ -128,6 +137,21 @@ function confirmed(data: PrivateEmail) {
       </form>
       <button v-if="!signup" type="button" class="block ghost" :disabled="busy" @click="password = ''; load()">{{ en ? 'Close' : 'Закрыть' }}</button>
     </div>
+    <div v-if="!signup && (step === 'summary' || step === 'failed')" class="summary password-row">
+      <span class="stamp" :class="{ verified: passwordChanged }">
+        <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path v-if="passwordChanged" d="m4 12 5 5L20 6" />
+          <path v-else d="M14 4a6 6 0 0 0-5.7 7.9L2 18.2V22h4v-3h3v-2h2l1.3-1.3A6 6 0 1 0 14 4Zm2 5h.01" />
+        </svg>
+      </span>
+      <div role="status">
+        <strong v-if="passwordChanged">{{ en ? 'Password changed' : 'Пароль изменён' }}</strong>
+        <strong v-else>{{ en ? 'Password' : 'Пароль' }}</strong>
+        <p v-if="passwordChanged">{{ en ? 'You’re still signed in here. Other sessions have ended.' : 'Вы остались в аккаунте. На других устройствах сеансы завершены.' }}</p>
+        <p v-else>{{ en ? 'Use your current password to set a new one.' : 'Чтобы задать новый пароль, введите текущий.' }}</p>
+      </div>
+      <button type="button" @click="passwordChanged = false; step = 'password'">{{ en ? 'Change password' : 'Сменить пароль' }}</button>
+    </div>
     <button v-if="signup" type="button" class="block finish" :class="verified ? 'primary' : 'ghost'" :disabled="busy" @click="emit('continue')">
       {{ verified ? (en ? 'Continue' : 'Продолжить') : (en ? 'Verify later' : 'Подтвердить позже') }}
     </button>
@@ -144,6 +168,7 @@ function confirmed(data: PrivateEmail) {
 .summary strong { font-size:16px; }
 .summary div { overflow-wrap:anywhere; min-width:0; }
 .summary button { flex:none; margin-left:auto; }
+.password-row { margin-top:var(--gap-m); padding-top:var(--gap-m); border-top:1px solid var(--line); }
 .stamp { padding:12px; color:var(--accent); background:var(--accent-soft); border-radius:var(--r-m); }
 .stamp svg { display:block; }
 .verified { color:var(--ok); background:var(--ok-soft); }

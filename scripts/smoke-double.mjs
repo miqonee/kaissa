@@ -38,8 +38,14 @@ try {
   const created = await api('/api/lobbies', users[0], { name: 'Double Chess QA', mode: 'double',
     private: true, teamMode: 'manual', timeControl: { kind: 'none', baseMin: 0, incSec: 0 } });
   assert.equal(created.status, 201);
+  assert(!created.body.lobby.assist);
   for (let i = 0; i < 4; i++) {
     assert((await ack(clients[i], 'lobby:join', created.body.code)).ok);
+    if (i === 0) {
+      const enabled = event(clients[0], 'lobby:state', state => state.assist);
+      clients[0].emit('lobby:set-assist', true);
+      await enabled;
+    }
     const team = i < 2 ? 1 : 2;
     const assigned = event(clients[i], 'lobby:state', state => state.players.find(p => p.userId === users[i].id)?.teamChoice === team);
     clients[i].emit('lobby:set-team', team); await assigned;
@@ -55,6 +61,13 @@ try {
   clients[0].emit('game:watch', gameId);
   let state = await watching;
   assert.equal(state.ratingKind, 'rated');
+  assert.equal(state.assist,true);
+  const partnerDrawing = event(clients[1], 'game:assist');
+  const opponentData = [];
+  for (const opponent of clients.slice(2,4)) opponent.on('game:assist', data => opponentData.push(data));
+  const drawing = { gameId, board:0, ply:0, arrows:[{ from:'m2',to:'m4',color:'purple' }] };
+  clients[0].emit('game:assist', drawing);
+  assert.deepEqual(await partnerDrawing, { ...drawing, fromId:users[0].id });
   assert.deepEqual(state.participants.map(p => [p.userId, p.team, p.multiColor]), [
     [users[0].id, 1, 'yellow'], [users[2].id, 2, 'green'], [users[1].id, 1, 'red'], [users[3].id, 2, 'blue'],
   ]);
@@ -66,6 +79,7 @@ try {
     assert((await ack(byId.get(state.turnUserIds[0]), 'game:multi-move', { gameId, from, to })).ok);
     state = await moved;
   }
+  assert.deepEqual(opponentData, []);
   const originalSeats = state.participants.map(p => [p.userId, p.team, p.seat, p.multiColor]);
   clients[0].disconnect();
   clients[0] = await connect(users[0]);

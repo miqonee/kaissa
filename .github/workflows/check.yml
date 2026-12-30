@@ -51,6 +51,7 @@ jobs:
           node scripts/smoke-live-ux.mjs
           node scripts/smoke-game-regressions.mjs
           node scripts/smoke-double.mjs
+          node scripts/smoke-duo-clash.mjs
           node --import tsx scripts/smoke-maintenance.mjs
       - name: Shuffled starts and guest rating integration
         run: |

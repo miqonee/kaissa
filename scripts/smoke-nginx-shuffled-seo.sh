@@ -31,6 +31,9 @@ for lang in ru en; do
   for mode in team three-player four-player; do
     grep -Fq "action=create&amp;mode=$mode&amp;layout=shuffled" "$temp/page"
   done
+  curl -fsS --max-time 5 "$url/rules/duo-clash$query" -o "$temp/clash"
+  grep -Fq "<html lang=\"$lang\"" "$temp/clash"
+  grep -Fq "rel=\"canonical\" href=\"https://duochess.ru/rules/duo-clash$query\"" "$temp/clash"
 done
 test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$url/play/shuffled-chess.en.html")" = "301 $url/play/shuffled-chess?lang=en"
 test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$url/play/shuffled-chess/")" = "301 $url/play/shuffled-chess"

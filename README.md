@@ -4,7 +4,7 @@
 
 [Play chess without signing up](https://duochess.ru/?lang=en) · [Game rules](https://duochess.ru/rules/duo?lang=en) · [Report a bug](https://github.com/miqonee/kaissa/issues)
 
-In Bughouse, the knight you capture on one board becomes a piece your partner can drop on the other. That’s one of seven ways to play on DuoChess, an ad-free browser chess club. Join a table as a guest, invite a friend by code, or fill empty seats with bots. The [source code is public on GitHub](https://github.com/miqonee/kaissa).
+In Bughouse, the knight you capture on one board becomes a piece your partner can drop on the other. That’s one of eight ways to play on DuoChess, an ad-free browser chess club. Join a table as a guest, invite a friend by code, or fill empty seats with bots. The [source code is public on GitHub](https://github.com/miqonee/kaissa).
 
 ![A live Bughouse match showing both boards, the four players and their pockets](docs/screenshots/bughouse-en.webp)
 
@@ -14,6 +14,7 @@ In Bughouse, the knight you capture on one board becomes a piece your partner ca
 | --- | --- |
 | [Bughouse](https://duochess.ru/rules/bughouse?lang=en) | Four players, two boards and a single team result. Captures supply your partner, who plays the opposite colour. |
 | [Alternating 2v2](https://duochess.ru/rules/duo?lang=en) | One standard board. You share a colour with your partner and take turns making that side’s moves. |
+| [Duo Clash](https://duochess.ru/rules/duo-clash?lang=en) | Two simultaneous singles games. If the teams split the wins, the winners play a final. Two draws or a drawn final trigger team Armageddon. Matches are unrated. |
 | [Double chess](https://duochess.ru/rules/double?lang=en) | Four armies on one 16×8 board. You each command your own pieces; an ally can help defend your king. |
 | [Crazyhouse](https://duochess.ru/rules/crazyhouse?lang=en) | Play 1v1 with your own pocket, or 2v2 with alternating partners and one pocket per team. |
 | [Three-player](https://duochess.ru/play/three-player?lang=en) and [four-player](https://duochess.ru/play/four-player?lang=en) | Every player for themselves: a 96-cell hexagonal board for three, or a cross-shaped board for four. |
@@ -26,8 +27,8 @@ Want a different opening? The [shuffled setup](https://duochess.ru/play/shuffled
 
 - Choose a mode and press **Play**, create a table, or join a friend by code. You don’t need an email or password to play. Quick Bughouse and Crazyhouse start without clocks; you can choose a time control when you create a table.
 - **Save account** keeps your player ID and games. The guest session lasts 30 days from issue. Save it before clearing cookies or switching browsers: signing in to a different existing account does not merge histories.
-- Registration unlocks the game archive, replays and PGN export. The Bughouse replay follows both boards and their pockets in move order.
-- Each mode has its own public rating, starting at 1200. Guests normally play practice games. A standard four-player free-for-all with four guests can award a separate guest rating if everyone moves and the finishing places are recorded. Saving the account keeps that rating; it does not enter the public ladder.
+- Registration unlocks the game archive, replays and PGN export for supported variants. In Duo Clash you can replay each board separately. The Bughouse replay follows both boards and their pockets in move order.
+- Each rated mode has its own public rating, starting at 1200. Duo Clash records results without changing Elo. Guests normally play practice games. A standard four-player free-for-all with four guests can award a separate guest rating if everyone moves and the finishing places are recorded. Saving the account keeps that rating; it does not enter the public ladder.
 
 ## Run with Docker
 
@@ -98,6 +99,7 @@ KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node --import tsx scripts/smoke-accou
 KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node scripts/smoke-live-ux.mjs
 KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node scripts/smoke-game-regressions.mjs
 KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node scripts/smoke-double.mjs
+KAISSA_TEST_BASE_URL=http://127.0.0.1:4417 node scripts/smoke-duo-clash.mjs
 ```
 
 The [browser preview checks](scripts/check-mode-previews.mjs) cover both languages and mobile layouts. Use the [HTTP SEO checks](scripts/check-seo-http.mjs) for the prerendered pages behind a local Nginx and backend.

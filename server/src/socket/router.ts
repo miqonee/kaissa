@@ -1,5 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from 'shared';
+import { z } from 'zod';
+import { currentBoards, type ClashState } from 'shared';
 import { Chess } from 'chess.js';
 import { CrazyhouseGame } from 'shared/crazyhouse';
 import {
@@ -28,6 +30,17 @@ import { countryForRequest } from '../geo/geography.js';
 // Socket-роутер: связывает события клиентов с менеджерами.
 // Сокет авторизуется JWT-cookie из handshake.
 // ============================================================
+
+const assistSchema = z.object({
+  gameId: z.number().int().positive(),
+  board: z.number().int().min(0).max(3),
+  ply: z.number().int().nonnegative(),
+  arrows: z.array(z.object({
+    from: z.string().regex(/^[a-p][1-8]$/),
+    to: z.string().regex(/^[a-p][1-8]$/),
+    color: z.enum(['green', 'red', 'blue', 'purple']),
+  }).refine(a => a.from !== a.to)).max(32),
+});
 
 interface SocketCtx {
   uid: number;
@@ -72,17 +85,39 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
     if (username) { gamesManager.renamePlayer(uid, username); lobbies.renamePlayer(uid, username); }
     io.in(presence.userRoom(uid)).disconnectSockets(true);
   });
+  const online = new Set<number>();
+  const audiences = new Map<number, Map<string, string | number>>();
   io.on('connection', (socket) => {
     const auth = socket.data.auth;
     const geographyCountry = countryForRequest(socket.handshake.headers);
     socket.use((_packet, next) => {
       if (!auth) return next();
       socketAuth(socket).then(current => {
-        if (!current) { socket.disconnect(true); return next(new Error('Session expired')); }
+        if (!current || current.uid !== auth.uid) { socket.disconnect(true); return next(new Error('Session expired')); }
+        auth.isAdmin = current.isAdmin;
         next();
       }, () => next(new Error('Authentication unavailable')));
     });
     const ctx: SocketCtx | null = auth ? { ...auth, lobbyId: null, gameId: null } : null;
+
+    const watching = new Set<number>();
+    function updateViewers(id: number, watchingNow: boolean) {
+      const room = audiences.get(id) ?? new Map<string, string | number>();
+      if (watchingNow) {
+        watching.add(id);
+        audiences.set(id, room);
+        room.set(socket.id, ctx?.uid ?? socket.id);
+      } else {
+        if (!watching.delete(id)) return;
+        room.delete(socket.id);
+        if (!room.size) audiences.delete(id);
+      }
+      io.to(gamesManager.gameRoom(id)).emit('game:viewers', { gameId: id, count: new Set(room.values()).size });
+    }
+    if (ctx && !auth.isBot && !online.has(ctx.uid)) {
+      online.add(ctx.uid);
+      io.emit('presence:online', online.size);
+    } else socket.emit('presence:online', online.size);
 
     if (ctx) {
       // Личные комнаты + presence
@@ -170,6 +205,10 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       cb(result.ok ? { ok: true, data: null } : { ok: false, error: result.error ?? 'Не удалось сменить режим' });
     }));
 
+    socket.on('lobby:set-assist', enabled => {
+      if (ctx?.lobbyId && typeof enabled === 'boolean') lobbies.setAssist(ctx.lobbyId, ctx.uid, enabled);
+    });
+
     socket.on('lobby:set-team-mode', (mode) => {
       if (ctx?.lobbyId) lobbies.setTeamMode(ctx.lobbyId, ctx.uid, mode);
     });
@@ -238,6 +277,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       }
       const r = await gamesManager.applyMove(data.gameId, ctx.uid, {
         boardIndex: data.boardIndex,
+        clashBoard: data.clashBoard,
         from: String(data.from),
         to: String(data.to),
         promotion: data.promotion,
@@ -272,12 +312,23 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       cb?.({ ok: true });
     }));
 
-    socket.on('game:resign', (gameId) => {
-      if (ctx) void gamesManager.resign(Number(gameId), ctx.uid);
+    let lastAssist = 0;
+    socket.on('game:assist', data => {
+      if (!ctx || Date.now() - lastAssist < 25 || !Array.isArray(data?.arrows) || data.arrows.length > 32) return;
+      const parsed = assistSchema.safeParse(data);
+      if (!parsed.success || !socket.rooms.has(gamesManager.gameRoom(parsed.data.gameId))) return;
+      lastAssist = Date.now();
+      gamesManager.assist(ctx.uid, parsed.data);
+    });
+
+    socket.on('game:resign', (gameId, board) => {
+      if (ctx) void gamesManager.resign(Number(gameId), ctx.uid, board);
     });
 
     socket.on('game:chat', (gameId, text) => {
-      if (ctx) gamesManager.chat(Number(gameId), ctx.uid, String(text), ctx.username);
+      if (ctx && socket.rooms.has(gamesManager.gameRoom(Number(gameId)))) {
+        gamesManager.chat(Number(gameId), ctx.uid, String(text), ctx.username, auth.isAdmin === true);
+      }
     });
 
     // ---------- Комнаты игры / трансляции ----------
@@ -293,6 +344,14 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
         }
         socket.join(gamesManager.gameRoom(id));
         socket.emit('game:state', gamesManager.toGameState(g));
+        if (ctx && g.participants.some(p => p.uid === ctx.uid)) {
+          for (const data of gamesManager.assistState(id, ctx.uid)) socket.emit('game:assist', data);
+        }
+        if (!auth?.isBot && !g.participants.some(p => p.uid === ctx?.uid) && !watching.has(id)) {
+          updateViewers(id, true);
+        } else {
+          socket.emit('game:viewers', { gameId: id, count: new Set(audiences.get(id)?.values()).size });
+        }
         return;
       }
       const archiveViewer = ctx ? await prisma.user.findUnique({ where: { id: ctx.uid } }) : null;
@@ -375,6 +434,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
           });
           return;
         }
+        const clash = mode === 'duo-clash' ? dbGame.clash as unknown as ClashState | null : null;
         const initialFen = mode === 'team' && shuffledRank ? shuffledStartFen(shuffledRank) : undefined;
         const lastFen0 = dbGame.moves.filter((m: { boardIndex: number; fenAfter: string }) => m.boardIndex === 0).at(-1)?.fenAfter || initialFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
         const lastFen1 = dbGame.moves.filter((m: { boardIndex: number; fenAfter: string }) => m.boardIndex === 1).at(-1)?.fenAfter || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -415,6 +475,11 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
           clocks: dbGame.mode === 'bughouse' ? [[0, 0], [0, 0]] : [[0, 0]],
           clocksActive: dbGame.mode === 'bughouse' ? [null, null] : [null],
           turnUserIds: dbGame.mode === 'bughouse' ? [0, 0] : [0],
+          ...(clash ? {
+            clash, fens: currentBoards(clash).map(b => b.fen), turns: currentBoards(clash).map(b => b.turn),
+            clocks: currentBoards(clash).map(b => b.clocks ?? [0, 0] as [number, number]),
+            clocksActive: currentBoards(clash).map(() => null), turnUserIds: currentBoards(clash).map(() => 0),
+          } : {}),
           participants: dbGame.participants.map((p: any) => ({
             userId: p.userId,
             username: p.user.username,
@@ -442,6 +507,7 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
     socket.on('game:leave', (gameId: number) => {
       const id = Number(gameId);
       socket.leave(gamesManager.gameRoom(id));
+      updateViewers(id, false);
       if (ctx) {
         gamesManager.onPlayerLeave(id, ctx.uid);
       }
@@ -463,10 +529,12 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
     // Реальное отсутствие ABANDON_SECONDS секунд = игрок ушёл.
 
     socket.on('disconnect', () => {
+      for (const id of watching) updateViewers(id, false);
       if (!ctx) return;
       presence.onDisconnect(ctx.uid, socket.id);
       if (presence.isOnline(ctx.uid)) return; // осталась другая вкладка
 
+      if (online.delete(ctx.uid)) io.emit('presence:online', online.size);
       const activeId = gamesManager.activeGameOf(ctx.uid);
       if (activeId !== null) gamesManager.pauseForDisconnect(activeId, ctx.uid);
 

@@ -40,6 +40,7 @@ export class Lobby {
   name: string;
   mode: GameMode;
   startLayout: StartLayout;
+  assist = false;
   timeControl: TimeControl;
   private: boolean;
   // Retain the originating privacy boundary even if rematchOf is cleared later.
@@ -71,6 +72,7 @@ export class Lobby {
     this.code = data.code;
     this.name = data.name;
     this.mode = data.mode;
+    this.assist = data.mode === 'double' && data.assist === true;
     this.startLayout = data.startLayout ?? 'standard';
     this.timeControl = false && isMultiplayer(data.mode) && data.timeControl.kind === 'none'
       ? defaultTimeControl(data.mode)
@@ -110,6 +112,7 @@ export class Lobby {
       analyticsPublic: this.analyticsPublic,
       name: this.name,
       mode: this.mode,
+      ...(this.assist ? { assist: true } : {}),
       ...(this.startLayout === 'shuffled' ? { startLayout: this.startLayout } : {}),
       timeControl: this.timeControl,
       players,
@@ -738,6 +741,18 @@ export class LobbiesManager {
     this.broadcastState(lobby);
   }
 
+  setAssist(lobbyId: string, uid: number, enabled: boolean): void {
+    const lobby = this.lobbies.get(lobbyId);
+    if (!lobby || lobby.mode !== 'double' || lobby.started || !lobby.members.get(uid)?.host
+      || typeof enabled !== 'boolean' || lobby.assist === enabled) return;
+    lobby.assist = enabled;
+    if (!lobby.isQuick) {
+      lobby.clearCountdown();
+      for (const m of lobby.members.values()) if (!m.isBot && !m.host) m.ready = false;
+    }
+    this.broadcastState(lobby);
+  }
+
   async setMode(lobbyId: string, uid: number, mode: GameMode): Promise<{ ok: boolean; error?: string }> {
     if (!GAME_MODES.includes(mode)) return { ok: false, error: 'Неизвестный режим' };
     const lobby = this.lobbies.get(lobbyId);
@@ -759,6 +774,7 @@ export class LobbiesManager {
     lobby.clearCountdown();
     if (wasAuto) { lobby.isAuto = false; lobby.quickStart = true; }
     lobby.mode = mode;
+    lobby.assist = false;
     if (lobby.isQuick || !lobby.name) lobby.name = modeLabel(mode);
     lobby.timeControl = defaultTimeControl(mode);
     lobby.rematchTeams = null;
@@ -881,6 +897,7 @@ export class LobbiesManager {
       if (humans.length === 0) {
         if (lobby.quickStart) { this.closeLobby(lobbyId, 'Стол закрыт: все игроки ушли'); return; }
         lobby.clearCountdown();
+        lobby.assist = false;
         lobby.createdAt = Date.now();
         lobby.staleWarned = false;
       } else {
@@ -1105,6 +1122,7 @@ export class LobbiesManager {
       : undefined;
     try { gameId = await this.games!.createGame({
       analyticsPublic: lobby.analyticsPublic,
+      ...(lobby.assist ? { assist: true } : {}),
       mode: lobby.mode,
       startLayout: lobby.startLayout,
       timeControl: lobby.timeControl,

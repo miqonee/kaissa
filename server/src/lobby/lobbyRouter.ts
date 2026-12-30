@@ -9,6 +9,7 @@ import { lobbies } from '../state.js';
 const createSchema = z.object({
   name: z.string().trim().min(1).max(40),
   mode: z.enum(GAME_MODES),
+  assist: z.boolean().optional(),
   startLayout: z.enum(['standard', 'shuffled']).default('standard'),
   timeControl: z.union([
     z.object({ kind: z.literal('none'), baseMin: z.literal(0), incSec: z.literal(0) }),

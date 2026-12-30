@@ -7,6 +7,7 @@ const PUBLIC_TITLES = new Map([
   ['/about', 'About | Kaissa'],
   ['/leaderboard', 'Leaderboard | Kaissa'],
   ['/rules/duo', '2v2 rules | Kaissa'],
+  ['/rules/duo-clash', 'Duo Clash rules | Kaissa'],
   ['/rules/double', 'Double Chess rules | Kaissa'],
   ['/rules/bughouse', 'Bughouse rules | Kaissa'],
   ['/rules/crazyhouse', 'Crazyhouse rules | Kaissa'],

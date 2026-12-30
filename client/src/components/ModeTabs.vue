@@ -39,6 +39,6 @@ const i18n = useI18n();
 }
 @media (max-width: 640px) {
   .mode-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mode-tabs button:first-child { grid-column: 1 / -1; }
+  .mode-tabs button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 }
 </style>

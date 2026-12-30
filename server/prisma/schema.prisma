@@ -69,6 +69,7 @@ model ModeRating {
 }
 
 model Game {
+  clash          Json?     // Final board snapshots, including colours and results for each stage
   startLayout    String    @default("standard")
   shuffledRank   String?
   id             Int       @id @default(autoincrement())

@@ -65,7 +65,7 @@ watch(mode, load, { immediate: true });
     </div>
     <div class="rating-tabs" role="group" :aria-label="en ? 'Game mode' : 'Режим игры'">
       <button :aria-pressed="mode === 'all'" :class="{ primary: mode === 'all' }" @click="mode = 'all'">{{ en ? 'All games' : 'Все игры' }}</button>
-      <button v-for="m in GAME_MODES" :key="m" :aria-pressed="mode === m" :class="{ primary: mode === m }" @click="mode = m">{{ modeLabel(m, i18n.locale) }}</button>
+      <button v-for="m in GAME_MODES.filter(mode => mode !== 'duo-clash')" :key="m" :aria-pressed="mode === m" :class="{ primary: mode === m }" @click="mode = m">{{ modeLabel(m, i18n.locale) }}</button>
     </div>
     <div class="panel-body rating-rules">
       <p>{{ en ? 'Totals include stored results that may not have an archived game. “In archive” counts only finished games for the selected mode. Choose a mode to see its Elo rating.' : 'Итоги могут включать сохранённые результаты без записи партии. «В архиве» показывает только завершённые партии для выбранного режима. Elo показывается по режимам.' }}</p>

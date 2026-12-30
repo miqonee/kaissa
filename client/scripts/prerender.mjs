@@ -40,6 +40,7 @@ const links = (locale) => {
     ["/play/four-player", pages["/play/four-player"][locale].heading],
     ["/play/shuffled-chess", en ? "Shuffled chess" : "Шахматы со случайной расстановкой"],
     ["/rules/duo", "2×2"],
+    ["/rules/duo-clash", "Duo Clash"],
     ["/rules/double", en ? "Double Chess" : "Двойные шахматы"],
     ["/rules/bughouse", en ? "Bughouse" : "Багхаус"],
     ["/rules/crazyhouse", "Crazyhouse"],

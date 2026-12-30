@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChatAuthor from './ChatAuthor.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ChatMessage } from 'shared';
 import { useI18n } from '../stores/i18n';
@@ -100,7 +101,7 @@ defineExpose({ scrollToEnd });
         </header>
         <div ref="log" class="match-chat-log" role="log" aria-live="polite" aria-relevant="additions">
           <div v-for="message in messages" :key="message.id" class="chat-message" :class="{ system: message.system }">
-            <span v-if="!message.system" class="chat-author">{{ message.username }}: </span><span>{{ message.text }}</span>
+            <ChatAuthor v-if="!message.system" :message="message" class="chat-author" /><span>{{ message.text }}</span>
           </div>
           <p v-if="!messages.length" class="chat-empty">{{ i18n.t.matchChat.empty }}</p>
         </div>

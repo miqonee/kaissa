@@ -62,7 +62,7 @@ export class TeamGame {
     from: string,
     to: string,
     promotion?: PieceType,
-  ): { fen: string; check: boolean } {
+  ): { fen: string; check: boolean; san: string } {
     if (this.chess.turn() !== playerColor) {
       throw new TeamGameError('Сейчас ход другой стороны');
     }
@@ -84,7 +84,7 @@ export class TeamGame {
     if (m.captured) this.halfmoves = 0;
     else this.halfmoves += 1;
     this.lastMoveSquares = [from, to];
-    return { fen: this.chess.fen(), check: this.chess.isCheck() };
+    return { fen: this.chess.fen(), check: this.chess.isCheck(), san: m.san };
   }
 
   undoLastMove(): void {

@@ -118,7 +118,8 @@ const sparkPath = computed(() => {
         <button @click="load">{{ en ? "Try again" : "Повторить" }}</button>
       </div>
       <div v-else-if="profile" class="panel-body profile-stats">
-        <div class="rating-heading">
+        <strong v-if="mode === 'duo-clash'">Duo Clash · {{ en ? 'Unrated' : 'Без рейтинга' }}</strong>
+        <div v-else class="rating-heading">
           <strong class="rating-number">{{
             profile.user.isGuest || profile.user.isBot ? "—" : stats.rating
           }}</strong>
@@ -150,11 +151,11 @@ const sparkPath = computed(() => {
           <div><h2>{{ en ? 'Total games in this mode' : 'Всего партий в этом режиме' }}</h2><strong>{{ totalModeGames }}</strong></div>
           <div><h2>{{ en ? 'Wins / Draws / Losses' : 'Победы / Ничьи / Поражения' }}</h2><strong>{{ totals.wins }} / {{ totals.draws }} / {{ totals.losses }}</strong></div>
         </div>
-        <p class="dim">
+        <p v-if="mode !== 'duo-clash'" class="dim">
           {{
             en
-              ? "Each mode has its own Elo. Your rating carries over from game to game."
-              : "У каждого режима свой Elo. Накопленный рейтинг сохраняется и продолжается в следующих партиях."
+              ? "Each rated mode has its own Elo. Your rating carries over from game to game."
+              : "У каждого рейтингового режима свой Elo. Накопленный рейтинг сохраняется и продолжается в следующих партиях."
           }}
           <router-link to="/leaderboard">{{
             en ? "How ratings work" : "Как считается рейтинг"

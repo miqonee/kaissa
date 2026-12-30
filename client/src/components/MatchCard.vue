@@ -203,9 +203,10 @@ const date = computed(() =>
         >{{ en ? "Watch" : "Смотреть" }}</router-link
       >
       <div v-else-if="!compact" class="match-actions">
-        <button class="small brass" @click="emit('replay', game.id)">{{ en ? 'Replay' : 'Смотреть партию' }}</button>
-        <a v-if="!isMultiplayer(game.mode)" class="button small ghost" :href="`/api/games/${game.id}/pgn?download=1`">{{ en ? 'Download PGN' : 'Скачать PGN' }}</a>
-        <button v-if="game.mode !== 'bughouse' && !isMultiplayer(game.mode)" class="small ghost" :disabled="analyzing" @click="analyze">{{ analyzing ? (en ? 'Opening…' : 'Открываем…') : (en ? 'Analyze on Lichess' : 'Анализ на Lichess') }}</button>
+        <router-link v-if="game.mode === 'duo-clash'" class="button small brass" :to="`/game/${game.id}`">{{ en ? 'Replay' : 'Смотреть партию' }}</router-link>
+        <button v-else class="small brass" @click="emit('replay', game.id)">{{ en ? 'Replay' : 'Смотреть партию' }}</button>
+        <a v-if="game.mode !== 'duo-clash' && !isMultiplayer(game.mode)" class="button small ghost" :href="`/api/games/${game.id}/pgn?download=1`">{{ en ? 'Download PGN' : 'Скачать PGN' }}</a>
+        <button v-if="game.mode !== 'duo-clash' && game.mode !== 'bughouse' && !isMultiplayer(game.mode)" class="small ghost" :disabled="analyzing" @click="analyze">{{ analyzing ? (en ? 'Opening…' : 'Открываем…') : (en ? 'Analyze on Lichess' : 'Анализ на Lichess') }}</button>
       </div>
     </footer>
   </article>

@@ -38,6 +38,8 @@ import { BughouseGame, isDrop, type Board, type SideColor } from './bughouse.js'
 import { CrazyhouseGame } from 'shared/crazyhouse';
 import { chooseCrazyhouseMove } from '../ai/crazyhouse.js';
 import { randomShuffledRank } from './shuffled.js';
+import { DuoClash } from './duoClash.js';
+import { currentBoards, clashAssistBoard, type AssistUpdate } from 'shared';
 import { TeamGame } from './teamGame.js';
 import { clockOnMove, clockSnapshot, initClock, type ClockState } from './clock.js';
 import {
@@ -76,6 +78,7 @@ export interface ParticipantSetup {
 }
 
 export interface CreateGameOpts {
+  assist?: boolean;
   analyticsPublic?: boolean;
   startLayout?: StartLayout;
   mode: GameMode;
@@ -110,6 +113,8 @@ interface ActiveParticipant {
 }
 
 interface ActiveGame {
+  assist?: boolean;
+  drawings?: Map<number, AssistUpdate>;
   analyticsPublic?: boolean;
   ratingKind: RatingKind;
   startLayout: StartLayout;
@@ -123,7 +128,7 @@ interface ActiveGame {
   mode: GameMode;
   timeControl: TimeControl;
   participants: ActiveParticipant[];
-  engine: TeamGame | BughouseGame | MultiChess;
+  engine: TeamGame | BughouseGame | MultiChess | DuoClash;
   clocks: ClockState[];
   multiClock?: MultiClockState;
   ply: number;
@@ -171,6 +176,10 @@ export class GamesManager {
   }
 
   private positionKey(g: ActiveGame, board: Board): string {
+    if (g.engine instanceof DuoClash) {
+      const current = g.engine.current()[board];
+      return [g.instance, current?.id, current?.moves.length, current?.fen].join(':');
+    }
     if (g.engine instanceof MultiChess) {
       return `${g.instance}:${g.botEpoch}:${g.engine.serialize()}`;
     }
@@ -255,13 +264,16 @@ export class GamesManager {
       return;
     }
 
-    for (let b = 0; b < (g.mode === 'bughouse' ? 2 : 1); b++) {
+    for (let b = 0; b < state.fens.length; b++) {
       const board = b as Board;
       const participant = g.participants.find(p => p.uid === state.turnUserIds[b]);
       if (!participant?.isBot || !this.botMayMove(g, board)) continue;
       const key = `${gameId}:${g.instance}:${b}`;
       if (this.botTimers.has(key) || this.botPending.has(key)) continue;
-      const remaining = g.timeControl.kind === 'clock' ? state.clocks[b][participant.color === 'w' ? 0 : 1] : undefined;
+      const clashBoard = state.clash && currentBoards(state.clash)[b];
+      const colorIndex = state.turns[b] === 'w' ? 0 : 1;
+      const timed = g.timeControl.kind === 'clock' || clashBoard?.id === 3;
+      const remaining = timed ? state.clocks[b][colorIndex] : undefined;
       const teamGame = g.engine instanceof TeamGame ? g.engine : null;
       const history = teamGame?.chess.history({ verbose: true }) ?? [];
       const delay = hasPockets(g.mode) ? (g.pacing || (isCrazyhouse(g.mode) && (remaining === undefined || remaining >= 10_000)) ? 700 + Math.floor(Math.random() * 500) : bughouseThinkingDelay(remaining)) : getBotThinkingDelayMs(state.fens[b], history.at(-1), g.ply, Boolean(g.isDemo));
@@ -271,9 +283,10 @@ export class GamesManager {
         try {
           const current = this.games.get(gameId);
           if (current !== g || current.status !== 'active' || !this.botMayMove(current, board) || this.toGameState(current).turnUserIds[b] !== participant.uid) return;
+          if (current.engine instanceof DuoClash && current.engine.current()[b]?.id !== clashBoard?.id) return;
           const fingerprint = this.positionKey(current, board);
           const clocks = this.toGameState(current).clocks[b];
-          const time = current.timeControl.kind === 'clock' ? clocks[participant.color === 'w' ? 0 : 1] : undefined;
+          const time = timed ? clocks[colorIndex] : undefined;
           if (current.engine instanceof BughouseGame) {
             const move = current.engine instanceof CrazyhouseGame
               ? await chooseCrazyhouseMove(current.engine.snapshot(), participant.ratingBefore, time)
@@ -282,9 +295,10 @@ export class GamesManager {
               boardIndex: board, from: isDrop(move) ? '-' : move.from, to: move.to,
               ...(isDrop(move) ? { dropPiece: move.piece } : { promotion: move.promotion }),
             }, fingerprint);
-          } else if (current.engine instanceof TeamGame) {
-            const move = await chooseBotMove(current.engine.fen(), { username: participant.username, elo: participant.ratingBefore, level: participant.botLevel ?? undefined }, participant.botJitter);
-            if (move) await this.applyMove(gameId, participant.uid, { boardIndex: board, from: move.from, to: move.to, promotion: move.promotion }, fingerprint);
+          } else if (current.engine instanceof TeamGame || current.engine instanceof DuoClash) {
+            const fen = current.engine instanceof DuoClash ? current.engine.fen(board) : current.engine.fen();
+            const move = await chooseBotMove(fen, { username: participant.username, elo: participant.ratingBefore, level: participant.botLevel ?? undefined }, participant.botJitter);
+            if (move) await this.applyMove(gameId, participant.uid, { boardIndex: board, clashBoard: clashBoard?.id, from: move.from, to: move.to, promotion: move.promotion }, fingerprint);
           }
         } catch (error) { console.warn('[AI] Bot turn failed:', error); }
         finally {
@@ -402,7 +416,8 @@ export class GamesManager {
         gameId = dbGame.id;
       }
 
-      const engine = isMultiplayer(opts.mode)
+      const engine = opts.mode === 'duo-clash' ? new DuoClash(participants, opts.timeControl, Date.now())
+        : isMultiplayer(opts.mode)
         ? MultiChess.create(opts.mode, shuffledRank ?? undefined)
         : opts.mode === 'bughouse'
           ? new BughouseGame()
@@ -416,6 +431,7 @@ export class GamesManager {
         : undefined;
 
       const game: ActiveGame = {
+        assist: opts.mode === 'duo-clash' || (opts.mode === 'double' && opts.assist === true),
         ratingKind: kind,
         startLayout,
         shuffledRank,
@@ -554,6 +570,7 @@ export class GamesManager {
 
     captureGeographyStart(g, uid, p.isBot, country, now);
     g.boardsStarted[0] = true;
+    g.drawings?.clear();
     this.syncMultiParticipants(g);
 
     if (outcome.over) {
@@ -605,7 +622,7 @@ export class GamesManager {
 
   applyMove(
     gameId: number, uid: number,
-    data: { boardIndex: 0 | 1; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType; premove?: boolean },
+    data: { boardIndex: 0 | 1; clashBoard?: number; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType; premove?: boolean },
     expectedPosition?: string,
     country?: string,
   ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -614,7 +631,7 @@ export class GamesManager {
 
   private async applyMoveNow(
     gameId: number, uid: number,
-    data: { boardIndex: 0 | 1; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType; premove?: boolean },
+    data: { boardIndex: 0 | 1; clashBoard?: number; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType; premove?: boolean },
     expectedPosition?: string,
     country?: string,
   ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -626,12 +643,31 @@ export class GamesManager {
     if (g.pacing?.paused) return { ok: false, error: 'Партия на паузе' };
     if (p.isBot && !this.botMayMove(g, data?.boardIndex)) return { ok: false, error: 'Ожидание хода на доске людей' };
 
-    if (!data || (data.boardIndex !== 0 && data.boardIndex !== 1) || (g.mode !== 'bughouse' && data.boardIndex !== 0)
+    if (!data || (data.boardIndex !== 0 && data.boardIndex !== 1) || (g.mode !== 'bughouse' && g.mode !== 'duo-clash' && data.boardIndex !== 0)
       || !/^[a-h][1-8]$/.test(data.to) || (data.dropPiece !== undefined && (!['p','n','b','r','q'].includes(data.dropPiece) || !hasPockets(g.mode) || data.promotion !== undefined))
       || (data.dropPiece === undefined && !/^[a-h][1-8]$/.test(data.from))
       || (data.promotion !== undefined && !['q','r','b','n'].includes(data.promotion))) return { ok: false, error: 'Некорректный ход' };
     if (expectedPosition !== undefined && this.positionKey(g, data.boardIndex) !== expectedPosition) return { ok: false, error: 'Позиция изменилась' };
     const now = Date.now();
+    if (g.engine instanceof DuoClash) {
+      if (g.engine.checkFlags(now)) {
+        await this.publishClash(g);
+        // A flag on the other board must not swallow a legal, independent move.
+        if (g.engine.result || g.engine.current()[data.boardIndex]?.outcome) return { ok: false, error: 'Время вышло' };
+      }
+      const table = g.engine.current()[data.boardIndex];
+      if (!table || table.id !== data.clashBoard) return { ok: false, error: 'Доска изменилась' };
+      try {
+        await g.engine.move(uid, table.id, data, now, (fen, clocks) =>
+          this.persistMove(g, uid, { ...data, boardIndex: table.id }, fen, clocks, g.ply + 1));
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : 'Недопустимый ход' };
+      }
+      g.ply++;
+      captureGeographyStart(g, uid, p.isBot, country, now);
+      await this.publishClash(g);
+      return { ok: true };
+    }
     // Check both boards before mutating either: a flag ends the whole match.
     if (g.timeControl.kind === 'clock') for (let b = 0; b < g.clocks.length; b++) {
       const clock = g.clocks[b];
@@ -741,16 +777,17 @@ export class GamesManager {
   private async persistMove(
     g: ActiveGame,
     uid: number,
-    data: { boardIndex: 0 | 1; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType },
+    data: { boardIndex: number; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType },
     fen: string,
     clocksAfter: [number, number] | null,
+    ply = g.ply,
   ): Promise<void> {
     if (g.isDemo) return;
     await prisma.gameMove.create({
       data: {
         gameId: g.id,
         boardIndex: data.boardIndex,
-        ply: g.ply,
+        ply,
         userId: uid,
         from: data.dropPiece ? '-' : data.from,
         to: data.to,
@@ -801,9 +838,25 @@ export class GamesManager {
 
   // ---------------- Часы и первый ход ----------------
 
+  private async publishClash(g: ActiveGame): Promise<void> {
+    if (!(g.engine instanceof DuoClash)) return;
+    if (g.engine.result) {
+      const { result, reason, board } = g.engine.result;
+      await this.finish(g, result, reason, board);
+    }
+    if (g.drawings) {
+      for (const [uid, data] of g.drawings) if (!this.assistPartner(g, uid, data)) g.drawings.delete(uid);
+    }
+    this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
+    if (g.status === 'active' && !g.pendingFinish) {
+      this.io?.to('live').emit('live:update', this.liveInfo(g));
+      this.triggerBotTurn(g.id);
+    }
+  }
+
   isFirstMovePending(g: ActiveGame): boolean {
     if (g.status !== 'active') return false;
-    if (g.ply === 0) return true;
+    if (g.ply === 0) return !(g.engine instanceof DuoClash && g.engine.hasResultOnBoard());
     if (g.mode === 'bughouse') {
       const humanBoards = ([0, 1] as Board[]).filter((b) => g.participants.some((p) => p.boardIndex === b && !p.isBot));
       if (humanBoards.length > 0 && humanBoards.every((b) => !g.boardsStarted[b])) {
@@ -816,7 +869,11 @@ export class GamesManager {
   async checkFlags(): Promise<void> {
     const now = Date.now();
     await Promise.all([...this.games.values()].filter(g => g.status === 'active').map(g => this.serialize(g.id, async () => {
-      if (g.pendingFinish) { await this.finish(g, g.pendingFinish.result, g.pendingFinish.reason, g.pendingFinish.board); return; }
+      if (g.pendingFinish) {
+        if (g.engine instanceof DuoClash) await this.publishClash(g);
+        else await this.finish(g, g.pendingFinish.result, g.pendingFinish.reason, g.pendingFinish.board);
+        return;
+      }
       if (g.status !== 'active') return;
 
       // 30 секунд на первый ход (если ход не сделан, матч отменяется без изменения рейтинга)
@@ -827,6 +884,10 @@ export class GamesManager {
         }
       }
 
+      if (g.engine instanceof DuoClash) {
+        if (g.engine.checkFlags(now)) await this.publishClash(g);
+        return;
+      }
       if (g.engine instanceof MultiChess && g.multiClock && g.multiClock.active !== null) {
         const snap = multiClockSnapshot(g.multiClock, now);
         if (snap.remainingMs[g.multiClock.active] <= 0) {
@@ -854,15 +915,21 @@ export class GamesManager {
 
   // ---------------- Завершение / Elo ----------------
 
-  resign(gameId: number, uid: number): Promise<void> {
-    return this.serialize(gameId, () => this.resignNow(gameId, uid));
+  resign(gameId: number, uid: number, clashBoard?: number): Promise<void> {
+    return this.serialize(gameId, () => this.resignNow(gameId, uid, clashBoard));
   }
 
-  private async resignNow(gameId: number, uid: number): Promise<void> {
+  private async resignNow(gameId: number, uid: number, clashBoard?: number): Promise<void> {
     const g = this.games.get(gameId);
     if (!g || g.status !== 'active') return;
     const p = g.participants.find((x) => x.uid === uid);
-    if (!p) return;
+    if (!p || g.pendingFinish) return;
+    if (g.engine instanceof DuoClash) {
+      const now = Date.now();
+      const flag = g.engine.checkFlags(now);
+      if (g.engine.resign(uid, clashBoard, now) || flag) await this.publishClash(g);
+      return;
+    }
     if (g.engine instanceof MultiChess) {
       if (p.seat === undefined || g.engine.seatStatus(p.seat) !== 'active') return;
       const now = Date.now();
@@ -908,7 +975,7 @@ export class GamesManager {
     result = pending.result; reason = pending.reason;
     if (!g.isDemo) {
       try {
-        const ratings = await saveGameResult(g, result, reason, pending.board);
+        const ratings = await saveGameResult(g, result, reason, pending.board, g.engine instanceof DuoClash ? g.engine.snapshot() : undefined);
         for (const p of g.participants) {
           const rating = ratings.find(r => r.uid === p.uid);
           if (rating) {
@@ -1015,7 +1082,10 @@ export class GamesManager {
     if (!g.isDemo) {
       await prisma.game.update({
         where: { id: g.id },
-        data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date() },
+        data: {
+          status: 'abandoned', reason: 'abandoned', endedAt: new Date(),
+          ...(g.engine instanceof DuoClash ? { clash: JSON.parse(JSON.stringify(g.engine.snapshot())) } : {}),
+        },
       });
     }
     this.io?.to(this.gameRoom(g.id)).emit('game:end', {
@@ -1039,7 +1109,10 @@ export class GamesManager {
     if (!g.isDemo) {
       await prisma.game.update({
         where: { id: g.id },
-        data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date() },
+        data: {
+          status: 'abandoned', reason: 'abandoned', endedAt: new Date(),
+          ...(g.engine instanceof DuoClash ? { clash: JSON.parse(JSON.stringify(g.engine.snapshot())) } : {}),
+        },
       });
     }
     if (message) {
@@ -1066,7 +1139,43 @@ export class GamesManager {
 
   // ---------------- Чат ----------------
 
-  chat(gameId: number, uid: number, text: string, senderUsername?: string): void {
+  private assistPartner(g: ActiveGame, uid: number, data: AssistUpdate) {
+    if (!g.assist || g.pendingFinish || g.status !== 'active') return;
+    const player = g.participants.find(p => p.uid === uid);
+    if (!player || player.isBot) return;
+    const partner = g.participants.find(p => p.team === player.team && p.uid !== uid);
+    if (!partner) return;
+    if (g.mode === 'double' && data.board === 0 && data.ply === g.ply) return partner;
+    if (g.engine instanceof DuoClash) {
+      const board = clashAssistBoard(g.engine.snapshot(), uid, partner.uid);
+      if (board && board.id === data.board && board.moves.length === data.ply &&
+          data.arrows.every(a => /^[a-h]/.test(a.from) && /^[a-h]/.test(a.to))) return partner;
+    }
+  }
+
+  assist(uid: number, data: AssistUpdate) {
+    const g = this.games.get(data.gameId);
+    if (!g) return;
+    const partner = this.assistPartner(g, uid, data);
+    if (!partner) return;
+    g.drawings ??= new Map();
+    g.drawings.set(uid, data);
+    for (const id of [partner.uid, uid]) {
+      presence.emitToUser(id, 'game:assist', { ...data, fromId: uid });
+    }
+  }
+
+  // Drawings are transient and never enter a public state or the archive.
+  assistState(gameId: number, uid: number) {
+    const g = this.games.get(gameId);
+    if (!g?.drawings) return [];
+    return [...g.drawings].flatMap(([fromId, data]) => {
+      const partner = this.assistPartner(g, fromId, data);
+      return partner && (partner.uid === uid || fromId === uid) ? [{ ...data, fromId }] : [];
+    });
+  }
+
+  chat(gameId: number, uid: number, text: string, senderUsername?: string, isAdmin = false): void {
     const g = this.games.get(gameId);
     if (!g) return;
     const p = g.participants.find((x) => x.uid === uid);
@@ -1076,6 +1185,7 @@ export class GamesManager {
     if (!clean) return;
     const msg: ChatMessage & { gameId: number } = {
       id: this.chatGlobalSeq++,
+      ...(!p ? { spectator: true, adminSpectator: isAdmin } : {}),
       userId: uid,
       username,
       text: clean,
@@ -1090,7 +1200,7 @@ export class GamesManager {
   // ---------------- Live ----------------
 
   liveInfo(g: ActiveGame): LiveGameInfo {
-    const fens =
+    const fens = g.engine instanceof DuoClash ? g.engine.current().map(b => b.fen) :
       g.engine instanceof MultiChess
         ? [g.engine.serialize()]
         : g.mode === 'bughouse'
@@ -1124,6 +1234,21 @@ export class GamesManager {
 
   toGameState(g: ActiveGame): GameState {
     const now = Date.now();
+    if (g.engine instanceof DuoClash) {
+      const clash = g.engine.snapshot(now);
+      const boards = currentBoards(clash);
+      const running = g.status === 'active' && !g.pendingFinish;
+      return {
+        gameId: g.id, analyticsPublic: g.analyticsPublic === true, mode: g.mode,
+        ratingKind: g.ratingKind, savingResult: Boolean(g.pendingFinish), endBoardIndex: g.endBoardIndex,
+        status: g.status, result: g.result, reason: g.reason, timeControl: g.timeControl,
+        participants: g.participants.map(toParticipantInfo), moveNumber: g.ply, startedAt: g.startedAt,
+        chat: g.chat.slice(-50), clash, assist: running && clash.stage !== 'armageddon', pockets: null,
+        fens: boards.map(b => b.fen), turns: boards.map(b => b.turn),
+        clocks: boards.map(b => b.clocks ?? [0, 0]), clocksActive: boards.map(b => running ? b.active : null),
+        turnUserIds: boards.map(b => running ? b.mover ?? 0 : 0),
+      };
+    }
 
     if (g.engine instanceof MultiChess) {
       this.syncMultiParticipants(g);
@@ -1159,6 +1284,7 @@ export class GamesManager {
         clocksActive: [snapClock.active !== null ? 'w' : null],
         startedAt: g.startedAt,
         chat: g.chat.slice(-50),
+        ...(g.assist ? { assist: true } : {}),
         multi: {
           snapshot: mc.snapshot(),
           clocksMs: snapClock.remainingMs,
@@ -1341,7 +1467,7 @@ function buildParticipants(mode: GameMode, team1: ParticipantSetup[], team2: Par
     botLevel: s.botLevel,
     botJitter: (Math.random() * 2 - 1) * 0.05,
   });
-  if (mode === 'bughouse') {
+  if (mode === 'bughouse' || mode === 'duo-clash') {
     return [
       mk(team1[0], 1, 'w', 0, 0), // доска 0, белые
       mk(team1[1], 1, 'b', 1, 0), // доска 1, чёрные

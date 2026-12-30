@@ -35,6 +35,9 @@ import {
   playGameEndSound,
   playMoveSound,
 } from '../audio/sounds';
+import AssistLayer from '../components/AssistLayer.vue';
+import AssistPalette from '../components/AssistPalette.vue';
+import { useAssist } from '../composables/useAssist';
 import MultiBoard from '../components/MultiBoard.vue';
 import ChatWidget from '../components/ChatWidget.vue';
 import AppIcon from '../components/AppIcon.vue';
@@ -87,6 +90,13 @@ const multiMode = computed<MultiMode>(() =>
   state.value?.mode === 'double' ? 'double' : state.value?.mode === 'three-player' ? 'three-player' : 'four-player',
 );
 const isDouble = computed(() => multiMode.value === 'double');
+const assistPos = computed(() => {
+  const st = state.value, me = myParticipant.value;
+  if (!st?.assist || st.mode !== 'double' || !me || st.status !== 'active') return;
+  const partner = st.participants.find(p => p.team === me.team && p.userId !== me.userId);
+  if (partner) return { uid: me.userId, partner: partner.userId, board: 0, ply: st.moveNumber };
+});
+const assist = useAssist(gameId, () => assistPos.value, false);
 const isDoubleSpectator = computed(() => isDouble.value && !isParticipant.value);
 const topology = computed(() => getTopology(multiMode.value));
 
@@ -734,7 +744,10 @@ onBeforeUnmount(() => {
           :last-move="lastMove"
           :checked-king-squares="checkedKingSquares"
           @move="onBoardMove"
-        />
+        >
+          <template v-if="assistPos" #overlay><AssistLayer :assist="assist" :files="16" draw /></template>
+        </MultiBoard>
+        <AssistPalette v-if="assistPos" :assist="assist" toggle style="grid-column:1/-1" />
       </div>
     </main>
 

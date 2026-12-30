@@ -4,13 +4,14 @@ import { isFreeForAll, modeLabel, supportsShuffledStart, type GameMode, type Tea
 import { useI18n } from '../stores/i18n';
 import { useDialog } from '../composables/useDialog';
 import AppIcon from './AppIcon.vue';
+import AssistSwitch from './AssistSwitch.vue';
 import ModePicker from './ModePicker.vue';
 
 const i18n = useI18n();
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'create', payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode: TeamMode; startLayout?: StartLayout }): void;
+  (e: 'create', payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode: TeamMode; startLayout?: StartLayout; assist?: boolean }): void;
 }>();
 
 const props = defineProps<{
@@ -23,9 +24,10 @@ const props = defineProps<{
 const dialog = ref<HTMLElement | null>(null);
 useDialog(dialog, () => { if (!props.busy) emit('close'); });
 
+const assist = ref(false);
 const selectedMode = ref<GameMode>(props.initialMode ?? 'bughouse');
 const shuffled = ref(props.initialLayout === 'shuffled' && supportsShuffledStart(selectedMode.value));
-watch(selectedMode, mode => { if (!supportsShuffledStart(mode)) shuffled.value = false; });
+watch(selectedMode, mode => { assist.value = false; if (!supportsShuffledStart(mode)) shuffled.value = false; });
 const lobbyName = ref('');
 const isPrivate = ref(false);
 const selectedTeamMode = ref<TeamMode>('auto');
@@ -37,7 +39,7 @@ const tcPresets = computed<{ label: string; tc: TimeControl }[]>(() => [
   { label: i18n.t.createModal.tc10plus5, tc: { kind: 'clock', baseMin: 10, incSec: 5 } },
   { label: i18n.t.createModal.tcNoClock, tc: { kind: 'none', baseMin: 0, incSec: 0 } },
 ]);
-const modeTc = ref<Record<GameMode, number>>({ team: 0, bughouse: 5, crazyhouse: 5, 'crazyhouse-team': 5, 'four-player': 5, 'three-player': 5, double: 5 });
+const modeTc = ref<Record<GameMode, number>>({ team: 0, 'duo-clash': 0, bughouse: 5, crazyhouse: 5, 'crazyhouse-team': 5, 'four-player': 5, 'three-player': 5, double: 5 });
 const availableTcPresets = computed(() =>
   tcPresets.value,
   // All time controls allowed in all modes
@@ -61,6 +63,7 @@ function submit() {
   emit('create', {
     name,
     mode: selectedMode.value,
+    ...(assist.value && selectedMode.value === 'double' ? { assist: true } : {}),
     timeControl: tc,
     private: isPrivate.value,
     teamMode: selectedTeamMode.value,
@@ -95,6 +98,7 @@ function submit() {
         <div class="form-row">
           <label class="field-label">{{ i18n.t.createModal.modeLabel }}</label>
           <ModePicker v-model="selectedMode" :disabled="busy" />
+          <AssistSwitch v-if="selectedMode === 'double'" v-model="assist" :disabled="busy" />
         </div>
 
         <p v-if="shuffled" class="dim setup-preset">{{ i18n.locale === 'en'

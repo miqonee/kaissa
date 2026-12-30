@@ -9,10 +9,14 @@ import { getSocket } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import ArchivedGuestResult from '../components/ArchivedGuestResult.vue';
+import AppIcon from '../components/AppIcon.vue';
+import { useConnectionStore } from '../stores/connection';
+import ClashGamePage from './ClashGamePage.vue';
 import GamePage from './GamePage.vue';
 import MultiGamePage from './MultiGamePage.vue';
 
 const route = useRoute();
+const conn = useConnectionStore();
 const auth = useAuthStore();
 const i18n = useI18n();
 const socket = getSocket();
@@ -136,6 +140,8 @@ onBeforeUnmount(() => {
     :key="`result-${receipt.gameId}`"
     :result="receipt"
   />
+  <ClashGamePage v-else-if="initialState?.clash && detectedMode === 'duo-clash'"
+    :key="initialState.gameId" :initial-state="initialState" />
   <MultiGamePage
     v-else-if="detectedMode && isMultiplayer(detectedMode)"
     :key="`multi-${route.params.id}`"
@@ -150,8 +156,14 @@ onBeforeUnmount(() => {
     <p role="status">{{ failed ? (i18n.locale === 'en' ? 'Could not load your result.' : 'Не удалось загрузить ваши итоги.') : (i18n.locale === 'en' ? 'Loading match…' : 'Загружаем партию…') }}</p>
     <button v-if="failed" @click="loadMode">{{ i18n.locale === 'en' ? 'Try again' : 'Попробовать ещё раз' }}</button>
   </div>
+  <div v-if="initialState?.status === 'active' && conn.viewers[initialState.gameId] != null"
+    class="viewers" :title="i18n.locale === 'en' ? 'Spectators' : 'Зрители'">
+    <AppIcon name="eye" :size="16" />{{ conn.viewers[initialState.gameId] }}
+  </div>
 </template>
 
 <style scoped>
+.viewers { position:fixed; bottom:calc(12px + env(safe-area-inset-bottom)); left:12px; z-index:12; display:flex; align-items:center; gap:6px; padding:5px 10px; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); border-radius:20px; font:600 12px var(--font-ui); box-shadow:0 2px 6px #0001; pointer-events:none; }
+@media (max-width:640px), (max-height:500px) { .viewers { bottom:calc(5px + env(safe-area-inset-bottom)); left:5px; padding:3px 7px; opacity:.9; } }
 .route-status { padding: 1.5rem; text-align: center; }
 </style>

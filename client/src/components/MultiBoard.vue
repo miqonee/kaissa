@@ -387,6 +387,9 @@ defineExpose({ resetView });
           </template>
         </g>
 
+        <g v-if="mode === 'double' && !mini && $slots.overlay" transform="translate(24 24) scale(60)">
+          <slot name="overlay" />
+        </g>
         <!-- Only this small component reacts to pointer coordinates. -->
         <MultiDragPiece v-if="dragState" ref="dragPieceRef"
           :href="pieceHref(dragState.piece)" :size="cellSize(dragState.from)"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChatAuthor from './ChatAuthor.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ChatMessage } from 'shared';
 import AppIcon from './AppIcon.vue';
@@ -189,7 +190,7 @@ defineExpose({ toggleOpen });
                 <span class="dim system-msg">{{ m.text }}</span>
               </template>
               <template v-else>
-                <strong class="chat-user">{{ m.username }}:</strong>
+                <ChatAuthor class="chat-user" :message="m" />
                 <span class="chat-text">{{ m.text }}</span>
               </template>
             </div>
@@ -348,6 +349,7 @@ defineExpose({ toggleOpen });
 }
 
 .chat-user {
+  font-weight:600;
   margin-right: 5px;
   color: var(--accent, #f59e0b);
 }

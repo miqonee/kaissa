@@ -8,6 +8,7 @@ import {
 } from "shared";
 import { useI18n } from "../stores/i18n";
 import AppIcon from "./AppIcon.vue";
+import AssistSwitch from './AssistSwitch.vue';
 import ModeBoardPreview from "./ModeBoardPreview.vue";
 const props = defineProps<{
   modelValue: GameMode;
@@ -18,7 +19,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   (event: "update:modelValue", value: GameMode): void;
-  (event: "play", lobby: LobbySummary): void;
+  (event: "play", lobby: LobbySummary, assist?: boolean): void;
   (event: "retry"): void;
 }>();
 const i18n = useI18n();
@@ -30,6 +31,11 @@ const modes = computed(() => ({
       ? "One board · alternating turns"
       : "Одна доска · ходы по очереди",
     rule: "/rules/duo",
+  },
+  'duo-clash': {
+    name: 'Duo Clash',
+    detail: en.value ? 'Two duels · one team victory' : 'Две дуэли · одна командная победа',
+    rule: '/rules/duo-clash',
   },
   double: {
     name: en.value ? "Double Chess" : "Двойные",
@@ -72,6 +78,8 @@ const modes = computed(() => ({
     rule: "/rules/multiplayer",
   },
 }));
+const assist = ref(false);
+watch(() => props.modelValue, () => { assist.value = false; });
 const selected = computed(() => modes.value[props.modelValue]);
 const clock = computed(
   () => props.lobby?.timeControl ?? defaultTimeControl(props.modelValue),
@@ -244,7 +252,7 @@ function selectMode(event: Event): void {
       <button
         ref="playButton" class="primary quick-action"
         :disabled="busy || loading || !lobby || !!error"
-        @click="lobby && emit('play', lobby)"
+        @click="lobby && emit('play', lobby, modelValue === 'double' && assist)"
         :aria-label="
           en
             ? `Play ${selected.name}, ${clockLabel}`
@@ -268,6 +276,7 @@ function selectMode(event: Event): void {
         }}</span>
       </button>
     </div>
+    <AssistSwitch v-if="modelValue === 'double'" v-model="assist" :disabled="busy" />
     <Teleport to="body">
       <section v-if="previewMode" :id="previewId" ref="previewPanel" class="quick-mode-preview"
         :style="previewStyle" :role="previewPinned ? 'dialog' : 'tooltip'"
@@ -333,9 +342,9 @@ function selectMode(event: Event): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 7px;
   border: 1px solid transparent;
   border-radius: calc(var(--r-s) - 1px);
   white-space: nowrap;

@@ -174,6 +174,8 @@ export async function generateSitemapXml(options: GenerateSitemapOptions = {}): 
       loc: baseUrl + path,
       alternates: makeAlternates(baseUrl + path),
     })),
+    { loc: `${baseUrl}/rules/duo-clash`, changefreq: 'weekly', priority: 0.9,
+      alternates: makeAlternates(`${baseUrl}/rules/duo-clash`) },
     { loc: `${baseUrl}/rules/double`, changefreq: 'weekly', priority: 0.9,
       alternates: makeAlternates(`${baseUrl}/rules/double`) },
     // Правила и информация о платформе

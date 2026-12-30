@@ -26,6 +26,9 @@ export function getSocket(): Socket<ServerToClientEvents, ClientToServerEvents> 
     });
     const conn = useConnectionStore();
 
+    socket.on('presence:online', count => { conn.online = count; });
+    socket.on('game:viewers', ({ gameId, count }) => { conn.viewers[gameId] = count; });
+    socket.on('game:end', ({ gameId }) => { delete conn.viewers[gameId]; });
     socket.on('connect', () => {
       conn.set('connected');
       void useAuthStore().check();

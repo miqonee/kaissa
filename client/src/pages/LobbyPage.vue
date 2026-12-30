@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { trackPublicLobby } from '../utils/analytics';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import AssistSwitch from '../components/AssistSwitch.vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ChatMessage, LobbySummary, StartLayout, TimeControl } from 'shared';
 import { GAME_MODES, supportsShuffledStart, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
@@ -172,6 +173,10 @@ function joinLobby(): void {
     if (ack.ok && ack.data) {
       error.value = '';
       lobby.value = ack.data.lobby;
+      if (history.state?.assist === true && lobby.value.mode === 'double' && isHost.value) {
+        history.replaceState({ ...history.state, assist:false }, '');
+        socket.emit('lobby:set-assist', true);
+      }
       if (!trackedLobbyView && ack.data.lobby.analyticsPublic === true) {
         trackedLobbyView = true;
         trackPublicLobby(ack.data.lobby);
@@ -390,6 +395,9 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
             </select>
             <AppIcon class="mode-chevron" name="chevron-down" :size="16" aria-hidden="true" />
           </div>
+          <AssistSwitch v-if="lobby.mode === 'double'" :model-value="!!lobby.assist" :disabled="!isHost || modeBusy"
+            @update:model-value="socket.emit('lobby:set-assist', $event)" />
+          <small v-if="lobby.mode === 'duo-clash'" class="dim">{{ i18n.locale === 'en' ? 'Unrated · Assist after a loss or draw' : 'Без рейтинга · Assist после поражения или ничьей' }}</small>
           <div class="lobby-shuffle">
             <ShuffledStartSwitch :model-value="lobby.startLayout === 'shuffled'" :disabled="shuffleDisabled"
               details-id="lobby-shuffle-details" @update:model-value="changeStartLayout" />
@@ -490,7 +498,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
                       {{ lobby.mode === 'bughouse' ? (i18n.locale === 'en' ? 'Team 2' : 'Команда 2') : (i18n.locale === 'en' ? 'Black' : 'Чёрные') }} ({{ team2Count }}/{{ capacity / 2 }})
                     </button>
                   </div>
-                  <span class="slot-rating dim">{{ p.isGuest ? (i18n.locale === 'en' ? 'Guest · training games' : 'Гость · тренировочные партии') : p.isBot ? (i18n.locale === 'en' ? `Bot strength: ${p.rating}` : `Уровень бота: ${p.rating}`) : `Elo · ${modeLabel(lobby.mode)}: ${p.rating}` }}</span>
+                  <span class="slot-rating dim">{{ lobby.mode === 'duo-clash' && !p.isBot ? (i18n.locale === 'en' ? 'Unrated' : 'Без рейтинга') : p.isGuest ? (i18n.locale === 'en' ? 'Guest · training games' : 'Гость · тренировочные партии') : p.isBot ? (i18n.locale === 'en' ? `Bot strength: ${p.rating}` : `Уровень бота: ${p.rating}`) : `Elo · ${modeLabel(lobby.mode)}: ${p.rating}` }}</span>
                 </div>
 
                 <div class="slot-status">

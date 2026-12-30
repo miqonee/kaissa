@@ -16,7 +16,7 @@ useDialog(root, () => emit('cancel'));
     <div class="modal-backdrop" role="dialog" aria-modal="true" :aria-label="locale === 'en' ? 'Promote pawn' : 'Превращение пешки'" @click.self="emit('cancel')">
       <div ref="root" class="promotion-picker" tabindex="-1">
         <strong>{{ locale === 'en' ? 'Promote pawn' : 'Превращение пешки' }}</strong>
-        <div class="promotion-options"><button v-for="(role, i) in choices" :key="role" :aria-label="names[i]" @click="emit('choose', role)"><img :src="`/pieces/multi/${color}${role.toUpperCase()}.svg`" :alt="names[i]" /></button></div>
+        <div class="promotion-options"><button v-for="(role, i) in choices" :key="role" :aria-label="names[i]" @click="emit('choose', role)"><img :src="`/pieces/${['w','b'].includes(color) ? 'cburnett' : 'multi'}/${color}${role.toUpperCase()}.svg`" :alt="names[i]" /></button></div>
         <button @click="emit('cancel')">{{ locale === 'en' ? 'Cancel' : 'Отмена' }}</button>
       </div>
     </div>

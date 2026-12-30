@@ -62,7 +62,7 @@ async function listGames(req: import('express').Request, res: import('express').
   const q = String(req.query.player ?? '').trim().slice(0, 30);
   if (q && !exactPlayer) and.push({ participants: { some: { user: { username: { contains: q, mode: 'insensitive' } } } } });
   if (req.query.kind === 'rated') and.push({ ratingKind: 'rated' });
-  if (req.query.kind === 'training') and.push({ ratingKind: { in: ['bots', 'guest', 'shuffled'] } });
+  if (req.query.kind === 'training') and.push({ ratingKind: { in: ['bots', 'guest', 'shuffled', 'casual'] } });
   if (req.query.opponents === 'humans') for (const team of [1, 2]) and.push({ participants: { some: { team, user: { isBot: false } } } });
   if (req.query.opponents === 'bots') and.push({ OR: [1, 2].map(team => ({ participants: { none: { team, user: { isBot: false } } } })) });
   if (req.query.result === 'draw') and.push({ status: 'finished', OR: [{ result: '1/2-1/2' }, { result: '*', reason: { in: ['stalemate', 'material', 'repetition', 'fifty'] } }] });
@@ -180,7 +180,7 @@ gamesRouter.get('/:id/pgn', requireRegistered, asyncRoute(async (req, res) => {
   if (!Number.isFinite(id)) return void res.status(400).json({ error: 'Некорректный id' });
   const data = await getPgnData(id);
   if (!data) return void res.status(404).json({ error: 'Партия не найдена' });
-  if (isMultiplayer(data.mode as GameMode)) return void res.status(404).json({ error: 'Для этой формы доски используйте встроенный повтор' });
+  if (data.mode === 'duo-clash' || isMultiplayer(data.mode as GameMode)) return void res.status(404).json({ error: 'Для этой формы доски используйте встроенный повтор' });
 
   const boardQuery = req.query.board !== undefined ? parseInt(String(req.query.board), 10) : undefined;
   const pgn = buildPgn(data.game, data.moves, boardQuery);
@@ -232,7 +232,7 @@ gamesRouter.post('/:id/lichess-import', requireRegistered, asyncRoute(async (req
   const data = await getPgnData(id);
   if (!data) return void res.status(404).json({ error: 'Партия не найдена' });
 
-  if (data.mode === 'bughouse' || isMultiplayer(data.mode as GameMode)) {
+  if (data.mode === 'duo-clash' || data.mode === 'bughouse' || isMultiplayer(data.mode as GameMode)) {
     return void res.status(400).json({ error: 'Используйте встроенный плеер для просмотра этой партии' });
   }
 
@@ -279,6 +279,7 @@ gamesRouter.get('/:id', requireRegistered, asyncRoute(async (req, res) => {
   if (!game) return void res.status(404).json({ error: 'Партия не найдена' });
   res.json({
     game: dbGameToSummary(game),
+    ...(game.clash ? { clash: game.clash } : {}),
     moves: game.moves.map((m) => ({
       boardIndex: m.boardIndex as 0 | 1,
       ply: m.ply,

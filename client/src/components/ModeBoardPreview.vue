@@ -25,7 +25,7 @@ const cells = computed(() => {
   <div class="mode-preview" :class="mode" role="img" :aria-label="`${guide.name}: ${guide.board}. ${guide.players}`">
     <MultiBoard :locale="i18n.locale" v-if="isMultiplayer(mode)" :mode="mode" :fen="previewFen" mini aria-hidden="true" />
     <div v-else class="standard-boards" aria-hidden="true">
-      <svg v-for="board in (mode === 'bughouse' ? 2 : 1)" :key="board" viewBox="0 0 400 400">
+      <svg v-for="board in (mode === 'bughouse' || mode === 'duo-clash' ? 2 : 1)" :key="board" viewBox="0 0 400 400">
         <g v-for="(cell, index) in cells" :key="index">
           <rect :x="cell.x * 50" :y="cell.y * 50" width="50" height="50" :class="cell.light ? 'light' : 'dark'" />
           <image v-if="cell.piece" :href="`/pieces/cburnett/${cell.piece}.svg`" :x="cell.x * 50 + 3" :y="cell.y * 50 + 3" width="44" height="44" />
@@ -37,6 +37,7 @@ const cells = computed(() => {
       <span><i class="yellow"></i><i class="red"></i>{{ i18n.locale === 'en' ? 'Team 1' : 'Команда 1' }}</span>
       <span><i class="green"></i><i class="blue"></i>{{ i18n.locale === 'en' ? 'Team 2' : 'Команда 2' }}</span>
     </div>
+    <p v-else-if="mode === 'duo-clash'" class="preview-note">{{ i18n.locale === 'en' ? 'Two games · one team score · no rating' : 'Две партии · общий счёт · без рейтинга' }}</p>
     <p v-else-if="mode === 'bughouse'" class="preview-note">{{ i18n.locale === 'en' ? 'Captures go to your partner’s board' : 'Взятые фигуры переходят на доску напарника' }}</p>
     <p v-else-if="mode.startsWith('crazyhouse')" class="preview-note">{{ i18n.locale === 'en' ? 'Captured pieces become a reserve for drops' : 'Взятые фигуры — ваш резерв для постановки' }}</p>
   </div>
@@ -50,7 +51,7 @@ const cells = computed(() => {
 .mode-preview.double :deep(svg) { border-radius: var(--r-xs); overflow: hidden; }
 .standard-boards { display: flex; justify-content: center; gap: var(--gap-s); width: 100%; }
 .standard-boards svg { width: min(100%, 200px); min-width: 0; aspect-ratio: 1; border-radius: var(--r-xs); overflow: hidden; box-shadow: 0 3px 12px #0002; }
-.bughouse .standard-boards svg { width: calc((100% - var(--gap-s)) / 2); }
+:is(.bughouse,.duo-clash) .standard-boards svg { width: calc((100% - var(--gap-s)) / 2); }
 .standard-boards .light { fill: var(--board-light); }
 .standard-boards .dark { fill: var(--board-dark); }
 .preview-note { margin: 0; font-size: 11px; color: var(--ink-2); text-align: center; }

@@ -23,7 +23,7 @@ usePageSeo({ canonical: '/' });
 const router = useRouter();
 const route = useRoute();
 const auth = useAuthStore();
-const quickMode = ref<GameMode>('team');
+const quickMode = ref<GameMode>(GAME_MODES.includes(route.query.mode as GameMode) ? route.query.mode as GameMode : 'team');
 
 const showCreateModal = ref(false);
 const createLayout = ref<StartLayout>('standard');
@@ -75,7 +75,7 @@ async function openCreateModal(layout: StartLayout = 'standard'): Promise<void> 
   catch(e) { showToast(e instanceof Error ? e.message : 'Не удалось войти'); }
 }
 
-async function handleCreate(payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode?: TeamMode; startLayout?: StartLayout }) {
+async function handleCreate(payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode?: TeamMode; startLayout?: StartLayout; assist?: boolean }) {
   createError.value = '';
   createBusy.value = true;
   try {
@@ -98,15 +98,15 @@ async function joinByCode(): Promise<void> {
   catch(e) { joinError.value = e instanceof Error ? e.message : 'Не удалось войти'; }
   finally { joinBusy.value = false; }
 }
-async function enterLobby(l: LobbySummary): Promise<void> {
+async function enterLobby(l: LobbySummary, assist = false): Promise<void> {
   if (joinBusy.value) return;
   joinBusy.value = true;
-  try { await auth.ensureGuest(); refreshSocket(); await router.push(`/lobby/${l.id}`); }
+  try { await auth.ensureGuest(); refreshSocket(); await router.push({ path: `/lobby/${l.id}`, state: { assist } }); }
   catch(e) { showToast(e instanceof Error ? e.message : 'Не удалось войти'); }
   finally { joinBusy.value = false; }
 }
 
-function playQuick(lobby: LobbySummary) { trackGoal('quick_play_clicked', { mode: lobby.mode }); void enterLobby(lobby); }
+function playQuick(lobby: LobbySummary, assist = false) { trackGoal('quick_play_clicked', { mode: lobby.mode }); void enterLobby(lobby, assist); }
 
 function handleCtaAction(action: unknown): void {
   if (action === 'quick') {
@@ -272,6 +272,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
               </nav>
               <nav :aria-label="i18n.locale === 'en' ? 'Learn the rules' : 'Изучить правила'">
                 <router-link :to="i18n.localizedPage('/rules/duo')">{{ i18n.locale === 'en' ? '2v2 rules' : 'Правила 2×2' }}</router-link>
+                <router-link :to="i18n.localizedPage('/rules/duo-clash')">Duo Clash</router-link>
                 <router-link :to="i18n.localizedPage('/rules/double')">{{ i18n.locale === 'en' ? 'Double Chess rules' : 'Правила Двойных шахмат' }}</router-link>
                 <router-link :to="i18n.localizedPage('/rules/bughouse')">{{ i18n.locale === 'en' ? 'Bughouse rules' : 'Правила багхауса' }}</router-link>
                 <router-link :to="i18n.localizedPage('/rules/crazyhouse')">{{ i18n.locale === 'en' ? 'Crazyhouse rules' : 'Правила Crazyhouse' }}</router-link>

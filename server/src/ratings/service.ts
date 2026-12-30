@@ -28,6 +28,7 @@ export function ratingKind(
   players: Pick<RatingPlayer, "team" | "isBot" | "isGuest">[],
   mode?: GameMode,
 ): RatingKind {
+  if (mode === "duo-clash") return "casual";
   if (players.some((p) => p.isGuest)) return "guest";
   if (mode && isFreeForAll(mode)) {
     const humans = players.filter((p) => !p.isBot);
@@ -124,6 +125,7 @@ export async function saveGameResult(
   result: GameResult,
   reason: EndReason,
   endBoardIndex?: number,
+  clash?: import("shared").ClashState,
 ): Promise<RatingSettlement[]> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -138,6 +140,7 @@ export async function saveGameResult(
               result,
               reason,
               endBoardIndex,
+              ...(clash ? { clash: JSON.parse(JSON.stringify(clash)) } : {}),
               endedAt: new Date(),
             },
           });

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GAME_MODES } from 'shared';
 import { createApp, h, nextTick, type App } from 'vue';
 import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -37,8 +38,21 @@ describe('lobby layout and controls', () => {
     expect(root.querySelector('.lobby-primary .start-section')).not.toBeNull();
     expect(root.querySelector('.lobby-primary .players-panel')).not.toBeNull();
   });
+  it('separates opt-in Double Assist from automatic Duo Clash and ordinary team chess', async () => {
+    const toggle = () => root.querySelector<HTMLButtonElement>('.assist-switch');
+    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
+    toggle()!.click();
+    expect(wire.emit).toHaveBeenCalledWith('lobby:set-assist', true);
+    await setState(lobby({ assist: true }));
+    expect(toggle()?.getAttribute('aria-checked')).toBe('true');
+    await setState(lobby({ mode: 'team' }));
+    expect(toggle()).toBeNull();
+    await setState(lobby({ mode: 'duo-clash' }));
+    expect(toggle()).toBeNull();
+    expect(root.querySelector('.mode-rules')?.getAttribute('href')).toBe('/rules/duo-clash');
+  });
   it('shows the setup switch for all modes and applies changes from the server only', async () => {
-    const toggle = () => root.querySelector<HTMLButtonElement>('.mode-panel [role=switch]')!;
+    const toggle = () => root.querySelector<HTMLButtonElement>('.lobby-shuffle [role=switch]')!;
     expect(toggle().disabled).toBe(true);
     expect(root.querySelector('#lobby-shuffle-details')?.textContent).toBe('В этом режиме недоступно.');
     await setState(lobby({ mode: 'team', isAuto: true }));
@@ -58,7 +72,7 @@ describe('lobby layout and controls', () => {
     expect(wire.emit).toHaveBeenCalledWith('lobby:set-start-layout', 'standard', expect.any(Function));
   });
   it('does not expose layout edits to a non-host or allow a manual table with bots to opt in', async () => {
-    const switchAtTable = () => root.querySelector<HTMLButtonElement>('.mode-panel [role=switch]')!;
+    const switchAtTable = () => root.querySelector<HTMLButtonElement>('.lobby-shuffle [role=switch]')!;
     await setState(lobby({ mode: 'three-player', players: lobby().players.map(p => ({ ...p, host: p.userId === 2 })) }));
     expect(switchAtTable().disabled).toBe(true);
     await setState(lobby({ mode: 'team', players: lobby().players.map(p => ({ ...p, isBot: p.userId === 2 })) }));
@@ -129,10 +143,10 @@ describe('lobby layout and controls', () => {
     buttons[0].click();
     expect(wire.emit).toHaveBeenCalledWith('lobby:set-time-control', { kind: 'clock', baseMin: 1, incSec: 0 });
   });
-  it('keeps a labeled native mode select with all seven options', () => {
+  it('keeps a labeled native mode select with all supported modes', () => {
     const select = root.querySelector<HTMLSelectElement>('#lobby-mode')!;
     expect(root.querySelector('label[for="lobby-mode"]')?.textContent).toContain('Режим игры');
-    expect(select.options).toHaveLength(7);
+    expect([...select.options].map(o => o.value)).toEqual([...GAME_MODES]);
     expect(root.querySelector('.mode-chevron')?.getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelector('.mode-rules')?.getAttribute('href')).toBe('/rules/double');
   });

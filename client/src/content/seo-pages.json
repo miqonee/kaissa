@@ -7,9 +7,10 @@
       "intro": "Играйте с друзьями или ботами. Партии бесплатные, без регистрации и без рекламы.",
       "sections": [
         {
-          "heading": "Семь способов играть",
+          "heading": "Восемь способов играть",
           "paragraphs": [
             "2×2: одна доска, два игрока в каждой команде. Напарники по очереди ходят фигурами одного цвета.",
+            "В Duo Clash каждый играет свою партию. Если команды выиграют по одной, победители встретятся в финале 1×1.",
             "Двойные шахматы: четыре цвета и две команды на общей длинной доске 16×8. У каждого свои фигуры, союзники помогают друг другу и побеждают вместе.",
             "Багхаус: две доски, четыре игрока. Взятая фигура переходит в резерв напарника, который играет другим цветом на соседней доске.",
             "Crazyhouse 1×1 и 2×2: взятые фигуры становятся резервом; вместо обычного хода их можно выставить на доску в одиночку или с напарником.",
@@ -39,9 +40,10 @@
       "intro": "Invite friends or fill empty seats with bots. Play for free, with no ads and no sign-up.",
       "sections": [
         {
-          "heading": "Seven ways to play",
+          "heading": "Eight ways to play",
           "paragraphs": [
             "2v2: four players share one board. Teammates alternate moves with the same colour.",
+            "In Duo Clash each player has a singles game. If each team wins one game, the two winners meet in a final.",
             "Double Chess: four colours and two teams on one shared 16×8 board. Each player controls their own army; partners help each other and share the result.",
             "Bughouse: four players use two boards. Captured pieces go to your teammate’s reserve on the other board. Partners play opposite colours.",
             "Crazyhouse 1v1 & 2v2: captures enter your reserve on the same board, played solo or alternating turns with a partner.",
@@ -244,42 +246,42 @@
   "/about": {
     "ru": {
       "title": "О DuoChess: командные шахматы, гостевая игра и исходный код",
-      "description": "Как устроен DuoChess: семь шахматных форматов для друзей и ботов, игра без рекламы и гостевой вход. Исходный код доступен на GitHub.",
+      "description": "Как устроен DuoChess: восемь шахматных форматов для друзей и ботов, игра без рекламы и гостевой вход. Исходный код доступен на GitHub.",
       "heading": "О клубе DuoChess",
       "intro": "Играйте в команде на одной или двух досках либо каждый за себя втроём и вчетвером. Чтобы начать партию, регистрация не нужна; для доступа к архиву нужен аккаунт. По-русски название DuoChess пишут и «Дуочес», и «Дуочесс».",
       "sections": [
         {
           "heading": "Что доступно",
           "paragraphs": [
-            "Семь режимов (2×2, Двойные шахматы, Багхаус, Crazyhouse 1×1 и 2×2, 3 игрока, 4 игрока), приватные столы по ссылке, чат, серверные часы, гостевой вход и постоянные аккаунты. Интерфейс доступен на русском и английском.",
+            "Восемь режимов (Duo Clash, 2×2, Двойные шахматы, Багхаус, Crazyhouse 1×1 и 2×2, 3 игрока, 4 игрока), приватные столы по ссылке, чат, серверные часы, гостевой вход и постоянные аккаунты. Интерфейс доступен на русском и английском.",
             "Для классических и резервных режимов используются Stockfish и Fairy-Stockfish, а для режимов на 3 и 4 игроков — специализированные FFA-боты."
           ]
         },
         {
           "heading": "Рейтинг и история",
           "paragraphs": [
-            "Рейтинги разделены по всем семи режимам. История хранит участников, набранные очки и результат; плеер позволяет воспроизвести ходы любой партии. Исходный код проекта открыт на GitHub."
+            "У семи режимов отдельные рейтинги. Duo Clash играют без рейтинга. История хранит участников, набранные очки и результат; плеер позволяет воспроизвести ходы любой партии. Исходный код проекта открыт на GitHub."
           ]
         }
       ]
     },
     "en": {
       "title": "About DuoChess: Team Chess, Guest Play and Source Code",
-      "description": "Explore seven chess variants for friends or bots. DuoChess offers ad-free games and guest play, and its source code is available on GitHub.",
+      "description": "Explore eight chess variants for friends or bots. DuoChess offers ad-free games and guest play, and its source code is available on GitHub.",
       "heading": "About DuoChess",
       "intro": "Team up on one or two boards, or play a three- or four-player free-for-all. Play as a guest without signing up. An account is required for the game archive.",
       "sections": [
         {
           "heading": "Available features",
           "paragraphs": [
-            "Seven game modes (2v2, Double Chess, Bughouse, Crazyhouse 1v1 & 2v2, 3-Player, 4-Player), private invitation links, chat, server clocks, guest play and permanent accounts. Available in Russian and English.",
+            "Eight game modes (Duo Clash, 2v2, Double Chess, Bughouse, Crazyhouse 1v1 & 2v2, 3-Player, 4-Player), private invitation links, chat, server clocks, guest play and permanent accounts. Available in Russian and English.",
             "Standard chess uses Stockfish, reserve variants use Fairy-Stockfish, and 3/4-player modes feature dedicated Free-For-All tactical bots."
           ]
         },
         {
           "heading": "Ratings and history",
           "paragraphs": [
-            "Ratings are separate for each of the seven modes. The archive records participants, scores and outcomes; the replayer revisits moves across all board topologies. Source code is on GitHub."
+            "Seven modes have separate ratings. Duo Clash is unrated. The archive records participants, scores and outcomes; the replayer revisits moves across all board topologies. Source code is on GitHub."
           ]
         }
       ]
@@ -331,6 +333,64 @@
       "heading": "Sign In and Save a Guest Account",
       "intro": "Sign in to DuoChess or save a guest account while keeping its games and identity. Registration is optional for quick play.",
       "sections": []
+    }
+  },
+  "/rules/duo-clash": {
+    "ru": {
+      "title": "Duo Clash — командные шахматы на двух досках | DuoChess",
+      "description": "Правила Duo Clash для четырёх игроков. Две одновременные партии, финал 1×1 с подсказками напарников и командный Армагеддон при ничьей.",
+      "heading": "Правила Duo Clash",
+      "intro": "У каждой команды по два игрока. Сначала каждый играет свою партию 1×1. У досок отдельные часы, взятые фигуры остаются вне игры. Матч сохраняется в истории без изменения рейтинга.",
+      "sections": [
+        {
+          "heading": "Как выиграть матч",
+          "paragraphs": [
+            "Две победы или победа и ничья сразу приносят команде матч. Если у каждой команды по победе, победители встречаются в финале 1×1. Цвета определяет жребий, контроль времени остаётся прежним. Победа в финале приносит команде матч."
+          ]
+        },
+        {
+          "heading": "Когда можно помогать",
+          "paragraphs": [
+            "Если вы проиграли или сыграли вничью, а напарник продолжает играть, подсказывайте ему стрелками через Assist. В финале помощь доступна обоим финалистам. Стрелки видны только вашей команде и исчезают после хода.",
+            "Проведите от клетки к клетке или коснитесь их по очереди. Повторите стрелку, чтобы удалить её. Выберите цвет в палитре или удерживайте Shift для красного, Ctrl для синего, обе клавиши для фиолетового."
+          ]
+        },
+        {
+          "heading": "Армагеддон 2×2",
+          "paragraphs": [
+            "После двух ничьих в первом раунде или ничьей в финале все четверо играют решающую партию на одной доске. Напарники по очереди ходят за свой цвет. Assist выключен.",
+            "Цвета определяет жребий. У белых три минуты, у чёрных две, без добавления. Белым нужна победа. Чёрные выигрывают матч и при победе, и при ничьей."
+          ]
+        }
+      ]
+    },
+    "en": {
+      "title": "Duo Clash rules for teams of two | DuoChess",
+      "description": "Play two games at once, reach a singles final with private arrows from your partner and settle drawn rounds in team Armageddon.",
+      "heading": "Duo Clash rules",
+      "intro": "Two teams of two play simultaneous singles games. Each board has its own clock. Captured pieces stay out of play. The match goes into your history without affecting your rating.",
+      "sections": [
+        {
+          "heading": "Winning the match",
+          "paragraphs": [
+            "Two wins or a win and a draw secure the match. If each team wins one game, the two winners play a singles final under the same time control. Colours are random. Winning the final wins the match for the team."
+          ]
+        },
+        {
+          "heading": "Helping your partner",
+          "paragraphs": [
+            "After a loss or draw use Assist to draw private arrows for your partner if their game is still in progress. Both finalists can get help. Only your team sees the arrows. They disappear after a move.",
+            "Drag or tap two squares. Repeat an arrow to remove it. Select a colour or hold Shift for red, Ctrl for blue, or both for purple."
+          ]
+        },
+        {
+          "heading": "Team Armageddon",
+          "paragraphs": [
+            "Two drawn games in the opening round or a drawn final bring all four players back to one board. Teammates alternate moves for their side. Assist is off.",
+            "Colours are random. White gets three minutes and Black gets two with no increment. White must win. A draw wins the match for Black."
+          ]
+        }
+      ]
     }
   },
   "/rules/double": {

@@ -7,9 +7,11 @@ export { isShuffledRank, shuffledStartFen, shuffledStartLabel, supportsShuffledS
 
 import type { MultiSnapshot, SeatStatus } from './multi/engine.js';
 
+export * from './clash.js';
+
 export type Team = 1 | 2 | 3 | 4;
 
-export const GAME_MODES = ['team', 'bughouse', 'crazyhouse', 'crazyhouse-team', 'four-player', 'three-player', 'double'] as const;
+export const GAME_MODES = ['team', 'bughouse', 'crazyhouse', 'crazyhouse-team', 'four-player', 'three-player', 'double', 'duo-clash'] as const;
 export type GameMode = typeof GAME_MODES[number];
 /** A single historical placement for the signed-in player, not an archive/replay. */
 export interface GuestMatchReceipt {
@@ -38,6 +40,7 @@ export const lobbyCapacity = (mode: GameMode): number =>
 export function modeLabel(mode: GameMode, locale = 'ru'): string {
   const en = locale === 'en';
   return ({
+    'duo-clash': 'Duo Clash',
     team: en ? 'One board 2×2' : 'Одна доска 2×2',
     bughouse: en ? 'Bughouse' : 'Багхаус',
     crazyhouse: 'Crazyhouse 1×1',
@@ -48,7 +51,7 @@ export function modeLabel(mode: GameMode, locale = 'ru'): string {
   })[mode];
 }
 export const defaultTimeControl = (mode: GameMode): TimeControl =>
-  mode === 'team'
+  mode === 'team' || mode === 'duo-clash'
     ? { kind: 'clock', baseMin: 3, incSec: 0 }
     : { kind: 'none', baseMin: 0, incSec: 0 };
 
@@ -186,6 +189,7 @@ export interface LobbyPlayer {
 export type TeamMode = 'auto' | 'random' | 'manual';
 
 export interface LobbySummary {
+  assist?: boolean;
   /** Server-owned eligibility for privacy-preserving public analytics. */
   analyticsPublic?: boolean;
   startLayout?: StartLayout;
@@ -285,6 +289,7 @@ export interface MoveRecord {
 export const MAX_LOBBY_SLOTS = 4;
 
 export interface CreateLobbyPayload {
+  assist?: boolean;
   startLayout?: StartLayout;
   name: string;
   mode: GameMode;
@@ -297,6 +302,8 @@ export interface CreateLobbyPayload {
 
 // --- Клиент -> Сервер ---
 export type ClientToServerEvents = {
+  'game:assist': (update: import('./clash.js').AssistUpdate) => void;
+  'lobby:set-assist': (enabled: boolean) => void;
   'game:set-paused': (data: { gameId: number; paused: boolean }, cb: (res: Ack<null>) => void) => void;
   // Лобби
   'lobby:join': (code: string, cb: (res: Ack<{ lobby: LobbySummary } | null>) => void) => void;
@@ -317,9 +324,9 @@ export type ClientToServerEvents = {
   'lobby:add-bot': (cb: (res: Ack<null>) => void) => void;
 
   // Игра
-  'game:move': (data: { gameId: number; boardIndex: 0 | 1; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType; premove?: boolean }, cb: (res: Ack<null>) => void) => void;
+  'game:move': (data: { gameId: number; clashBoard?: number; boardIndex: 0 | 1; from: string; to: string; promotion?: PieceType; dropPiece?: DropPieceType; premove?: boolean }, cb: (res: Ack<null>) => void) => void;
   'game:multi-move': (data: { gameId: number; from: string; to: string; promotion?: PieceType }, cb: (res: Ack<null>) => void) => void;
-  'game:resign': (gameId: number) => void;
+  'game:resign': (gameId: number, clashBoard?: number) => void;
   'game:chat': (gameId: number, text: string) => void;
 
   // Подписки
@@ -331,6 +338,9 @@ export type ClientToServerEvents = {
 
 // --- Сервер -> Клиент ---
 export type ServerToClientEvents = {
+  'presence:online': (count: number) => void;
+  'game:viewers': (value: { gameId: number; count: number }) => void;
+  'game:assist': (value: import('./clash.js').AssistUpdate & { fromId: number }) => void;
   // Лобби
   'lobby:list:update': (lobbies: LobbySummary[]) => void;
   'lobby:state': (lobby: LobbySummary) => void;
@@ -386,6 +396,8 @@ export interface Ack<T> {
 }
 
 export interface ChatMessage {
+  adminSpectator?: boolean;
+  spectator?: boolean;
   id: number;
   userId: number;
   username: string;
@@ -398,6 +410,8 @@ export interface ChatMessage {
 // ---------- Игровое состояние (полная синхронизация) ----------
 
 export interface GameState {
+  assist?: boolean;
+  clash?: import('./clash.js').ClashState;
   /** True only for a server-confirmed public game, never inferred from its URL. */
   analyticsPublic?: boolean;
   startLayout?: StartLayout;
@@ -494,7 +508,7 @@ export type AuthResponse = { user: PublicUser } | { error: string };
 
 export const START_RATING = 1200;
 export const PROVISIONAL_GAMES = 10;
-export type RatingKind = 'rated' | 'bots' | 'guest' | 'shuffled';
+export type RatingKind = 'casual' | 'rated' | 'bots' | 'guest' | 'shuffled';
 export interface ModeRating {
   carriedRating?: number | null;
   carriedWins?: number;
@@ -579,6 +593,25 @@ export interface ModeInfo {
 }
 
 export const MODE_INFO: ModeInfo[] = [
+  {
+    mode: 'duo-clash', title: 'Duo Clash',
+    short: 'Две дуэли. Победители встречаются в финале, напарники помогают стрелками.',
+    shortEn: 'Two duels. Winners play the final with private arrows from their partners.',
+    rules: [
+      'Две команды по два игрока играют на отдельных досках одновременно. Взятые фигуры остаются вне игры.',
+      'Две победы или победа и ничья приносят победу в матче. После поражения можно помогать напарнику стрелками.',
+      'Если победы разделились, победители играют новую партию 1×1 с тем же контролем времени.',
+      'Две ничьи или ничья в финале ведут в Армагеддон. Все четверо ходят по очереди за свой цвет на одной доске без Assist. Цвета определяет жребий.',
+      'У белых три минуты, у чёрных две, без добавления. При ничьей побеждают чёрные.',
+    ],
+    rulesEn: [
+      'Teams of two play simultaneous games on separate boards. Captured pieces stay out of play.',
+      'Two wins or a win and a draw clinch the match. After losing, help your partner with private arrows.',
+      'After one win each, the winners play a fresh head-to-head final with the same time control.',
+      'Two draws or a drawn final trigger Armageddon. All four players alternate for their side on a single board without Assist. Colours are random.',
+      'White gets three minutes and Black two, no increment. A draw wins for Black.',
+    ],
+  },
   {
     mode: 'double', title: 'Двойные шахматы',
     short: 'Общая длинная доска 16×8. У каждого свои фигуры, у команды общая победа.',
@@ -1060,12 +1093,12 @@ export * from './openings.js';
 
 
 export function modeRulesPath(mode: GameMode): string {
-  return mode === 'double' ? '/rules/double' : mode === 'team' ? '/rules/duo' :
+  return mode === 'duo-clash' ? '/rules/duo-clash' : mode === 'double' ? '/rules/double' : mode === 'team' ? '/rules/duo' :
     mode === 'bughouse' ? '/rules/bughouse' : isFreeForAll(mode) ? '/rules/multiplayer' : '/rules/crazyhouse';
 }
 
 export const MODE_GROUPS: { id: string; ru: string; en: string; modes: GameMode[] }[] = [
-  { id: 'team', ru: 'Командные', en: 'Team play', modes: ['team', 'double', 'bughouse'] },
+  { id: 'team', ru: 'Командные', en: 'Team play', modes: ['team', 'double', 'bughouse', 'duo-clash'] },
   { id: 'reserve', ru: 'С резервом', en: 'With reserves', modes: ['crazyhouse', 'crazyhouse-team'] },
   { id: 'ffa', ru: 'Каждый за себя', en: 'Free for all', modes: ['three-player', 'four-player'] },
 ];
@@ -1074,6 +1107,7 @@ export function modeGuide(mode: GameMode, locale = 'ru') {
   const en = locale === 'en';
   const info = MODE_INFO.find(i => i.mode === mode)!;
   const details = {
+    'duo-clash': en ? ['Two 8×8 boards', '4 players · two teams', 'Win both duels or win the final'] : ['Две доски 8×8', '4 игрока · две команды', 'Выиграйте обе дуэли или финал'],
     team: en ? ['8×8 · one board', '4 players · two teams', 'Checkmate the opposing team'] : ['8×8 · одна доска', '4 игрока · две команды', 'Поставить мат команде соперника'],
     double: en ? ['16×8 · shared long board', '4 colours · two teams', 'The first confirmed mate wins for the team'] : ['16×8 · общая длинная доска', '4 цвета · две команды', 'Первый подтверждённый мат — победа команды'],
     bughouse: en ? ['Two 8×8 boards', '4 players · two teams', 'Checkmate on either board wins the match'] : ['Две доски 8×8', '4 игрока · две команды', 'Мат на любой доске завершает матч'],

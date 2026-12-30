@@ -79,7 +79,7 @@ function botDisplayName(p: LiveGameInfo['players'][number]): string {
               @click="router.push(`/game/${g.gameId}`)"
               @keydown.enter.space.prevent="router.push(`/game/${g.gameId}`)"
             >
-              <div class="live-boards" :class="{ two: g.mode === 'bughouse', double: g.mode === 'double' }">
+              <div class="live-boards" :class="{ two: g.fens.length === 2, double: g.mode === 'double' }">
                 <MultiBoard
                   v-if="isMultiplayer(g.mode)"
                   :mode="g.mode as MultiMode"

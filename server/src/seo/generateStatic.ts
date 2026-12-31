@@ -1,13 +1,13 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prisma } from '../prisma.js';
-import { generateSitemapXml, generateRobotsTxt, validateSitemapXml } from './sitemap.js';
+import { renderSitemapXml, generateRobotsTxt, validateSitemapXml } from './sitemap.js';
 
 export async function generateStaticFiles(outDir: string): Promise<void> {
   mkdirSync(outDir, { recursive: true });
 
-  const xml = await generateSitemapXml();
+  // A checked-in public asset must never contain a snapshot of player accounts.
+  const xml = renderSitemapXml();
   const validation = validateSitemapXml(xml);
   if (!validation.valid) {
     throw new Error(`Generated sitemap.xml is invalid:\n${validation.errors.join('\n')}`);
@@ -35,6 +35,5 @@ if (isMain) {
     .catch((err) => {
       console.error('[seo] Failed to generate static SEO files:', err);
       process.exit(1);
-    })
-    .finally(() => prisma.$disconnect());
+    });
 }

@@ -147,8 +147,22 @@ if (profile) for (const locale of ['ru', 'en']) {
   assert(html.includes(`<h1>${escape(profile.username)} — `), path + ' profile body');
   assert(!html.includes(pages['/'][locale].heading), path + ' no homepage body');
   assert(html.includes(`rel="canonical" href="https://duochess.ru${path}"`), path + ' canonical');
-  assert(html.includes(`property="og:image" content="${imageUrl}"`), path + " share image");
-  assert(html.includes(`property="og:image:alt" content="${escape(socialImage.alt[locale])}"`), path + " localized image alt");
+  const image = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+  const alt = html.match(/property="og:image:alt" content="([^"]+)"/)?.[1];
+  assert(image && alt, path + ' profile card metadata');
+  const card = new URL(image);
+  assert.equal(card.origin, 'https://duochess.ru');
+  assert.equal(card.pathname, path.split('?')[0] + (locale === 'en' ? '/card.en.jpg' : '/card.jpg'));
+  assert(card.searchParams.get('v'), path + ' versioned profile card');
+  assert(alt.includes(escape(profile.username)) && alt.includes(locale === 'en' ? 'player profile' : 'профиль игрока'),
+    path + ' localized profile alt');
+  assert(html.includes(`name="twitter:image" content="${image}"`), path + ' Twitter card');
+  assert(html.includes(`name="twitter:image:alt" content="${alt}"`), path + ' Twitter alt');
+  // Resolve the public image path against the same local server as the HTML.
+  const preview = await fetch(base + card.pathname + card.search, { redirect: 'manual' });
+  assert.equal(preview.status, 200, path + ' profile card response');
+  assert.equal(preview.headers.get('content-type'), 'image/jpeg', path + ' profile card type');
+  assert.equal(Buffer.from(await preview.arrayBuffer()).readUInt16BE(0), 0xffd8, path + ' JPEG signature');
 }
 console.log(
   `OK: Nginx serves ${(Object.keys(pages).length + 1) * 2} localized public pages, correct canonical/robots headers, transient noindex routes, real 404 (including trailing slash and asset dirs), query-preserving redirect, sitemap, robots, favicons and OG image`,

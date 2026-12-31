@@ -304,14 +304,15 @@ describe('SEO & Sitemap Specification', () => {
   });
 
   describe('Static file generation', () => {
-    it('writes valid sitemap.xml and robots.txt to disk', async () => {
+    it('generates the checked-in sitemap without querying players or ratings', async () => {
       const tmp = mkdtempSync(join(tmpdir(), 'seo-test-'));
       try {
-        vi.spyOn(prisma.user, 'findMany').mockResolvedValue([]);
-        vi.spyOn(prisma.game, 'findFirst').mockResolvedValue(null as any);
-        vi.spyOn(prisma.ratingHistory, 'findFirst').mockResolvedValue(null as any);
+        const users = vi.spyOn(prisma.user, 'findMany').mockResolvedValue([]);
+        const ratings = vi.spyOn(prisma.ratingHistory, 'findFirst').mockResolvedValue(null);
 
         await generateStaticFiles(tmp);
+        expect(users).not.toHaveBeenCalled();
+        expect(ratings).not.toHaveBeenCalled();
 
         const sitemapPath = join(tmp, 'sitemap.xml');
         const robotsPath = join(tmp, 'robots.txt');
@@ -323,6 +324,11 @@ describe('SEO & Sitemap Specification', () => {
         const robotsContent = readFileSync(robotsPath, 'utf-8');
 
         expect(validateSitemapXml(sitemapContent).valid).toBe(true);
+        expect(sitemapContent).not.toContain('/players/');
+        expect(sitemapContent).not.toContain('<lastmod>');
+        const checkedIn = readFileSync(new URL('../../client/public/sitemap.xml', import.meta.url), 'utf8');
+        expect(checkedIn, 'Run npm run sitemap:generate after changing public pages').toBe(sitemapContent);
+        expect(await generateSitemapXml()).toBe(sitemapContent);
         expect(robotsContent).toContain('Host: duochess.ru');
         expect(robotsContent).toContain('Sitemap: https://duochess.ru/sitemap.xml');
       } finally {

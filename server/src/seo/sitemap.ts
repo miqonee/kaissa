@@ -120,17 +120,8 @@ export async function getActivePlayers(options?: { activeOnly?: boolean; limit?:
   });
 }
 
-/**
- * Генерация sitemap.xml
- * Включает:
- * - Основные статические страницы: /, /leaderboard и правила (duo, bughouse, crazyhouse, multiplayer), /about
- * - Публичные профили активных игроков: /players/:username
- * - Корректные атрибуты lastmod, changefreq, priority для всех страниц
- */
+/** Сервер добавляет к публичным страницам свежие данные о рейтинге и игроках. */
 export async function generateSitemapXml(options: GenerateSitemapOptions = {}): Promise<string> {
-  const baseUrl = (options.baseUrl || env.siteUrl || 'https://duochess.ru').replace(/\/+$/, '');
-  const today = formatW3CDate(new Date());
-
   // Получаем динамические даты и список активных игроков параллельно
   const [latestRating, activePlayers] = await Promise.all([
     typeof prisma.ratingHistory?.findFirst === 'function'
@@ -146,8 +137,16 @@ export async function generateSitemapXml(options: GenerateSitemapOptions = {}): 
       : Promise.resolve([]),
   ]);
 
-  const leaderboardLastmod = formatW3CDate(latestRating?.createdAt || today);
+  return renderSitemapXml(options.baseUrl, activePlayers, latestRating?.createdAt);
+}
 
+/** Единый список страниц для статической сборки и серверной карты. */
+export function renderSitemapXml(
+  siteUrl = env.siteUrl,
+  activePlayers: Awaited<ReturnType<typeof getActivePlayers>> = [],
+  lastRatingAt?: Date,
+): string {
+  const baseUrl = (siteUrl || 'https://duochess.ru').replace(/\/+$/, '');
   const makeAlternates = (loc: string): SitemapAlternateLink[] => [
     { hreflang: 'ru', href: loc },
     { hreflang: 'en', href: `${loc}${loc.includes('?') ? '&' : '?'}lang=en` },
@@ -165,7 +164,7 @@ export async function generateSitemapXml(options: GenerateSitemapOptions = {}): 
     // Таблица лидеров: частые обновления рейтинга
     {
       loc: `${baseUrl}/leaderboard`,
-      lastmod: leaderboardLastmod,
+      lastmod: lastRatingAt ? formatW3CDate(lastRatingAt) : undefined,
       changefreq: 'hourly',
       priority: 0.8,
       alternates: makeAlternates(`${baseUrl}/leaderboard`),
@@ -218,7 +217,7 @@ export async function generateSitemapXml(options: GenerateSitemapOptions = {}): 
     const playerLoc = `${baseUrl}/players/${encodeURIComponent(player.username)}`;
     entries.push({
       loc: playerLoc,
-      lastmod: formatW3CDate(player.updatedAt || player.createdAt || today),
+      lastmod: formatW3CDate(player.updatedAt || player.createdAt),
       changefreq: 'weekly',
       priority: 0.6,
       alternates: makeAlternates(playerLoc),

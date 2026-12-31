@@ -19,6 +19,7 @@ const escape = (value) =>
         c
       ],
   );
+const indexableUrls = [];
 for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse", crazyhouse]])
   for (const locale of ["ru", "en"]) {
     const file =
@@ -55,10 +56,10 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
       html.includes(`hreflang="en" href="https://duochess.ru${route}?lang=en"`),
       `${file}: alternate`,
     );
+    const indexable = !["/login", "/history"].includes(route);
+    if (indexable) indexableUrls.push(url);
     assert(
-      html.includes(
-        `name="robots" content="${["/login", "/history"].includes(route) ? "noindex, follow" : "index, follow"}"`,
-      ),
+      html.includes(`name="robots" content="${indexable ? "index, follow" : "noindex, follow"}"`),
       `${file}: robots`,
     );
     assert(
@@ -271,6 +272,19 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
     assert.equal(json[0].inLanguage, locale);
     assert.equal(json[0].image, "https://duochess.ru/favicon-512x512.png");
   }
+
+const sitemap = new JSDOM(readFileSync(new URL("../dist/sitemap.xml", import.meta.url), "utf8"),
+  { contentType: "application/xml" }).window.document;
+const entries = [...sitemap.getElementsByTagNameNS("http://www.sitemaps.org/schemas/sitemap/0.9", "url")];
+assert.deepEqual(entries.map(entry => entry.querySelector("loc").textContent).sort(), indexableUrls.sort(),
+  "sitemap.xml must contain each indexable RU/EN page exactly once");
+for (const entry of entries) {
+  const ru = entry.querySelector("loc").textContent.split("?")[0];
+  const links = [...entry.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "link")];
+  assert.deepEqual(links.map(link => [link.getAttribute("rel"), link.getAttribute("hreflang"), link.getAttribute("href")]).sort(),
+    [["alternate", "ru", ru], ["alternate", "en", ru + "?lang=en"], ["alternate", "x-default", ru]].sort(),
+    `sitemap.xml: reciprocal alternates for ${ru}`);
+}
 
 for (const asset of [
   "favicon.ico",

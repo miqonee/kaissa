@@ -108,6 +108,8 @@ npm run build
 npm run check:prerender -w client
 ```
 
+When adding or removing public pages, update the [sitemap routes](server/src/seo/sitemap.ts) and run `npm run sitemap:generate` before building. The static map lists Russian and English pages. The live server adds active player profiles and the last rating update. Tests compare the checked-in map with the generator and verify the URLs against the built HTML pages.
+
 For HTTP and Socket.IO smoke tests use a **disposable local database** with `test` in its name, deploy the migrations, and run a separate server with `NODE_ENV=test` and `PORT=4417`. Give the test process the same `DATABASE_URL` and `JWT_SECRET`. These tests create accounts and games; never point them at a public installation.
 
 ```sh

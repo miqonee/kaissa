@@ -2,44 +2,50 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://duochess.ru/</loc>
-    <lastmod>2026-11-06</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/" />
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://duochess.ru/rules/duo</loc>
-    <lastmod>2026-11-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://duochess.ru/?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/" />
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://duochess.ru/rules/bughouse</loc>
-    <lastmod>2026-11-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://duochess.ru/leaderboard</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/leaderboard" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/leaderboard?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/leaderboard" />
+    <changefreq>hourly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://duochess.ru/rules/crazyhouse</loc>
-    <lastmod>2026-11-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://duochess.ru/leaderboard?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/leaderboard" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/leaderboard?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/leaderboard" />
+    <changefreq>hourly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://duochess.ru/rules/multiplayer</loc>
-    <lastmod>2026-11-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://duochess.ru/about</loc>
-    <lastmod>2026-11-06</lastmod>
+    <loc>https://duochess.ru/achievements</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/achievements" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/achievements?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/achievements" />
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://duochess.ru/leaderboard</loc>
-    <lastmod>2026-11-06</lastmod>
-    <changefreq>hourly</changefreq>
+    <loc>https://duochess.ru/achievements?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/achievements" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/achievements?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/achievements" />
+    <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
@@ -65,5 +71,129 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/play/four-player" />
     <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/play/four-player?lang=en" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/play/four-player" />
+  </url>
+  <url>
+    <loc>https://duochess.ru/play/shuffled-chess</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/play/shuffled-chess" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/play/shuffled-chess?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/play/shuffled-chess" />
+  </url>
+  <url>
+    <loc>https://duochess.ru/play/shuffled-chess?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/play/shuffled-chess" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/play/shuffled-chess?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/play/shuffled-chess" />
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/duo-clash</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/duo-clash" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/duo-clash?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/duo-clash" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/duo-clash?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/duo-clash" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/duo-clash?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/duo-clash" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/double</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/double" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/double?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/double" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/double?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/double" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/double?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/double" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/duo</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/duo" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/duo?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/duo" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/duo?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/duo" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/duo?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/duo" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/bughouse</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/bughouse" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/bughouse?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/bughouse" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/bughouse?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/bughouse" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/bughouse?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/bughouse" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/crazyhouse</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/crazyhouse" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/crazyhouse?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/crazyhouse" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/crazyhouse?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/crazyhouse" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/crazyhouse?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/crazyhouse" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/multiplayer</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/multiplayer" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/multiplayer?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/multiplayer" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/rules/multiplayer?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/rules/multiplayer" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/rules/multiplayer?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/rules/multiplayer" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/about</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/about" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/about?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/about" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://duochess.ru/about?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://duochess.ru/about" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://duochess.ru/about?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://duochess.ru/about" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import {
   GAME_MODES,
   defaultTimeControl,
+  isCrazyhouse,
   type GameMode,
   type LobbySummary,
 } from "shared";
@@ -10,6 +11,8 @@ import { useI18n } from "../stores/i18n";
 import AppIcon from "./AppIcon.vue";
 import AssistSwitch from './AssistSwitch.vue';
 import ModeBoardPreview from "./ModeBoardPreview.vue";
+import CrazyhouseChoices from './CrazyhouseChoices.vue';
+import { MODE_CHOICES, modeChoice } from '../utils/modeChoices';
 const props = defineProps<{
   modelValue: GameMode;
   lobby?: LobbySummary;
@@ -81,6 +84,8 @@ const modes = computed(() => ({
 const assist = ref(false);
 watch(() => props.modelValue, () => { assist.value = false; });
 const selected = computed(() => modes.value[props.modelValue]);
+const houseLabel = computed(() => props.modelValue === 'crazyhouse-team' ? '2×2' : '1×1');
+const houseTitle = computed(() => en.value ? 'Choose a Crazyhouse format' : 'Выбрать формат Crazyhouse');
 const clock = computed(
   () => props.lobby?.timeControl ?? defaultTimeControl(props.modelValue),
 );
@@ -100,15 +105,19 @@ const previewAnchor = ref<HTMLElement | null>(null);
 const previewPanel = ref<HTMLElement | null>(null);
 const previewButton = ref<HTMLButtonElement | null>(null);
 const previewStyle = ref<Record<string, string>>({});
+const housePreview = computed(() => previewMode.value !== null && isCrazyhouse(previewMode.value));
+const pendingHouse = computed(() => housePreview.value && previewPinned.value && previewAnchor.value === previewButton.value);
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 function clearPreviewTimers(): void { clearTimeout(showTimer); clearTimeout(hideTimer); }
 function closePreview(restoreFocus = false): void {
   clearPreviewTimers();
-  const wasPinned = previewPinned.value;
+  const anchor = previewAnchor.value;
+  const restore = restoreFocus && previewPinned.value;
   previewMode.value = null;
+  previewAnchor.value = null;
   previewPinned.value = false;
-  if (restoreFocus && wasPinned) void nextTick(() => previewButton.value?.focus());
+  if (restore) void nextTick(() => anchor?.focus({ preventScroll: true }));
 }
 function positionPreview(): void {
   const anchor = previewAnchor.value;
@@ -117,7 +126,7 @@ function positionPreview(): void {
   // The radio row disappears at the native-select breakpoint.
   if (!rect.width || rect.bottom < 0 || rect.top > window.innerHeight) { closePreview(); return; }
   const margin = 12, gap = 8;
-  const width = Math.min(300, window.innerWidth - margin * 2);
+  const width = Math.min(housePreview.value ? 388 : 300, window.innerWidth - margin * 2);
   const below = window.innerHeight - rect.bottom - margin - gap;
   const above = rect.top - margin - gap;
   const height = previewPanel.value?.scrollHeight ?? 320;
@@ -138,7 +147,18 @@ async function showPreview(mode: GameMode, anchor: HTMLElement, pinned = false, 
   previewMode.value = mode;
   await nextTick();
   positionPreview();
-  if (pinned) previewPanel.value?.querySelector<HTMLButtonElement>('button')?.focus();
+  if (pinned) {
+    const panel = previewPanel.value;
+    if (pendingHouse.value) {
+      // Do not suggest a format by giving one of the two cards a focus ring on touch.
+      panel?.focus({ preventScroll: true });
+      return;
+    }
+    const focus = panel?.querySelector<HTMLButtonElement>('.format-choice[aria-pressed=true]')
+      ?? panel?.querySelector<HTMLButtonElement>('.format-choice')
+      ?? panel?.querySelector<HTMLButtonElement>('button');
+    focus?.focus({ preventScroll: true });
+  }
 }
 function enterMode(event: PointerEvent, mode: GameMode): void {
   if (event.pointerType !== 'mouse' || previewPinned.value) return;
@@ -157,12 +177,25 @@ function leavePreview(): void {
 }
 function leaveDialog(event: KeyboardEvent): void {
   if (event.key !== 'Tab' || !previewPinned.value) return;
+  const buttons = previewPanel.value?.querySelectorAll('button');
+  if (event.target === previewPanel.value && pendingHouse.value && !event.shiftKey) return;
+  if (buttons?.length && event.target instanceof HTMLButtonElement &&
+      event.target !== buttons[event.shiftKey ? 0 : buttons.length - 1]) return;
   // This is a non-modal panel: continue in the trigger's logical tab order,
   // rather than tabbing from the Teleport at the very end of the document.
   event.preventDefault();
-  const target = event.shiftKey || playButton.value?.disabled ? previewButton.value : playButton.value;
+  const target = event.shiftKey || playButton.value?.disabled ? previewAnchor.value : playButton.value;
   closePreview();
   void nextTick(() => target?.focus());
+}
+function openHouse(event: Event): void {
+  const anchor = event.currentTarget as HTMLButtonElement;
+  if (previewPinned.value && previewAnchor.value === anchor) closePreview(true);
+  else void showPreview('crazyhouse', anchor, true);
+}
+function chooseHouse(mode: 'crazyhouse' | 'crazyhouse-team'): void {
+  closePreview(true);
+  emit('update:modelValue', mode);
 }
 function togglePreview(): void {
   if (previewPinned.value) closePreview(true);
@@ -170,6 +203,7 @@ function togglePreview(): void {
 }
 function outsidePreview(event: Event): void {
   const target = event.target;
+  if (pendingHouse.value && target instanceof Node && playButton.value?.contains(target)) return;
   if (target instanceof Node && !previewAnchor.value?.contains(target) && !previewPanel.value?.contains(target)) closePreview();
 }
 function escapePreview(event: KeyboardEvent): void {
@@ -195,13 +229,17 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', positionPreview, true);
 });
 function selectMode(event: Event): void {
-  const mode = (event.target as HTMLSelectElement).value as GameMode;
-  if (GAME_MODES.includes(mode)) emit("update:modelValue", mode);
+  const select = event.target as HTMLSelectElement;
+  const mode = select.value as GameMode;
+  if (mode === 'crazyhouse') {
+    // The select can show the family while the active lobby remains unchanged.
+    if (previewButton.value) void showPreview(mode, previewButton.value, true);
+  } else if (GAME_MODES.includes(mode)) emit("update:modelValue", mode);
 }
 </script>
 <template>
   <section class="quick-play" aria-labelledby="quick-play-title">
-    <div class="quick-row">
+    <div class="quick-row" :class="{ 'has-format': isCrazyhouse(modelValue) }">
       <div class="quick-heading">
         <h2 id="quick-play-title">{{ en ? "Quick play" : "Быстрая игра" }}</h2>
         <router-link
@@ -215,43 +253,45 @@ function selectMode(event: Event): void {
         <legend class="sr-only">
           {{ en ? "Game format" : "Формат игры" }}
         </legend>
-        <label
-          v-for="mode in GAME_MODES"
-          :key="mode"
-          class="mode-choice"
-          :class="{ selected: modelValue === mode }"
-          @pointerenter="enterMode($event, mode)"
-          @pointerleave="leavePreview"
-        >
-          <input
-            type="radio"
-            name="quick-mode"
-            :checked="modelValue === mode"
-            :value="mode"
-            :aria-describedby="`${previewId}-${mode}-description`"
-            @focus="focusMode($event, mode)"
-            @change="emit('update:modelValue', mode)"
-          />
-          <span>{{ modes[mode].name }}</span>
-        </label>
+        <template v-for="mode in MODE_CHOICES" :key="mode">
+          <button v-if="mode === 'crazyhouse'" type="button" class="mode-choice house-trigger"
+            :class="{ selected: isCrazyhouse(modelValue) }" :aria-pressed="isCrazyhouse(modelValue)"
+            :aria-label="isCrazyhouse(modelValue) ? selected.name : houseTitle"
+            aria-haspopup="dialog" :aria-expanded="housePreview" :aria-controls="housePreview ? previewId : undefined"
+            @pointerenter="enterMode($event, mode)" @pointerleave="leavePreview"
+            @click="openHouse" @keydown.down.prevent="openHouse">
+            Crazyhouse<span v-if="isCrazyhouse(modelValue)">{{ houseLabel }}</span>
+            <AppIcon :name="housePreview ? 'chevron-up' : 'chevron-down'" :size="13" />
+          </button>
+          <label v-else class="mode-choice" :class="{ selected: modelValue === mode }"
+            @pointerenter="enterMode($event, mode)" @pointerleave="leavePreview">
+            <input type="radio" name="quick-mode" :checked="modelValue === mode" :value="mode"
+              :aria-describedby="`${previewId}-${mode}-description`"
+              @focus="focusMode($event, mode)" @change="emit('update:modelValue', mode)" />
+            <span>{{ modes[mode].name }}</span>
+          </label>
+        </template>
       </fieldset>
       <span v-for="mode in GAME_MODES" :id="`${previewId}-${mode}-description`" :key="mode" class="sr-only">{{ modes[mode].detail }}</span>
       <div class="compact-mode-controls">
       <select
         class="mode-select"
-        :value="modelValue"
+        :value="pendingHouse ? 'crazyhouse' : modeChoice(modelValue)"
         :disabled="busy"
         :aria-label="en ? 'Game format' : 'Формат игры'"
         @change="selectMode"
-      ><option v-for="mode in GAME_MODES" :key="mode" :value="mode">{{ modes[mode].name }}</option></select>
+      ><option v-for="mode in MODE_CHOICES" :key="mode" :value="mode">{{ mode === 'crazyhouse' ? 'Crazyhouse' : modes[mode].name }}</option></select>
       <button ref="previewButton" type="button" class="ghost quick-preview-trigger" :disabled="busy"
-        :aria-label="`${en ? 'Preview board' : 'Посмотреть доску'}: ${selected.name}`"
+        :aria-label="isCrazyhouse(modelValue) ? houseTitle + ', ' + houseLabel : `${en ? 'Preview board' : 'Посмотреть доску'}: ${selected.name}`"
         aria-haspopup="dialog" :aria-expanded="previewPinned" :aria-controls="previewPinned ? previewId : undefined"
-        @click="togglePreview"><AppIcon name="eye" :size="18" /></button>
+        @click="togglePreview">
+        <template v-if="isCrazyhouse(modelValue)">{{ houseLabel }} <AppIcon name="chevron-down" :size="13" /></template>
+        <AppIcon v-else name="eye" :size="18" />
+      </button>
       </div>
       <button
         ref="playButton" class="primary quick-action"
-        :disabled="busy || loading || !lobby || !!error"
+        :disabled="busy || loading || !lobby || !!error || pendingHouse"
         @click="lobby && emit('play', lobby, modelValue === 'double' && assist)"
         :aria-label="
           en
@@ -279,15 +319,20 @@ function selectMode(event: Event): void {
     <AssistSwitch v-if="modelValue === 'double'" v-model="assist" :disabled="busy" />
     <Teleport to="body">
       <section v-if="previewMode" :id="previewId" ref="previewPanel" class="quick-mode-preview"
-        :style="previewStyle" :role="previewPinned ? 'dialog' : 'tooltip'"
-        :aria-label="`${en ? 'Board preview' : 'Предпросмотр доски'}: ${modes[previewMode].name}`"
+        :tabindex="pendingHouse ? -1 : undefined"
+        :class="{ 'house-preview': housePreview }"
+        :style="previewStyle" :role="previewPinned || housePreview ? 'dialog' : 'tooltip'"
+        :aria-label="housePreview ? houseTitle : `${en ? 'Board preview' : 'Предпросмотр доски'}: ${modes[previewMode].name}`"
         @pointerenter="clearPreviewTimers" @pointerleave="leavePreview" @keydown="leaveDialog">
-        <div class="quick-preview-heading"><h3>{{ modes[previewMode].name }}</h3>
+        <div class="quick-preview-heading"><h3>{{ housePreview ? 'Crazyhouse' : modes[previewMode].name }}</h3>
           <button v-if="previewPinned" type="button" class="ghost quick-preview-close"
             :aria-label="en ? 'Close preview' : 'Закрыть предпросмотр'" @click="closePreview(true)"><AppIcon name="close" :size="18" /></button>
         </div>
-        <p>{{ modes[previewMode].detail }}</p>
-        <ModeBoardPreview :mode="previewMode" />
+        <CrazyhouseChoices v-if="housePreview" :selected="modelValue" @select="chooseHouse" />
+        <template v-else>
+          <p>{{ modes[previewMode].detail }}</p>
+          <ModeBoardPreview :mode="previewMode" />
+        </template>
       </section>
     </Teleport>
     <div v-if="error || (!loading && !lobby)" class="quick-error" role="status">
@@ -360,7 +405,13 @@ function selectMode(event: Event): void {
 }
 .mode-choice:hover:not(.selected) { background: var(--surface-hover); color: var(--ink); }
 .mode-choice input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; }
-.mode-choice:has(input:focus-visible), .quick-rules:focus-visible {
+.house-trigger { background: transparent; gap: 5px; font-weight: inherit; }
+.house-trigger svg { color: var(--ink-2); }
+.house-preview .quick-preview-heading { margin-bottom: 10px; }
+.house-preview:focus { outline: none; }
+.house-preview .quick-preview-close { margin: -8px -8px -8px 0; }
+.has-format .quick-preview-trigger { gap: 2px; min-width: 52px; border: 1px solid var(--line); }
+.mode-choice:has(input:focus-visible), .house-trigger:focus-visible, .quick-rules:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -414,5 +465,10 @@ function selectMode(event: Event): void {
 }
 @media (pointer: coarse) {
   .quick-rules { height: var(--control-size); }
+}
+@media (max-width: 364px) {
+  .has-format { column-gap: 6px; }
+  .has-format .mode-select { padding-inline: 5px; font-size: 13px; }
+  .has-format .quick-action { min-width: 0; padding-inline: 7px; gap: 5px; }
 }
 </style>

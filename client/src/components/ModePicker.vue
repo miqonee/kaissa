@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import { MODE_GROUPS, modeGuide, type GameMode } from 'shared';
+import { MODE_GROUPS, isCrazyhouse, modeGuide, type GameMode } from 'shared';
 import { useI18n } from '../stores/i18n';
+import { MODE_CHOICES, modeChoice } from '../utils/modeChoices';
+import CrazyhouseChoices from './CrazyhouseChoices.vue';
 import ModeBoardPreview from './ModeBoardPreview.vue';
 import AppIcon from './AppIcon.vue';
 
@@ -23,12 +25,18 @@ const popupStyle = ref<Record<string, string>>({});
 const en = computed(() => i18n.locale === 'en');
 const selected = computed(() => modeGuide(props.modelValue, i18n.locale));
 const preview = computed(() => modeGuide(previewMode.value, i18n.locale));
-const groups = computed(() => {
+const choosingHouse = computed(() => open.value && isCrazyhouse(previewMode.value));
+const choices = computed(() => {
   const term = query.value.trim().toLocaleLowerCase();
-  return MODE_GROUPS.map(group => ({ ...group, modes: group.modes.filter(mode => {
-    const guide = modeGuide(mode, i18n.locale);
-    return `${guide.name} ${guide.board} ${en.value ? group.en : group.ru}`.toLocaleLowerCase().includes(term);
-  }) })).filter(group => group.modes.length);
+  if (!term) return MODE_CHOICES;
+  return MODE_CHOICES.filter(mode => {
+    const group = MODE_GROUPS.find(g => g.modes.includes(mode));
+    const variants: GameMode[] = mode === 'crazyhouse' ? [mode, 'crazyhouse-team'] : [mode];
+    return variants.some(variant => {
+      const guide = modeGuide(variant, i18n.locale);
+      return `${guide.name} ${guide.board} ${en.value ? group?.en : group?.ru}`.toLocaleLowerCase().includes(term);
+    });
+  });
 });
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
@@ -83,14 +91,28 @@ function close(restoreFocus = false): void {
   }
 }
 function selectMode(mode: GameMode): void { emit('update:modelValue', mode); close(true); }
+async function choose(mode: GameMode): Promise<void> {
+  if (!isCrazyhouse(mode)) return selectMode(mode);
+  inspectMode(mode, compact.value);
+  await nextTick();
+  const active = popup.value?.querySelector<HTMLButtonElement>('.format-choice[aria-pressed=true]');
+  (active ?? popup.value?.querySelector<HTMLButtonElement>('.format-choice'))?.focus();
+}
 function inspectMode(mode: GameMode, expand = false): void {
+  clearTimers();
   previewMode.value = mode;
   if (expand) mobilePreview.value = true;
+}
+function hoverMode(mode: GameMode): void {
+  clearTimers();
+  // Allow diagonal pointer travel from the Crazyhouse row to either card.
+  if (choosingHouse.value && !isCrazyhouse(mode)) showTimer = setTimeout(() => inspectMode(mode), 200);
+  else inspectMode(mode);
 }
 async function backToModes(): Promise<void> {
   mobilePreview.value = false;
   await nextTick();
-  root.value?.querySelector<HTMLButtonElement>(`.mode-option[data-mode="${previewMode.value}"]`)?.focus();
+  root.value?.querySelector<HTMLButtonElement>(`.mode-option[data-mode="${modeChoice(previewMode.value)}"]`)?.focus();
 }
 function showSelectedPreview(): void {
   if (props.disabled || open.value || suppressFocusPreview) return;
@@ -164,23 +186,34 @@ onBeforeUnmount(() => {
       </div>
       <div class="mode-menu-body">
         <div v-if="open" class="mode-list">
-          <section v-for="group in groups" :key="group.id" class="mode-group">
-            <h3>{{ en ? group.en : group.ru }}</h3>
-            <div v-for="mode in group.modes" :key="mode" class="mode-row" @pointerenter="inspectMode(mode)">
-              <button type="button" class="mode-option" :class="{ selected: mode === modelValue }" :data-mode="mode" :aria-pressed="mode === modelValue" @focus="inspectMode(mode)" @click="selectMode(mode)">
-                <span><strong>{{ modeGuide(mode, i18n.locale).name }}</strong><small>{{ modeGuide(mode, i18n.locale).board }}</small></span><AppIcon v-if="mode === modelValue" name="check" :size="16" />
-              </button>
-              <button type="button" class="mode-info ghost" :aria-label="`${en ? 'Preview' : 'Предпросмотр'}: ${modeGuide(mode, i18n.locale).name}`" @focus="inspectMode(mode)" @click="inspectMode(mode, true)"><AppIcon name="eye" :size="16" /></button>
-            </div>
-          </section>
-          <p v-if="!groups.length" class="mode-empty" role="status">{{ en ? 'No modes found' : 'Режимы не найдены' }}</p>
+          <div v-for="mode in choices" :key="mode" class="mode-row" @pointerenter="hoverMode(mode)" @pointerleave="clearTimers">
+            <button type="button" class="mode-option" :class="{ selected: mode === modeChoice(modelValue) }"
+              :data-mode="mode" :aria-pressed="mode === modeChoice(modelValue)" @focus="inspectMode(mode)" @click="choose(mode)">
+              <span v-if="mode === 'crazyhouse'">
+                <strong>Crazyhouse</strong><small>1×1 · 2×2</small>
+              </span>
+              <span v-else>
+                <strong>{{ modeGuide(mode, i18n.locale).name }}</strong><small>{{ modeGuide(mode, i18n.locale).board }}</small>
+              </span>
+              <AppIcon v-if="mode === modeChoice(modelValue)" name="check" :size="16" />
+              <AppIcon v-else-if="mode === 'crazyhouse'" name="chevron-right" :size="16" />
+            </button>
+            <button v-if="mode !== 'crazyhouse'" type="button" class="mode-info ghost" :aria-label="`${en ? 'Preview' : 'Предпросмотр'}: ${modeGuide(mode, i18n.locale).name}`" @focus="inspectMode(mode)" @click="inspectMode(mode, true)"><AppIcon name="eye" :size="16" /></button>
+          </div>
+          <p v-if="!choices.length" class="mode-empty" role="status">{{ en ? 'No modes found' : 'Режимы не найдены' }}</p>
         </div>
         <section class="mode-detail" :aria-label="en ? 'Board preview' : 'Предпросмотр доски'">
-          <h3>{{ preview.name }}</h3><span class="mode-players">{{ preview.players }}</span>
-          <ModeBoardPreview :mode="previewMode" />
-          <p class="mode-summary">{{ preview.summary }}</p>
+          <template v-if="choosingHouse">
+            <h3>Crazyhouse</h3>
+            <CrazyhouseChoices :selected="modelValue" @select="selectMode" />
+          </template>
+          <template v-else>
+            <h3>{{ preview.name }}</h3><span class="mode-players">{{ preview.players }}</span>
+            <ModeBoardPreview :mode="previewMode" />
+            <p class="mode-summary">{{ preview.summary }}</p>
+          </template>
           <router-link :to="i18n.localizedPage(preview.path)" @click="close()">{{ en ? 'Rules' : 'Правила' }} →</router-link>
-          <button v-if="open" type="button" class="primary mobile-select" @click="selectMode(previewMode)">{{ en ? 'Select mode' : 'Выбрать режим' }}</button>
+          <button v-if="open && !choosingHouse" type="button" class="primary mobile-select" @click="selectMode(previewMode)">{{ en ? 'Select mode' : 'Выбрать режим' }}</button>
         </section>
       </div>
     </div>
@@ -197,9 +230,7 @@ onBeforeUnmount(() => {
 .mode-menu-head input { width: 100%; min-width: 0; font-size: 13px; height: 36px; }
 .mode-close { flex: none; min-width: 36px; height: 36px; padding: 0; justify-content: center; }
 .mode-menu-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); min-height: 0; overflow: hidden; }
-.mode-list { padding: 8px; overflow-y: auto; overscroll-behavior: contain; max-height: 360px; min-height: 0; }
-.mode-group + .mode-group { margin-top: 12px; }
-.mode-group h3 { margin: 5px 8px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+.mode-list { padding: 8px; overflow-y: auto; overscroll-behavior: contain; max-height: 396px; min-height: 0; }
 .mode-row { display: flex; align-items: stretch; border-radius: var(--r-s); }
 .mode-row:hover, .mode-row:focus-within { background: var(--surface-2); }
 .mode-option { display: flex; align-items: center; justify-content: space-between; flex: 1; min-width: 0; gap: 8px; min-height: 54px; padding: 8px; border: 0; background: transparent; border-radius: var(--r-s); text-align: left; }

@@ -33,7 +33,7 @@ describe('quick-play board previews', () => {
   it('previews all modes on delayed mouse hover without selecting or playing', async () => {
     const { mode, play } = mount();
     expect(popup()).toBeNull();
-    for (const name of GAME_MODES) {
+    for (const name of GAME_MODES.filter(mode => !mode.startsWith('crazyhouse'))) {
       pointer(choice(name), 'pointerenter');
       await vi.advanceTimersByTimeAsync(200); await settle();
       expect(popup()?.querySelector(`.mode-preview.${name}`)).not.toBeNull();
@@ -41,6 +41,58 @@ describe('quick-play board previews', () => {
       pointer(choice(name), 'pointerleave');
       await vi.advanceTimersByTimeAsync(180); await settle();
       expect(popup()).toBeNull();
+    }
+  });
+  it('orders seven choices by audience and opens both Crazyhouse boards without changing the game', async () => {
+    const { mode, play } = mount();
+    const options = [...root.querySelectorAll<HTMLOptionElement>('.mode-select option')];
+    expect(options.map(o => o.value)).toEqual(['team', 'four-player', 'double', 'three-player', 'crazyhouse', 'bughouse', 'duo-clash']);
+    expect([...root.querySelectorAll('.mode-choice')].map(e => e.textContent?.trim())).toEqual(options.map(o => o.textContent));
+    const trigger = root.querySelector<HTMLButtonElement>('.house-trigger')!;
+    pointer(trigger, 'pointerenter');
+    await vi.advanceTimersByTimeAsync(200); await settle();
+    pointer(trigger, 'pointerleave'); pointer(popup()!, 'pointerenter');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(popup()?.getAttribute('role')).toBe('dialog');
+    expect(popup()?.querySelectorAll('svg.format-board')).toHaveLength(2);
+    expect(mode.value).toBe('team');
+    popup()!.querySelector<HTMLButtonElement>('[data-format="crazyhouse-team"]')!.click(); await settle();
+    expect(popup()).toBeNull();
+    expect(mode.value).toBe('crazyhouse-team');
+    expect(trigger.textContent).toContain('2×2');
+    expect(root.querySelector('.quick-rules')?.getAttribute('href')).toBe('/rules/crazyhouse');
+    trigger.click(); await settle();
+    expect(document.activeElement?.getAttribute('data-format')).toBe('crazyhouse-team');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await settle();
+    expect(document.activeElement).toBe(trigger);
+    expect(mode.value).toBe('crazyhouse-team'); expect(play).not.toHaveBeenCalled();
+  });
+  it('lets touch players cancel, choose and switch formats before explicitly pressing Play', async () => {
+    const { mode, play, state } = mount();
+    const select = root.querySelector<HTMLSelectElement>('.mode-select')!;
+    const eye = root.querySelector<HTMLButtonElement>('.quick-preview-trigger')!;
+    function open() { select.value = 'crazyhouse'; select.dispatchEvent(new Event('change')); }
+    open(); await settle();
+    expect(select.value).toBe('crazyhouse');
+    expect(mode.value).toBe('team');
+    expect(root.querySelector<HTMLButtonElement>('.quick-action')!.disabled).toBe(true);
+    pointer(document.body, 'pointerdown'); await settle();
+    expect(select.value).toBe('team');
+    expect(mode.value).toBe('team');
+    expect(root.querySelector<HTMLButtonElement>('.quick-action')!.disabled).toBe(false);
+    open(); await settle();
+    for (const format of ['crazyhouse', 'crazyhouse-team'] as const) {
+      if (format === 'crazyhouse-team') { eye.click(); await settle(); }
+      popup()!.querySelector<HTMLButtonElement>(`[data-format="${format}"]`)!.click(); await settle();
+      expect(select.value).toBe('crazyhouse');
+      expect(mode.value).toBe(format);
+      expect(eye.textContent).toContain(format === 'crazyhouse' ? '1×1' : '2×2');
+      expect(play).not.toHaveBeenCalled();
+      state.lobby = { mode: format, timeControl: { kind: 'none' } } as LobbySummary;
+      await settle();
+      root.querySelector<HTMLButtonElement>('.quick-action')!.click();
+      expect(play).toHaveBeenCalledWith(state.lobby, false);
+      play.mockClear();
     }
   });
   it('cancels transient hover and permits pointer travel into the card', async () => {

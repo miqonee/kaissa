@@ -60,10 +60,29 @@ describe('compact mode selection and on-demand board previews', () => {
     await openPicker();
     const key = (name: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
     key('ArrowDown'); key('ArrowDown'); await settle();
-    expect(document.activeElement?.getAttribute('data-mode')).toBe('double');
+    expect(document.activeElement?.getAttribute('data-mode')).toBe('four-player');
     key('Escape'); await settle();
     expect(mode.value).toBe('team');
     expect(root.querySelector('.mode-popup')).toBeNull();
+  });
+  it.each([390, 1280])('offers one Crazyhouse row and saves the chosen format at %i px', async width => {
+    vi.stubGlobal('innerWidth', width);
+    const onCreate = vi.fn();
+    app = createApp({ render: () => h(CreateLobbyModal, { initialMode: 'crazyhouse-team', onCreate }) });
+    app.use(createPinia()).use(router()).mount(root); await settle();
+    await openPicker();
+    expect([...root.querySelectorAll('.mode-option')].map(el => el.getAttribute('data-mode')))
+      .toEqual(['team', 'four-player', 'double', 'three-player', 'crazyhouse', 'bughouse', 'duo-clash']);
+    const trigger = root.querySelector<HTMLButtonElement>('.mode-option[data-mode="crazyhouse"]')!;
+    expect(trigger.getAttribute('aria-pressed')).toBe('true');
+    trigger.click(); await settle();
+    expect(root.querySelectorAll('.format-choice')).toHaveLength(2);
+    expect(document.activeElement?.getAttribute('data-format')).toBe('crazyhouse-team');
+    expect(onCreate).not.toHaveBeenCalled();
+    root.querySelector<HTMLButtonElement>('[data-format="crazyhouse"]')!.click(); await settle();
+    expect(root.querySelector('.mode-popup')).toBeNull();
+    root.querySelector<HTMLButtonElement>('.modal-foot .primary')!.click();
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ mode: 'crazyhouse' }));
   });
   it('lets touch users inspect a mode before choosing it', async () => {
     vi.stubGlobal('innerWidth', 390);

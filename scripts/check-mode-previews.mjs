@@ -1,6 +1,6 @@
 // Optional browser QA. Use an isolated local server/database; Playwright is external to the app.
 import assert from 'node:assert/strict';
-import { GAME_MODES as modes } from 'shared';
+import { GAME_MODES as modes, isCrazyhouse } from 'shared';
 import { mkdir } from 'node:fs/promises';
 const base = process.env.KAISSA_TEST_BASE_URL ?? '';
 assert(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base), 'Use a local preview server');
@@ -13,15 +13,26 @@ const browser = await chromium.launch({ headless: true,
 const errors = [];
 async function chooseQuickMode(page, mode) {
   const scope = page.locator('.quick-play');
-  if (await scope.locator('.mode-select').isVisible()) await scope.locator('.mode-select').selectOption(mode);
-  else await scope.locator(`.mode-choice:has(input[value="${mode}"])`).click();
-  assert.equal(await scope.locator('.mode-choice.selected input').inputValue(), mode);
+  const select = scope.locator('.mode-select');
+  if (isCrazyhouse(mode)) {
+    if (!await select.isVisible()) await scope.locator('.house-trigger').click();
+    else if (await select.inputValue() === 'crazyhouse') await scope.locator('.quick-preview-trigger').click();
+    else await select.selectOption('crazyhouse');
+    await page.locator(`.quick-mode-preview [data-format="${mode}"]`).click();
+    assert.equal(await select.inputValue(), 'crazyhouse');
+    assert.match(await scope.locator('.quick-action').getAttribute('aria-label'), mode === 'crazyhouse' ? /1×1/ : /2×2/);
+  } else {
+    if (await select.isVisible()) await select.selectOption(mode);
+    else await scope.locator(`.mode-choice:has(input[value="${mode}"])`).click();
+    assert.equal(await scope.locator('.mode-choice.selected input').inputValue(), mode);
+  }
   const sizes = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
   assert(sizes.width <= sizes.viewport + 1, `${mode}: quick mode row overflows: ${JSON.stringify(sizes)}`);
 }
 async function choose(page, scope, mode) {
   await scope.locator('.mode-trigger').click();
-  await scope.locator(`.mode-option[data-mode="${mode}"]`).click();
+  await scope.locator(`.mode-option[data-mode="${isCrazyhouse(mode) ? 'crazyhouse' : mode}"]`).click();
+  if (isCrazyhouse(mode)) await scope.locator(`[data-format="${mode}"]`).click();
   await scope.locator('.mode-popup').waitFor({ state: 'hidden' });
   await scope.locator('.mode-trigger').hover();
   await scope.locator('.mode-popup.preview-only').waitFor();

@@ -73,6 +73,7 @@ const me = computed(() => auth.user);
 const isHost = computed(() => lobby.value?.players.find((p) => p.userId === auth.user?.id)?.host ?? false);
 const iAmReady = computed(() => lobby.value?.players.find((p) => p.userId === auth.user?.id)?.ready ?? false);
 const capacity = computed(() => lobbyCapacity(lobby.value?.mode ?? 'team'));
+const humanCount = computed(() => lobby.value?.players.filter(p => !p.isBot).length ?? 0);
 const quick = computed(() => Boolean(lobby.value?.isAuto || lobby.value?.isQuick));
 const canSetTimeControl = computed(() => Boolean(isHost.value || (quick.value && me.value)));
 const allReady = computed(() => lobby.value?.players.length === capacity.value && lobby.value.players.every((p) => p.ready));
@@ -133,7 +134,17 @@ function isCurrentTc(tc: TimeControl): boolean {
 }
 
 const modeBusy = ref(false);
-function changeMode(mode: GameMode): void {
+function modeUnavailable(mode: GameMode): boolean {
+  return mode === 'crazyhouse' && humanCount.value > lobbyCapacity(mode);
+}
+function changeMode(event: Event): void {
+  const select = event.currentTarget as HTMLSelectElement;
+  const mode = select.value as GameMode;
+  // A third player can join while the native menu is open.
+  if (modeUnavailable(mode)) {
+    if (lobby.value) select.value = lobby.value.mode;
+    return;
+  }
   modeBusy.value = true;
   control({ type: 'set-mode', value: mode }, (err, ack) => { modeBusy.value = false; if (err || !ack?.ok) showNotification(ack?.error ?? (i18n.locale === 'en' ? 'Unable to change mode' : 'Не удалось сменить режим')); });
 }
@@ -281,7 +292,7 @@ onMounted(() => {
         seconds: state.autoCountdown,
         paused: state.pausedBy?.length ? true : false,
         pausedCount: state.pausedBy?.length || 0,
-        neededCount: state.players.filter((p) => !p.isBot).length,
+        neededCount: humanCount.value,
       };
     } else {
       countdown.value = null;
@@ -482,8 +493,9 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
             </router-link>
           </div>
           <div class="mode-select-wrap" :class="{ disabled: !isHost || modeBusy }">
-            <select id="lobby-mode" :value="lobby.mode" :disabled="!isHost || !!lobby.rematchOf || modeBusy || shuffleBusy" @change="changeMode(($event.target as HTMLSelectElement).value as GameMode)">
-              <option v-for="mode in (lobby.startLayout === 'shuffled' ? GAME_MODES.filter(supportsShuffledStart) : GAME_MODES)" :key="mode" :value="mode">{{ modeLabel(mode) }}</option>
+            <select id="lobby-mode" :value="lobby.mode" :disabled="!isHost || !!lobby.rematchOf || modeBusy || shuffleBusy" @change="changeMode">
+              <option v-for="mode in (lobby.startLayout === 'shuffled' ? GAME_MODES.filter(supportsShuffledStart) : GAME_MODES)"
+                :key="mode" :value="mode" :disabled="modeUnavailable(mode)">{{ modeLabel(mode) }}</option>
             </select>
             <AppIcon class="mode-chevron" name="chevron-down" :size="16" aria-hidden="true" />
           </div>

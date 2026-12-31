@@ -77,7 +77,7 @@ describe('lobby layout and controls', () => {
   });
   it('does not expose layout edits to a non-host or allow a manual table with bots to opt in', async () => {
     const switchAtTable = () => root.querySelector<HTMLButtonElement>('.lobby-shuffle [role=switch]')!;
-    await setState(lobby({ mode: 'three-player', players: lobby().players.map(p => ({ ...p, host: p.userId === 2 })) }));
+    await setState(lobby({ mode: 'three-player', players: lobby().players.slice(0, 3).map(p => ({ ...p, host: p.userId === 2 })) }));
     expect(switchAtTable().disabled).toBe(true);
     await setState(lobby({ mode: 'team', players: lobby().players.map(p => ({ ...p, isBot: p.userId === 2 })) }));
     expect(switchAtTable().disabled).toBe(true);
@@ -153,6 +153,34 @@ describe('lobby layout and controls', () => {
     expect([...select.options].map(o => o.value)).toEqual([...GAME_MODES]);
     expect(root.querySelector('.mode-chevron')?.getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelector('.mode-rules')?.getAttribute('href')).toBe('/rules/double');
+  });
+  it('disables only Crazyhouse 1×1 while more than two people hold seats', async () => {
+    const select = root.querySelector<HTMLSelectElement>('#lobby-mode')!;
+    const disabledModes = () => [...select.options].filter(o => o.disabled).map(o => o.value);
+    const pair = lobby().players.slice(0, 2);
+    const guest = { ...lobby().players[2], isGuest: true };
+    expect(disabledModes()).toEqual(['crazyhouse']);
+    await setState(lobby({ players: pair }));
+    expect(disabledModes()).toEqual([]);
+    await setState(lobby({ players: [...pair, guest] }));
+    expect(disabledModes()).toEqual(['crazyhouse']);
+    expect(select.disabled).toBe(false);
+    select.value = 'crazyhouse';
+    select.dispatchEvent(new Event('change'));
+    expect(select.value).toBe('double');
+    expect(wire.emit).not.toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-mode', value: 'crazyhouse' }, expect.any(Function));
+    await setState(lobby({ players: [...pair, { ...guest, online: false }] }));
+    expect(disabledModes()).toEqual(['crazyhouse']);
+    await setState(lobby({ players: pair }));
+    expect(disabledModes()).toEqual([]);
+  });
+  it('lets two people switch to Crazyhouse 1×1 even with two bots at the table', async () => {
+    await setState(lobby({ isQuick: true, players: lobby().players.map(p => ({ ...p, isBot: p.userId > 2 })) }));
+    const select = root.querySelector<HTMLSelectElement>('#lobby-mode')!;
+    expect(select.querySelector<HTMLOptionElement>('option[value="crazyhouse"]')!.disabled).toBe(false);
+    select.value = 'crazyhouse';
+    select.dispatchEvent(new Event('change'));
+    expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-mode', value: 'crazyhouse' }, expect.any(Function));
   });
   it('distinguishes waiting, ready, countdown and paused presentation without changing start availability', async () => {
     expect(root.querySelector('.start-section')?.classList.contains('phase-ready')).toBe(true);

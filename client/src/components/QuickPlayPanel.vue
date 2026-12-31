@@ -206,7 +206,7 @@ function selectMode(event: Event): void {
         <h2 id="quick-play-title">{{ en ? "Quick play" : "Быстрая игра" }}</h2>
         <router-link
           class="quick-rules"
-          :to="selected.rule"
+          :to="i18n.localizedPage(selected.rule)"
           :title="`${en ? 'Rules' : 'Правила'}: ${selected.name}. ${selected.detail}`"
           :aria-label="`${en ? 'Rules' : 'Правила'}: ${selected.name}`"
         ><AppIcon name="book-open" :size="16" /><span class="rules-label">{{ en ? 'Rules' : 'Правила' }}</span></router-link>

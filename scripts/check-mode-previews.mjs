@@ -1,5 +1,6 @@
 // Optional browser QA. Use an isolated local server/database; Playwright is external to the app.
 import assert from 'node:assert/strict';
+import { GAME_MODES as modes } from 'shared';
 import { mkdir } from 'node:fs/promises';
 const base = process.env.KAISSA_TEST_BASE_URL ?? '';
 assert(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base), 'Use a local preview server');
@@ -10,7 +11,6 @@ const browser = await chromium.launch({ headless: true,
   ...(process.env.KAISSA_CHROMIUM_PATH ? { executablePath: process.env.KAISSA_CHROMIUM_PATH } : {}),
 });
 const errors = [];
-const modes = ['team', 'double', 'bughouse', 'crazyhouse', 'crazyhouse-team', 'three-player', 'four-player'];
 async function chooseQuickMode(page, mode) {
   const scope = page.locator('.quick-play');
   if (await scope.locator('.mode-select').isVisible()) await scope.locator('.mode-select').selectOption(mode);
@@ -35,6 +35,7 @@ async function choose(page, scope, mode) {
     });
   });
   assert(bounds.length > 0, mode + ': board preview is present');
+  if (mode === 'duo-clash') assert.equal(bounds.length, 2);
   for (const b of bounds) {
     assert(b.width > 0 && b.left >= b.previewLeft - 1 && b.right <= b.previewRight + 1 &&
       b.left >= b.detailLeft - 1 && b.right <= b.detailRight + 1, `${mode}: board escapes its card: ${JSON.stringify(b)}`);
@@ -68,5 +69,5 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('OK: all 7 quick mode buttons/native options and creation previews work in RU/EN at 320/390/640/768/1080/1440 px; no page overflow or browser errors.');
+  console.log(`OK: all ${modes.length} quick modes and creation previews work in RU/EN at 320/390/640/768/1080/1440 px without page overflow or browser errors.`);
 } finally { await browser.close(); }

@@ -595,18 +595,18 @@ export interface ModeInfo {
 export const MODE_INFO: ModeInfo[] = [
   {
     mode: 'duo-clash', title: 'Duo Clash',
-    short: 'Две дуэли. Победители встречаются в финале, напарники помогают стрелками.',
-    shortEn: 'Two duels. Winners play the final with private arrows from their partners.',
+    short: 'Две дуэли. Если команды выиграли по одной, победители играют финал.',
+    shortEn: 'Two duels. If the teams split the wins, the winners play a final.',
     rules: [
       'Две команды по два игрока играют на отдельных досках одновременно. Взятые фигуры остаются вне игры.',
-      'Две победы или победа и ничья приносят победу в матче. После поражения можно помогать напарнику стрелками.',
+      'Две победы или победа и ничья приносят победу в матче. После поражения или ничьей можно помогать напарнику стрелками.',
       'Если победы разделились, победители играют новую партию 1×1 с тем же контролем времени.',
       'После двух ничьих или ничьей в финале все четверо играют классический 2×2 на одной доске. Напарники ходят по очереди, Assist выключен. Цвета определяет жребий.',
       'В 2×2 у каждой команды 5 минут без добавления. Если эта партия заканчивается вничью, весь матч завершается вничью.',
     ],
     rulesEn: [
       'Teams of two play simultaneous games on separate boards. Captured pieces stay out of play.',
-      'Two wins or a win and a draw clinch the match. After losing, help your partner with private arrows.',
+      'Two wins or a win and a draw clinch the match. After a loss or draw, help your partner with private arrows.',
       'After one win each, the winners play a fresh head-to-head final with the same time control.',
       'After two draws or a drawn final, all four players play classic 2×2 on one board. Partners alternate moves with Assist off. Colours are random.',
       'Each team gets five minutes with no increment. A draw in the 2×2 game means the match is drawn.',
@@ -1107,7 +1107,7 @@ export function modeGuide(mode: GameMode, locale = 'ru') {
   const en = locale === 'en';
   const info = MODE_INFO.find(i => i.mode === mode)!;
   const details = {
-    'duo-clash': en ? ['Two 8×8 boards', '4 players · two teams', 'Win both duels or win the final'] : ['Две доски 8×8', '4 игрока · две команды', 'Выиграйте обе дуэли или финал'],
+    'duo-clash': en ? ['Two 8×8 boards', '4 players · two teams', 'Two duels, one team score'] : ['Две доски 8×8', '4 игрока · две команды', 'Две дуэли, общий счёт'],
     team: en ? ['8×8 · one board', '4 players · two teams', 'Checkmate the opposing team'] : ['8×8 · одна доска', '4 игрока · две команды', 'Поставить мат команде соперника'],
     double: en ? ['16×8 · shared long board', '4 colours · two teams', 'The first confirmed mate wins for the team'] : ['16×8 · общая длинная доска', '4 цвета · две команды', 'Первый подтверждённый мат — победа команды'],
     bughouse: en ? ['Two 8×8 boards', '4 players · two teams', 'Checkmate on either board wins the match'] : ['Две доски 8×8', '4 игрока · две команды', 'Мат на любой доске завершает матч'],

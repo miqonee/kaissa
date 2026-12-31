@@ -76,6 +76,16 @@ for (const [route, variants] of Object.entries(content))
       }
       assert.equal(target.searchParams.get("lang"), locale === "en" ? "en" : null);
     }
+    if (route === "/rules/duo-clash") {
+      const guide = variants[locale];
+      assert.deepEqual(guide.actions.map(a => new URL(a.href, url).searchParams.get("action")), ["quick", "create"]);
+      for (const example of Object.values(guide.bracket.cases)) {
+        assert(appContent.includes(escape(example.summary)), `${file}: opening outcomes readable without JavaScript`);
+      }
+      for (const word of ["5+0", "Assist", locale === "en" ? "Armageddon" : "Армагеддон"]) {
+        assert(appContent.includes(word), `${file}: rules include ${word}`);
+      }
+    }
     if (route === "/play/shuffled-chess") {
       assert.deepEqual(variants[locale].actions.map(a => new URL(a.href, url).searchParams.get("mode")),
         ["team", "three-player", "four-player"], `${file}: three distinct playable formats`);

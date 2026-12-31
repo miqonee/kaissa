@@ -384,7 +384,7 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
         <section class="mode-panel panel">
           <div class="setting-heading">
             <label for="lobby-mode" class="setting-label">{{ i18n.locale === 'en' ? 'Game mode' : 'Режим игры' }}</label>
-            <router-link class="mode-rules" :to="modeRulesPath(lobby.mode)" target="_blank">
+            <router-link class="mode-rules" :to="i18n.localizedPage(modeRulesPath(lobby.mode))" target="_blank">
               <AppIcon name="book-open" :size="13" />
               {{ i18n.locale === 'en' ? 'Rules' : 'Правила' }}
             </router-link>

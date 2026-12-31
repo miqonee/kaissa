@@ -63,8 +63,13 @@ function content(page, route, locale) {
   const actions = (page.actions ?? []).map(action =>
     `<a href="${escape(action.href)}">${escape(action.label)}</a>`
   ).join(" · ");
+  const bracket = page.bracket
+    ? `<section><h2>${escape(page.bracket.heading)}</h2><p>${escape(page.bracket.intro)}</p><ul>${Object.values(page.bracket.cases)
+        .map(c => `<li><strong>${escape(c.label)} · ${escape(c.score)}</strong> ${escape(c.summary)}</li>`)
+        .join("")}</ul></section>`
+    : "";
   const aboutSource = route === "/about" ? `<p>${repositoryLink(locale)}</p>` : "";
-  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${page.sections.map((s) => `<section><h2>${escape(s.heading)}</h2>${s.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}</section>`).join("")}${links(locale)}</main>`;
+  return `<main><h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>${aboutSource}${actions}${bracket}${page.sections.map((s) => `<section><h2>${escape(s.heading)}</h2>${s.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}</section>`).join("")}${links(locale)}</main>`;
 }
 function schemaFor(page, route, locale) {
   const url = canonical(route, locale);

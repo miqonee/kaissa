@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { isMultiplayer, modeGuide, MultiChess, supportsShuffledStart, type GameMode, type StartLayout } from 'shared';
 import { useI18n } from '../stores/i18n';
 import MultiBoard from './MultiBoard.vue';
+import OpeningBoard from './OpeningBoard.vue';
 
 const props = defineProps<{ mode: GameMode; startLayout?: StartLayout }>();
 const i18n = useI18n();
@@ -11,26 +12,14 @@ const exampleRank = 'bnrqknrb';
 const shuffled = computed(() => props.startLayout === 'shuffled' && supportsShuffledStart(props.mode));
 const previewFen = computed(() => shuffled.value && isMultiplayer(props.mode)
   ? MultiChess.create(props.mode, exampleRank).serialize() : null);
-const cells = computed(() => {
-  const back = shuffled.value ? exampleRank.toUpperCase() : 'RNBQKBNR';
-  return Array.from({ length: 64 }, (_, n) => {
-    const x = n % 8, y = Math.floor(n / 8);
-    const role = y === 0 || y === 7 ? back[x] : y === 1 || y === 6 ? 'P' : null;
-    return { x, y, light: (x + y) % 2 === 0, piece: role ? `${y < 2 ? 'b' : 'w'}${role}` : null };
-  });
-});
 </script>
 
 <template>
   <div class="mode-preview" :class="mode" role="img" :aria-label="`${guide.name}: ${guide.board}. ${guide.players}`">
     <MultiBoard :locale="i18n.locale" v-if="isMultiplayer(mode)" :mode="mode" :fen="previewFen" mini aria-hidden="true" />
     <div v-else class="standard-boards" aria-hidden="true">
-      <svg v-for="board in (mode === 'bughouse' || mode === 'duo-clash' ? 2 : 1)" :key="board" viewBox="0 0 400 400">
-        <g v-for="(cell, index) in cells" :key="index">
-          <rect :x="cell.x * 50" :y="cell.y * 50" width="50" height="50" :class="cell.light ? 'light' : 'dark'" />
-          <image v-if="cell.piece" :href="`/pieces/cburnett/${cell.piece}.svg`" :x="cell.x * 50 + 3" :y="cell.y * 50 + 3" width="44" height="44" />
-        </g>
-      </svg>
+      <OpeningBoard v-for="board in (mode === 'bughouse' || mode === 'duo-clash' ? 2 : 1)" :key="board"
+        :back-rank="shuffled ? exampleRank.toUpperCase() : undefined" />
     </div>
     <p v-if="shuffled" class="preview-note">{{ i18n.locale === 'en' ? 'Example only · the setup is drawn when the match starts' : 'Пример: конкретная расстановка выпадет при старте партии' }}</p>
     <div v-else-if="mode === 'double'" class="preview-legend">
@@ -52,8 +41,6 @@ const cells = computed(() => {
 .standard-boards { display: flex; justify-content: center; gap: var(--gap-s); width: 100%; }
 .standard-boards svg { width: min(100%, 200px); min-width: 0; aspect-ratio: 1; border-radius: var(--r-xs); overflow: hidden; box-shadow: 0 3px 12px #0002; }
 :is(.bughouse,.duo-clash) .standard-boards svg { width: calc((100% - var(--gap-s)) / 2); }
-.standard-boards .light { fill: var(--board-light); }
-.standard-boards .dark { fill: var(--board-dark); }
 .preview-note { margin: 0; font-size: 11px; color: var(--ink-2); text-align: center; }
 .preview-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; font-size: 11px; color: var(--ink-2); }
 .preview-legend span { display: inline-flex; align-items: center; gap: 4px; }

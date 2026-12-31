@@ -66,6 +66,10 @@ usePageSeo({ canonical: '/about' });
             </router-link>
           </p>
 
+          <h3>Duo Clash</h3>
+          <p>Two teams play simultaneous duels. If the teams split the wins, the winners play a final with Assist from their partners. Two draws or a drawn final lead to a team decider at 5+0.</p>
+          <p><router-link :to="i18n.localizedPage('/rules/duo-clash')">Duo Clash rules and bracket</router-link></p>
+
           <h3>2. Bughouse Chess</h3>
           <p>
             Two boards played simultaneously in pairs. When you capture an opponent's piece, it is immediately transferred into your teammate's pocket (reserve), and they can drop it onto any open square on their board!
@@ -99,7 +103,7 @@ usePageSeo({ canonical: '/about' });
 
           <h3>Elo Rating & Match History</h3>
           <p>
-            Human opponents affect your Elo rating; games against bots keep the rating unchanged. Completed games have replay and PGN download. Reserve variants include pockets in the replay; Lichess import is offered for team chess without reserves.
+            Seven modes have their own Elo ratings. Duo Clash is unrated. Its full match history and replays are available in the archive.
           </p>
         </section>
 
@@ -139,6 +143,10 @@ usePageSeo({ canonical: '/about' });
             </router-link>
           </p>
 
+          <h3>Duo Clash</h3>
+          <p>Две команды играют две дуэли одновременно. Если победы разделились, победители встречаются в финале, а напарники помогают им стрелками. После двух ничьих или ничьей в финале все четверо играют 2×2 с контролем 5+0.</p>
+          <p><router-link :to="i18n.localizedPage('/rules/duo-clash')">Правила и сетка Duo Clash</router-link></p>
+
           <h3>2. Шведские шахматы (Багхаус)</h3>
           <p>
             Игра на двух досках пара на пару. Фигура, срубленная вами, переходит в резерв (карман) напарника,
@@ -174,7 +182,7 @@ usePageSeo({ canonical: '/about' });
 
           <h3>Рейтинг Elo и статистика</h3>
           <p>
-            Рейтинг рассчитывается по системе Elo на основе баланса команд. Можно отслеживать историю своих игр и личную статистику.
+            У семи режимов отдельные рейтинги Elo. Duo Clash играют без рейтинга. В архиве можно посмотреть все партии матча.
           </p>
         </section>
 

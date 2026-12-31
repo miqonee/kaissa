@@ -1,5 +1,6 @@
 // Frontend-only QA against a local Vite server, with deterministic read-only API fixtures.
 import assert from 'node:assert/strict';
+import { GAME_MODES as modes } from 'shared';
 import { mkdir } from 'node:fs/promises';
 const base = process.env.KAISSA_TEST_BASE_URL ?? '';
 assert(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base), 'Use a local preview server');
@@ -7,7 +8,6 @@ const { chromium } = await import(process.env.KAISSA_PLAYWRIGHT_MODULE ?? 'playw
 const output = process.env.KAISSA_QA_OUTPUT ?? '/tmp/kaissa-quick-previews';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.KAISSA_CHROMIUM_PATH ? { executablePath: process.env.KAISSA_CHROMIUM_PATH } : {}) });
-const modes = ['team', 'double', 'bughouse', 'crazyhouse', 'crazyhouse-team', 'three-player', 'four-player'];
 const errors = [], writes = [];
 async function checkHomeAlignment(page) {
   const offsets = await page.evaluate(async () => {
@@ -83,6 +83,7 @@ try {
                 boards: [...el.querySelectorAll('.mode-preview svg')].map(svg => { const b = svg.getBoundingClientRect(); return { left: b.left, right: b.right, width: b.width }; }) };
             });
             assert(!geometry.overflow && geometry.left >= 0 && geometry.right <= geometry.width + 1 && geometry.top >= 0 && geometry.bottom <= geometry.height + 1, JSON.stringify(geometry));
+            if (mode === 'duo-clash') assert.equal(geometry.boards.length, 2);
             assert(geometry.boards.length && geometry.boards.every(b => b.width > 0 && b.left >= geometry.left && b.right <= geometry.right + 1), `${mode}: board overflow`);
             if (mode === 'double' && locale === 'ru' && [390, 1440].includes(width)) await page.screenshot({ path: `${output}/${touch ? 'touch' : 'mouse'}-${width}-${theme}.png` });
             if (touch) await card.locator('button').click(); else await page.keyboard.press('Escape');
@@ -110,5 +111,5 @@ try {
   }
   assert.deepEqual(writes, [], 'Preview must not start/join a game');
   assert.deepEqual(errors, []);
-  console.log('PASS: 7 modes, RU/EN, light/dark, mouse/touch, 320–1440px; keyboard, dismissal, resize, alignment, geometry; no game writes.');
+  console.log(`PASS: ${modes.length} modes, RU/EN, light/dark, mouse/touch, 320–1440px, keyboard, dismissal, resize, alignment, geometry and no game writes.`);
 } finally { await browser.close(); }

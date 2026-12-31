@@ -337,57 +337,223 @@
   },
   "/rules/duo-clash": {
     "ru": {
-      "title": "Duo Clash — командные шахматы на двух досках | DuoChess",
-      "description": "Правила Duo Clash для четырёх игроков. Две одновременные партии, финал 1×1 с подсказками напарников и классический 2×2 с контролем 5+0 при ничьей.",
+      "title": "Правила Duo Clash — две дуэли и командный финал | DuoChess",
+      "description": "Как играть в Duo Clash вчетвером. Разберите четыре исхода первых партий, попробуйте стрелки Assist и узнайте, когда понадобится решающая партия 2×2 с контролем 5+0.",
       "heading": "Правила Duo Clash",
-      "intro": "У каждой команды по два игрока. Сначала каждый играет свою партию 1×1. У досок отдельные часы, взятые фигуры остаются вне игры. Матч сохраняется в истории без изменения рейтинга.",
+      "intro": "Четыре игрока, две команды, две одновременные партии 1×1. Если команды выиграют по одной партии, победители встретятся в финале.",
+      "actions": [
+        {
+          "href": "/?action=quick&mode=duo-clash",
+          "label": "Быстрая игра 3+0"
+        },
+        {
+          "href": "/?action=create&mode=duo-clash",
+          "label": "Создать стол"
+        }
+      ],
+      "bracket": {
+        "heading": "Сетка матча",
+        "intro": "Победа приносит команде одно очко, ничья — половину. Выберите исход двух дуэлей.",
+        "cases": {
+          "split": {
+            "label": "По победе",
+            "score": "1:1",
+            "summary": "Победители дуэлей играют финал 1×1. Победа решает матч, а после ничьей за одну доску садятся все четверо."
+          },
+          "sweep": {
+            "label": "Две победы",
+            "score": "2:0",
+            "summary": "Оба напарника выиграли свои партии. Команда побеждает со счётом 2:0, финал не нужен."
+          },
+          "edge": {
+            "label": "Победа и ничья",
+            "score": "1½:½",
+            "summary": "Если напарник уже победил, вам достаточно ничьей. У команды полтора очка, и матч выигран."
+          },
+          "draws": {
+            "label": "Две ничьи",
+            "score": "1:1",
+            "summary": "Обе дуэли закончились вничью. Финал 1×1 пропускаем, все четверо сразу играют 2×2 с контролем 5+0."
+          }
+        }
+      },
       "sections": [
         {
-          "heading": "Как выиграть матч",
+          "id": "duels",
+          "heading": "Две доски, один счёт",
           "paragraphs": [
-            "Две победы или победа и ничья сразу приносят команде матч. Если у каждой команды по победе, победители встречаются в финале 1×1. Цвета определяет жребий, контроль времени остаётся прежним. Победа в финале приносит команде матч."
+            "В каждой команде один игрок начинает белыми, другой — чёрными. На обеих досках 8×8 действуют обычные правила шахмат. У каждого игрока свои часы. Взятые фигуры остаются за пределами доски.",
+            "Дождитесь результата второй партии, даже если ваша уже закончилась. На телефоне коснитесь миниатюры, чтобы посмотреть игру напарника. Кнопка «Моя доска» вернёт вас к своей партии."
           ]
         },
         {
-          "heading": "Когда можно помогать",
+          "id": "final",
+          "heading": "Финал 1×1",
           "paragraphs": [
-            "Если вы проиграли или сыграли вничью, а напарник продолжает играть, подсказывайте ему стрелками через Assist. В финале помощь доступна обоим финалистам. Стрелки видны только вашей команде и исчезают после хода.",
-            "Проведите от клетки к клетке или коснитесь их по очереди. Повторите стрелку, чтобы удалить её. Выберите цвет в палитре или удерживайте Shift для красного, Ctrl для синего, обе клавиши для фиолетового."
+            "Если у каждой команды по победе, оба победителя начинают новую партию. Цвета определяет жребий. Часы запускаются заново с тем же контролем времени, что и в дуэлях.",
+            "Выигравший финал приносит победу всей команде. Счёт 1:1 с подписью «Дуэли» относится к первому раунду."
           ]
         },
         {
-          "heading": "Классический 2×2 · 5+0",
+          "id": "assist",
+          "heading": "Как помогать через Assist",
           "paragraphs": [
-            "После двух ничьих в первом раунде или ничьей в финале все четверо играют решающую партию на одной доске. Напарники по очереди ходят за свой цвет. Assist выключен.",
-            "Цвета определяет жребий. У каждой команды по 5 минут без добавления. Победитель этой партии выигрывает матч. Если партия заканчивается вничью, весь матч завершается вничью."
+            "Если вы проиграли или сыграли вничью, а напарник ещё играет, его доска откроется автоматически. Покажите идею стрелками. Ход выбирает напарник.",
+            "Пока обе дуэли идут, подсказывать нельзя. Если вы выиграли первым, дождитесь результата на второй доске. В финале 1×1 каждый из проигравших помогает своему финалисту.",
+            "Стрелки видны только вам и напарнику. После любого хода на этой доске они исчезают. В повторе их нет."
+          ]
+        },
+        {
+          "id": "gestures",
+          "heading": "Попробуйте нарисовать стрелку",
+          "paragraphs": [
+            "Проведите от одной клетки к другой или коснитесь двух клеток по очереди. Можно оставить несколько стрелок. Цвет выбирается в палитре под доской.",
+            "Зелёный выбран по умолчанию. На компьютере удерживайте Shift для красного, Ctrl для синего или обе клавиши для фиолетового.",
+            "Повторите стрелку тем же цветом, чтобы удалить её, или другим, чтобы перекрасить. Кнопка со стрелкой влево отменяет последнее действие, корзина очищает доску."
+          ]
+        },
+        {
+          "id": "team-final",
+          "heading": "Решающая партия 2×2 · 5+0",
+          "paragraphs": [
+            "«Армагеддон» в Duo Clash — классический 2×2 на одной доске. Все четверо играют эту партию после двух ничьих в дуэлях или ничьей в финале 1×1. Цвета определяет жребий.",
+            "У каждой команды общие часы на пять минут без добавления, даже если первые партии шли без часов. Напарники по очереди ходят за свой цвет. Assist выключен.",
+            "Результат партии 2×2 становится результатом всего матча. При ничьей матч завершается вничью, без переигровки и без преимущества для чёрных."
+          ]
+        },
+        {
+          "id": "start",
+          "heading": "Как сыграть с друзьями или ботами?",
+          "paragraphs": [
+            "В быстрой игре контроль времени 3+0. Чтобы выбрать другой контроль или играть без часов, создайте стол Duo Clash. За приватный стол пригласите друзей по ссылке. Свободные места можно отдать ботам.",
+            "На первый ход матча даётся 30 секунд. Достаточно хода на любой доске. Если за это время никто не сделал ход или кто-то вышел до первого хода, матч отменяется."
+          ]
+        },
+        {
+          "id": "end",
+          "heading": "Как заканчивается отдельная партия?",
+          "paragraphs": [
+            "Мат, сдача или истечение времени означают поражение на этой доске. В дуэлях сдача касается только вашей партии. В финале 1×1 и решающем 2×2 сдача означает поражение всей команды.",
+            "Пат, троекратное повторение позиции, нехватка материала для мата и правило 50 ходов дают автоматическую ничью."
+          ]
+        },
+        {
+          "id": "history",
+          "heading": "Изменится ли рейтинг и где посмотреть повтор?",
+          "paragraphs": [
+            "Duo Clash играют без рейтинга. Сразу после матча можно выбрать любую дуэль, финал или партию 2×2 и посмотреть её по ходам. На компьютере нажмите на ход в списке или используйте клавиши ← и →.",
+            "В архиве весь матч хранится одной записью. Чтобы вернуться к нему позже, войдите в аккаунт. Если играете как гость, сохраните гостевой аккаунт с ником и паролем."
           ]
         }
       ]
     },
     "en": {
-      "title": "Duo Clash rules for teams of two | DuoChess",
-      "description": "Play two games at once, reach a singles final with private arrows from your partner and play a classic 5+0 team game after two draws or a drawn final.",
+      "title": "Duo Clash rules — two duels and a team final | DuoChess",
+      "description": "Learn how four players play Duo Clash. Explore all four opening outcomes, try Assist arrows and find out when the match goes to a 5+0 team decider.",
       "heading": "Duo Clash rules",
-      "intro": "Two teams of two play simultaneous singles games. Each board has its own clock. Captured pieces stay out of play. The match goes into your history without affecting your rating.",
+      "intro": "You and your partner each play a singles game at the same time. Win both games to take the match. If the teams split the wins, the two winners meet in a final.",
+      "actions": [
+        {
+          "href": "/?action=quick&mode=duo-clash&lang=en",
+          "label": "Quick play 3+0"
+        },
+        {
+          "href": "/?action=create&mode=duo-clash&lang=en",
+          "label": "Create a table"
+        }
+      ],
+      "bracket": {
+        "heading": "Match bracket",
+        "intro": "A win earns your team one point and a draw earns half a point. Choose the results of the two duels.",
+        "cases": {
+          "split": {
+            "label": "One win each",
+            "score": "1:1",
+            "summary": "The two winners meet in a 1v1 final. A win decides the match. A draw brings all four players back to one board."
+          },
+          "sweep": {
+            "label": "Two wins",
+            "score": "2:0",
+            "summary": "Both partners won their games. Their team takes the match without a final."
+          },
+          "edge": {
+            "label": "Win and draw",
+            "score": "1½:½",
+            "summary": "If your partner has already won, a draw is enough. Your team wins the match with one and a half points."
+          },
+          "draws": {
+            "label": "Two draws",
+            "score": "1:1",
+            "summary": "Both duels ended in draws. Skip the 1v1 final and go straight to a 5+0 game of 2v2 with all four players."
+          }
+        }
+      },
       "sections": [
         {
-          "heading": "Winning the match",
+          "id": "duels",
+          "heading": "Two boards, one score",
           "paragraphs": [
-            "Two wins or a win and a draw secure the match. If each team wins one game, the two winners play a singles final under the same time control. Colours are random. Winning the final wins the match for the team."
+            "Each team plays White on one board and Black on the other. Both games follow standard chess rules on 8×8 boards. Each player has their own clock. Captured pieces stay out of play.",
+            "Stay for the other result even if your game is over. On a phone, tap the small board to watch your partner. Tap “My board” to return to your game."
           ]
         },
         {
-          "heading": "Helping your partner",
+          "id": "final",
+          "heading": "The 1v1 final",
           "paragraphs": [
-            "After a loss or draw use Assist to draw private arrows for your partner if their game is still in progress. Both finalists can get help. Only your team sees the arrows. They disappear after a move.",
-            "Drag or tap two squares. Repeat an arrow to remove it. Select a colour or hold Shift for red, Ctrl for blue, or both for purple."
+            "If the teams win one game each, the two winners start a new game. Colours are drawn again. The clocks reset with the same time control as the opening duels.",
+            "The winner of the final wins the match for the team. The 1:1 score marked “Duels” refers to the opening round."
           ]
         },
         {
-          "heading": "Classic 2×2 · 5+0",
+          "id": "assist",
+          "heading": "Helping with Assist",
           "paragraphs": [
-            "Two drawn games in the opening round or a drawn final bring all four players back to one board. Teammates alternate moves for their side. Assist is off.",
-            "Colours are random. Each team gets five minutes with no increment. The winning team wins the match. If this game ends in a draw, the match is drawn."
+            "Lost or drawn your duel while your partner is still playing? Their board opens automatically. Draw arrows to suggest a plan. Your partner chooses the move.",
+            "Assist stays off while both duels are in progress. If you win your duel first, wait for the other result. In the 1v1 final, each eliminated player can help their own finalist.",
+            "Only you and your partner see the arrows. They disappear after either side moves on that board and stay out of the replay."
+          ]
+        },
+        {
+          "id": "gestures",
+          "heading": "Try drawing an arrow",
+          "paragraphs": [
+            "Drag from one square to another or tap two squares in order. You can draw several arrows. Pick a colour from the palette below the board.",
+            "Green is the default. On a computer, hold Shift for red, Ctrl for blue or both for purple.",
+            "Repeat the same arrow in the same colour to remove it or in a different colour to recolour it. The left arrow undoes the last action. The bin clears all arrows."
+          ]
+        },
+        {
+          "id": "team-final",
+          "heading": "The 2v2 decider · 5+0",
+          "paragraphs": [
+            "Two draws in the duels or a draw in the 1v1 final trigger the Duo Clash “Armageddon”. All four players play classic 2v2 on one board. Colours are drawn again.",
+            "Each team shares five minutes with no increment, even if the opening games were untimed. Partners alternate moves for their colour. Assist is off.",
+            "Winning this game wins the match. A draw is a drawn match. Black has no draw odds and there is no further game."
+          ]
+        },
+        {
+          "id": "start",
+          "heading": "How do I play with friends or bots?",
+          "paragraphs": [
+            "Quick play uses 3+0. Create a Duo Clash table to choose another time control or play without clocks. Invite friends to a private table with a link. Bots can fill empty seats.",
+            "The first move on either board starts the match. If nobody moves within 30 seconds or a player leaves before the first move, the match is cancelled."
+          ]
+        },
+        {
+          "id": "end",
+          "heading": "How does an individual game end?",
+          "paragraphs": [
+            "Checkmate, resignation or running out of time loses the game on that board. Resigning during the opening round concedes your duel. Resigning in the 1v1 final or 2v2 decider loses the match for your team.",
+            "Stalemate, threefold repetition, insufficient material and the 50-move rule result in an automatic draw."
+          ]
+        },
+        {
+          "id": "history",
+          "heading": "Does it affect my rating? Can I watch a replay?",
+          "paragraphs": [
+            "Duo Clash is unrated. Right after a match, select a duel, final or team decider to watch it. On a computer, click a move in the list or use the ← and → keys to step through the game.",
+            "The archive stores the entire match as one entry. Sign in to revisit it later. If you play as a guest, save your guest account with a username and password."
           ]
         }
       ]
@@ -418,6 +584,12 @@
           "paragraphs": [
             "Рокировка выполняется в пределах исходной половины. Пешки идут к противоположному краю и могут превратиться в ферзя, ладью, слона или коня. Взятие на проходе доступно только непосредственно следующим ходом после двойного шага вражеской пешки.",
             "Пат и троекратное повторение дают ничью. Правило 50 ходов считается как 50 полных кругов без взятий и ходов пешками. Сдача одного игрока или истечение его времени проигрывают матч всей команде — так же, как в остальных командных режимах DuoChess."
+          ]
+        },
+        {
+          "heading": "Стрелки Assist для напарника",
+          "paragraphs": [
+            "При выборе «Двойных» Assist по умолчанию выключен. Включите его до начала матча, если хотите показывать напарнику идеи на доске. Нажмите Assist, выберите цвет и проведите от клетки к клетке или коснитесь двух клеток. «Готово» вернёт управление фигурами. Стрелки видны только вашей команде до следующего хода."
           ]
         },
         {
@@ -458,6 +630,12 @@
           "paragraphs": [
             "Castling stays within the army’s starting half. Pawns move towards the opposite edge and may promote to a queen, rook, bishop or knight. En passant is available only on the immediately following turn after an enemy pawn’s double step.",
             "Stalemate and threefold repetition are draws. The 50-move rule counts 50 full rounds without a capture or pawn move. As in DuoChess’s other team modes, one player’s resignation or timeout loses the match for their entire team."
+          ]
+        },
+        {
+          "heading": "Assist arrows for your partner",
+          "paragraphs": [
+            "Assist is off by default in Double Chess. Enable it before the match to share ideas on the board. Press Assist, choose a colour, then drag or tap two squares. Press Done to move pieces again. Only your team sees the arrows, and they disappear after the next move."
           ]
         },
         {

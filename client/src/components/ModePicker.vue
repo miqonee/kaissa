@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
           <h3>{{ preview.name }}</h3><span class="mode-players">{{ preview.players }}</span>
           <ModeBoardPreview :mode="previewMode" />
           <p class="mode-summary">{{ preview.summary }}</p>
-          <router-link :to="preview.path" @click="close()">{{ en ? 'Rules' : 'Правила' }} →</router-link>
+          <router-link :to="i18n.localizedPage(preview.path)" @click="close()">{{ en ? 'Rules' : 'Правила' }} →</router-link>
           <button v-if="open" type="button" class="primary mobile-select" @click="selectMode(previewMode)">{{ en ? 'Select mode' : 'Выбрать режим' }}</button>
         </section>
       </div>

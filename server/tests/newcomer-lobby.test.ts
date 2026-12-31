@@ -31,7 +31,7 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
 async function setup(mode: GameMode = 'team', humans = [player]) {
   const manager = new LobbiesManager();
   const createGame = vi.fn().mockResolvedValue(1);
-  (manager as any).games = { createGame, gameRoom: () => 'game:1', getActive: () => undefined };
+  (manager as any).games = { activeGameOf: () => null, createGame, gameRoom: () => 'game:1', getActive: () => undefined };
   await manager.ensureAutoLobby();
   const lobby = manager.publicList().find(l => l.mode === mode)!;
   for (const p of humans) manager.join(lobby, p);

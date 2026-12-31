@@ -39,6 +39,36 @@ describe('initial public shell', () => {
     expect(harness.mount.mock.calls).toEqual([['#app']]);
   });
 
+  it('keeps the guide open if the visitor expanded it before mount', async () => {
+    const guide = '<details class="home-guide-disclosure"><summary>Rules</summary></details>';
+    const root = document.querySelector('#app')!;
+    root.innerHTML = guide;
+    harness.mount.mockImplementationOnce(() => { root.innerHTML = guide; });
+    let ready!: () => void;
+    harness.ready.mockReturnValue(new Promise<void>(resolve => { ready = resolve; }));
+    await import('../src/main');
+    root.querySelector('summary')!.click();
+    ready();
+    await Promise.resolve();
+    expect(harness.mount).toHaveBeenCalledOnce();
+    expect(root.querySelector('details')!.open).toBe(true);
+  });
+
+  it('keeps the static guide available if the home chunk fails', async () => {
+    const root = document.querySelector('#app')!;
+    root.innerHTML = '<div class="home-preview starting"><details><summary>Rules</summary></details></div>';
+    harness.ready.mockRejectedValueOnce(new Error('Home unavailable'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await import('../src/main');
+      expect(harness.mount).not.toHaveBeenCalled();
+      expect(root.querySelector('.starting')).toBeNull();
+      expect(root.querySelector('summary')?.textContent).toBe('Rules');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('mounts game routes immediately', async () => {
     history.replaceState(null, '', '/game/99');
     await import('../src/main');

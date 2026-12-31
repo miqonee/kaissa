@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RuleLesson from '../collection/RuleLesson.vue';
 import AppIcon from '../components/AppIcon.vue';
 import ChessDiagram from '../components/ChessDiagram.vue';
 import CtaBanner from '../components/CtaBanner.vue';
@@ -37,6 +38,8 @@ usePageSeo({ canonical: '/rules/bughouse' });
           : 'Шведские шахматы (или Багхаус / Bughouse) — один из самых динамичных и азартных вариантов шахматной игры в мире. Две команды по два человека сражаются на двух параллельных досках, а каждая срубленная фигура не выбывает из борьбы, а отправляется в резерв партнёра для молниеносных «дропов».' }}
       </p>
     </header>
+
+    <RuleLesson />
 
     <div class="article-content">
       <!-- Английская версия статьи -->

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { fmtDuration, GAME_MODES, modeLabel, type GameMode, type AdminUserRow, type AdminUserDetail, type AdminUserSearchResult, type AdminAccountCounts, type AdminGameRow, type AdminActivityPeriod, type PlatformMetrics } from 'shared';
+import { participantName } from '../utils/match';
 import { api } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
@@ -8,11 +9,15 @@ import SortableHeader from '../components/SortableHeader.vue';
 import { useTableSort } from '../composables/useTableSort';
 import AppIcon from '../components/AppIcon.vue';
 import AdminAccountSummary from '../components/AdminAccountSummary.vue';
+import AdminCollectionStats from '../components/AdminCollectionStats.vue';
+import AdminFeedbackStats from '../components/AdminFeedbackStats.vue';
 import AdminSelect from '../components/AdminSelect.vue';
 import { usePageSeo } from '../composables/useSeo';
 
 const i18n = useI18n();
 const AdminGeography = defineAsyncComponent(() => import('../components/AdminGeography.vue'));
+const FeedbackInbox = defineAsyncComponent(() => import('../components/FeedbackInbox.vue'));
+const feedbackRefresh = ref(0);
 const geoRefresh = ref(0);
 
 usePageSeo({
@@ -98,7 +103,7 @@ const worstPair = computed(() => {
   return p && p.totalGames >= 5 ? p : null;
 });
 
-type Tab = 'overview' | 'games' | 'users' | 'bots' | 'geography';
+type Tab = 'overview' | 'games' | 'users' | 'bots' | 'geography' | 'feedback';
 const tab = ref<Tab>('overview');
 const en = computed(() => i18n.locale === 'en');
 const txt = (ru: string, english: string) => en.value ? english : ru;
@@ -142,6 +147,7 @@ const tabs = computed(() => [
   { id: 'users' as Tab, label: txt('Игроки и гости', 'Players & guests') },
   { id: 'geography' as Tab, label: txt('География', 'Geography') },
   { id: 'bots' as Tab, label: txt('Боты', 'Bots') },
+  { id: 'feedback' as Tab, label: txt('Обращения', 'Feedback') },
 ]);
 const updatedAt = ref<Date | null>(null);
 const period = ref<AdminActivityPeriod>('30');
@@ -234,7 +240,8 @@ async function loadData() {
   finally { if (version === metricsVersion) loading.value = false; }
 }
 function refresh() {
-  if (tab.value === 'geography') geoRefresh.value++;
+  if (tab.value === 'feedback') feedbackRefresh.value++;
+  else if (tab.value === 'geography') geoRefresh.value++;
   else if (tab.value === 'users') void loadUsers(userPage.value);
   else if (tab.value === 'games') void loadGames(gamePage.value);
   else void loadData();
@@ -259,6 +266,7 @@ function gameRatingLabel(game: AdminGameRow) {
   if (game.guestEloAwarded) return txt('Гостевой Elo начислен', 'Guest Elo awarded');
   return ({
     shuffled: txt('Случайная расстановка · без рейтинга', 'Shuffled setup · unrated'),
+    'early-resign': txt('Подозрительная игра · без рейтинга', 'Suspicious game · unrated'),
     rated: txt('Рейтинговая', 'Rated'),
     guest: txt('Тренировка · с гостем', 'Training · with guest'),
     bots: txt('Тренировка · с ботами', 'Training · with bots'),
@@ -271,11 +279,15 @@ const warningLabel = (warning: string) => ({
   paused_with_bots: txt('Пауза темпа игры ботов', 'Bot pacing is paused'),
   offline_participant: txt('Есть отключённый участник', 'A participant is offline'),
   result_pending: txt('Результат ожидает сохранения', 'Result pending'),
+  early_resign: txt('Сдача до 10 полуходов. Это повод проверить партию, а не доказательство нарушения.', 'Resignation before 10 plies. This is a review signal, not proof of misconduct.'),
 }[warning] ?? warning);
 
 async function deleteUser(u: AdminUserRow) {
   if (busyId.value !== null) return;
-  if (!confirm(`Вы действительно хотите удалить аккаунт «${u.username}» и ВСЕ его партии? Они исчезнут из истории всех участников.`)) {
+  if (!confirm(txt(
+    `Удалить аккаунт «${u.username}» без возможности восстановления? Партии и ходы сохранятся. Вместо ника будет указано «Удалённый игрок».`,
+    `Permanently delete the account “${u.username}”? Games and moves will be kept. The name will be replaced with “Deleted player”.`,
+  ))) {
     return;
   }
   busyId.value = u.id;
@@ -283,7 +295,9 @@ async function deleteUser(u: AdminUserRow) {
     await api.delete(`/api/admin/users/${u.id}`);
     await Promise.all([loadUsers(userPage.value), loadData()]);
   } catch (e: any) {
-    actionError.value = e.message || 'Ошибка удаления';
+    actionError.value = e.status === 409
+      ? txt('Дождитесь окончания партии игрока.', 'Wait for the player’s game to finish.')
+      : e.message || txt('Ошибка удаления', 'Could not delete the account');
   } finally {
     busyId.value = null;
   }
@@ -351,7 +365,10 @@ const diagnosisHeading = (game: AdminGameRow) => {
   return txt('Состояние партии', 'Match state');
 };
 function playerNames(game: AdminGameRow, ids: number[]) {
-  return ids.map(id => game.participants.find(p => p.id === id)?.username ?? '#' + id).join(', ') || '—';
+  return ids.map(id => {
+    const player = game.participants.find(p => p.id === id);
+    return player ? participantName(player, en.value) : '#' + id;
+  }).join(', ') || '—';
 }
 function inspectActive() {
   gameQuery.value = ''; gameMode.value = 'all'; gameClock.value = 'all';
@@ -360,7 +377,8 @@ function inspectActive() {
 </script>
 
 <template>
-  <div class="admin-page">
+  <router-link v-if="tab === 'feedback' && (!auth.user?.isAdmin || auth.user.isGuest || auth.user.isBot)" :to="i18n.localizedPage('/')">{{ i18n.t.nav.lobbies }}</router-link>
+  <div v-else class="admin-page">
     <header class="admin-header">
       <div><p class="eyebrow">KAISSA / {{ txt('УПРАВЛЕНИЕ', 'OPERATIONS') }}</p><h1>{{ txt('Панель клуба', 'Club dashboard') }}</h1><p class="hint">{{ txt('Состояние платформы, партии и участники. Опасные действия отделены от просмотра.', 'Platform health, matches and members. Sensitive actions are separate from browsing.') }}</p></div>
       <button class="small ghost" :disabled="loading || userLoading || gameLoading" @click="refresh"><AppIcon name="refresh" :size="14" /> {{ txt('Обновить', 'Refresh') }}</button>
@@ -369,7 +387,7 @@ function inspectActive() {
       <button v-for="item in tabs" :key="item.id" :data-tab="item.id" :class="{ active: tab === item.id }" :aria-pressed="tab === item.id" @click="tab = item.id">{{ item.label }}</button>
     </nav>
 
-    <section v-if="tab === 'overview'" class="admin-section" aria-labelledby="overview-title">
+    <section v-if="tab === 'overview'" class="admin-section" aria-labelledby="overview-title" :aria-busy="loading">
       <div class="section-heading overview-heading">
         <div><h2 id="overview-title">{{ txt('Активность клуба', 'Club activity') }}</h2><p class="hint">{{ txt('По дате старта партии. Демо не учитываются.', 'By match start date. Demos are excluded.') }}</p></div>
         <div class="period-picker" role="group" :aria-label="txt('Период активности', 'Activity period')">
@@ -378,7 +396,7 @@ function inspectActive() {
       </div>
       <p v-if="error" role="alert" class="error-text">{{ error }}</p>
       <p v-if="loading" role="status" class="hint">{{ txt('Обновляем метрики…', 'Updating metrics…') }}</p>
-      <template v-if="metrics && !loading && !error">
+      <template v-if="metrics && !botMetricsLoaded && !error">
         <article v-if="activity" class="panel activity-panel">
           <div class="activity-main">
             <div><span class="hint">{{ txt('Партии за период', 'Matches in period') }}</span><strong class="metric-val mono">{{ activity.started }}</strong></div>
@@ -399,6 +417,8 @@ function inspectActive() {
           <span>{{ txt('Партии за всё время:', 'Matches saved all time:') }} <strong class="mono">{{ fmtNumber(metrics.totalGames) }}</strong></span>
         </div>
         <AdminAccountSummary v-if="metrics.accounts" :counts="metrics.accounts" :english="en" />
+        <AdminCollectionStats v-if="metrics.collection" v-model:period="period" :stats="metrics.collection" :english="en" />
+        <AdminFeedbackStats v-if="metrics.feedback" :stats="metrics.feedback" :english="en" />
         <div class="overview-details">
           <article class="panel insight-card"><h3>{{ txt('Длительность партий', 'Match duration') }}</h3><strong class="metric-val mono" :title="durationTooltip">{{ fmtDuration((metrics.durationStats?.timedCount ? metrics.durationStats.timedAvgSec : metrics.durationStats?.noClockAvgSec) ?? metrics.avgGameDurationSec) }}</strong><p class="hint">{{ txt('По последним завершённым партиям, до 200. С часами, если они есть.', 'Up to 200 recently finished matches. Timed matches when available.') }}</p>
             <dl v-if="metrics.durationStats" class="fact-list"><div><dt>{{ txt('С часами', 'Timed') }}</dt><dd>{{ fmtDuration(metrics.durationStats.timedAvgSec) }} <small class="dim">({{ metrics.durationStats.timedCount }})</small></dd></div><div><dt>{{ txt('Без часов', 'Untimed') }}</dt><dd>{{ fmtDuration(metrics.durationStats.noClockAvgSec) }} <small class="dim">({{ metrics.durationStats.noClockCount }})</small></dd></div><div v-for="control in metrics.durationStats.byTimeControl.filter(c => c.label !== 'Без часов')" :key="control.label"><dt>{{ control.label }}</dt><dd>{{ fmtDuration(control.avgSec) }} <small class="dim">({{ control.count }})</small></dd></div></dl>
@@ -423,7 +443,7 @@ function inspectActive() {
       <div v-else-if="!gameError" class="match-list">
         <article v-for="game in games" :key="game.id" class="admin-match" :class="{ selected: selectedGame?.id === game.id }">
           <div class="match-summary"><strong class="mono">#{{ game.id }}</strong><span>{{ adminModeLabel(game.mode) }}</span><span class="badge" :class="{ on: game.status === 'active' }">{{ game.diagnostics.paused ? txt('Пауза', 'Paused') : statusLabel(game.status) }}</span><span class="hint mono">{{ game.noClock ? txt('Без часов', 'Untimed') : `${game.baseMin}+${game.incSec}` }}</span></div>
-          <div class="match-people"><span v-for="player in game.participants" :key="player.id"><i class="dot" :class="{ on: player.online }" />{{ player.username }}<small v-if="player.isBot || player.isGuest" class="dim"> · {{ player.isBot ? txt('бот', 'bot') : txt('гость', 'guest') }}</small></span></div>
+          <div class="match-people"><span v-for="player in game.participants" :key="player.id"><i class="dot" :class="{ on: player.online }" />{{ participantName(player, en) }}<small v-if="player.isBot || player.isGuest" class="dim"> · {{ player.isBot ? txt('бот', 'bot') : txt('гость', 'guest') }}</small></span></div>
           <div class="match-footer"><span class="hint">{{ fmtDate(game.startedAt) }} · {{ game.moves }} {{ txt('полуходов', 'plies') }} · {{ gameRatingLabel(game) }}</span><span v-if="game.diagnostics.warnings.length" class="warning-text">{{ txt('Сигналов', 'Signals') }}: {{ game.diagnostics.warnings.length }}</span><button class="small" @click="selectedGame = selectedGame?.id === game.id ? null : game">{{ selectedGame?.id === game.id ? txt('Свернуть', 'Collapse') : txt('Диагностика', 'Inspect') }}</button><router-link class="small" :to="`/game/${game.id}`">{{ txt('Открыть', 'Open') }}</router-link></div>
           <div v-if="selectedGame?.id === game.id" class="diagnostics">
             <div class="diagnosis-title"><h3>{{ diagnosisHeading(game) }}</h3><span class="badge">{{ txt('Только чтение', 'Read only') }}</span></div>
@@ -469,10 +489,11 @@ function inspectActive() {
       <article v-if="selectedUser" class="panel account-detail"><div class="section-heading"><div><h3>{{ selectedUser.username }} <small class="dim mono">#{{ selectedUser.id }}</small> <span class="badge account-role" :class="{ 'account-role-guest': selectedUser.isGuest }">{{ roleLabel(selectedUser) }}</span></h3><p class="hint">{{ txt('Аккаунт создан', 'Account created') }}: {{ fmtDate(selectedUser.createdAt) }} · {{ txt('Сохранённая отметка посещения', 'Stored last-seen timestamp') }}: {{ fmtDate(selectedUser.lastSeenAt) }}</p></div><button class="small ghost" @click="selectedUser = null">{{ txt('Закрыть', 'Close') }}</button></div><div class="detail-links"><router-link :to="{ path: '/history', query: { playerId: selectedUser.id, player: selectedUser.username } }">{{ txt('История партий', 'Match history') }}</router-link><router-link v-if="selectedUser.activeGameId" :to="`/game/${selectedUser.activeGameId}`">{{ txt('Активная партия', 'Active match') }} #{{ selectedUser.activeGameId }}</router-link></div>
         <div class="rating-cards"><div v-for="rating in selectedUser.modeRatings" :key="rating.mode"><strong>{{ adminModeLabel(rating.mode) }}</strong><span class="mono">{{ rating.rating }} Elo</span><small class="hint">{{ txt('Рейтинг В/П/Н', 'Rated W/L/D') }}: {{ rating.wins }}/{{ rating.losses }}/{{ rating.draws }}</small><small class="hint">{{ txt('Тренировки В/П/Н', 'Training W/L/D') }}: {{ rating.trainingWins }}/{{ rating.trainingLosses }}/{{ rating.trainingDraws }}</small></div></div>
         <button class="small ghost danger-reveal" :aria-expanded="showDanger" @click="showDanger = !showDanger">{{ txt('Управление аккаунтом · опасные действия', 'Account management · sensitive actions') }}</button>
-        <div v-if="showDanger" class="danger-zone"><h4>{{ txt('Изменения влияют на реальные данные', 'These actions affect real data') }}</h4><p>{{ txt('Удаление аккаунта удаляет его партии из истории всех участников. Сброс изменяет рейтинг и результаты. Права администратора открывают управление платформой. Каждое действие требует отдельного подтверждения.', 'Deleting an account removes its matches from every participant’s history. Reset changes ratings and results. Administrator access grants platform management permissions. Each action requires separate confirmation.') }}</p><p v-if="actionError" role="alert" class="error-text">{{ actionError }}</p><div class="admin-actions"><button :disabled="busyId !== null" @click="resetRating(selectedUser)">{{ txt('Сбросить рейтинг на 1200', 'Reset rating to 1200') }}</button><button :disabled="busyId !== null || selectedUser.id === auth.user?.id || selectedUser.isGuest || selectedUser.isBot" @click="toggleAdmin(selectedUser)">{{ selectedUser.isAdmin ? txt('Снять права админа', 'Remove admin access') : txt('Предоставить права админа', 'Grant admin access') }}</button><button class="danger" :disabled="busyId !== null || selectedUser.id === auth.user?.id" @click="deleteUser(selectedUser)">{{ txt('Удалить аккаунт и партии', 'Delete account and matches') }}</button></div></div>
+        <div v-if="showDanger" class="danger-zone"><h4>{{ txt('Изменения влияют на реальные данные', 'These actions affect real data') }}</h4><p>{{ txt('После удаления аккаунта партии и ходы останутся в архиве без ника игрока. Сброс изменяет рейтинг и результаты. Права администратора открывают управление платформой. Каждое действие требует отдельного подтверждения.', 'Deleting an account keeps archived games and moves without the player’s name. Reset changes ratings and results. Administrator access grants platform management permissions. Each action requires separate confirmation.') }}</p><p v-if="actionError" role="alert" class="error-text">{{ actionError }}</p><div class="admin-actions"><button :disabled="busyId !== null" @click="resetRating(selectedUser)">{{ txt('Сбросить рейтинг на 1200', 'Reset rating to 1200') }}</button><button :disabled="busyId !== null || selectedUser.id === auth.user?.id || selectedUser.isGuest || selectedUser.isBot" @click="toggleAdmin(selectedUser)">{{ selectedUser.isAdmin ? txt('Снять права админа', 'Remove admin access') : txt('Предоставить права админа', 'Grant admin access') }}</button><button class="danger" :disabled="busyId !== null || selectedUser.id === auth.user?.id" @click="deleteUser(selectedUser)">{{ txt('Удалить аккаунт', 'Delete account') }}</button></div></div>
       </article>
     </section>
 
+    <FeedbackInbox v-else-if="tab === 'feedback' && auth.user?.isAdmin" :key="auth.user.id" :player-id="auth.user.id" admin :refresh="feedbackRefresh" />
     <AdminGeography v-else-if="tab === 'geography'" :refresh="geoRefresh" />
 
     <section v-else class="admin-section" aria-labelledby="bots-title">

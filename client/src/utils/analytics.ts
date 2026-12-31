@@ -1,20 +1,23 @@
 import { GAME_MODES, type LobbySummary } from 'shared';
+import site from '../content/site.json' with { type: 'json' };
 
 const YANDEX_METRIKA_ID = 113120948;
 const METRIKA_HOSTS = new Set(['duochess.ru', 'www.duochess.ru']);
+const pageTitle = (label: string) => `${label} | ${site.name}`;
 const PUBLIC_TITLES = new Map([
-  ['/', 'Kaissa'],
-  ['/about', 'About | Kaissa'],
-  ['/leaderboard', 'Leaderboard | Kaissa'],
-  ['/rules/duo', '2v2 rules | Kaissa'],
-  ['/rules/duo-clash', 'Duo Clash rules | Kaissa'],
-  ['/rules/double', 'Double Chess rules | Kaissa'],
-  ['/rules/bughouse', 'Bughouse rules | Kaissa'],
-  ['/rules/crazyhouse', 'Crazyhouse rules | Kaissa'],
-  ['/rules/multiplayer', 'Multiplayer rules | Kaissa'],
-  ['/play/three-player', 'Three-player chess | Kaissa'],
-  ['/play/four-player', 'Four-player chess | Kaissa'],
-  ['/play/shuffled-chess', 'Shuffled chess | Kaissa'],
+  ['/', site.name],
+  ['/about', pageTitle('About')],
+  ['/achievements', pageTitle('Chess achievements')],
+  ['/leaderboard', pageTitle('Leaderboard')],
+  ['/rules/duo', pageTitle('2v2 rules')],
+  ['/rules/duo-clash', pageTitle('Duo Clash rules')],
+  ['/rules/double', pageTitle('Double Chess rules')],
+  ['/rules/bughouse', pageTitle('Bughouse rules')],
+  ['/rules/crazyhouse', pageTitle('Crazyhouse rules')],
+  ['/rules/multiplayer', pageTitle('Multiplayer rules')],
+  ['/play/three-player', pageTitle('Three-player chess')],
+  ['/play/four-player', pageTitle('Four-player chess')],
+  ['/play/shuffled-chess', pageTitle('Shuffled chess')],
 ]);
 const ACTIONS = new Set(['quick', 'create', 'lobbies']);
 const MODES = new Set<string>(GAME_MODES);
@@ -86,6 +89,8 @@ export function createAnalyticsBoundary({ href, hostname, origin }: Pick<Locatio
 }
 
 const initialBoundary = typeof window === 'undefined' ? null : createAnalyticsBoundary(window.location);
+export function isAnalyticsDocument(): boolean { return initialBoundary?.publicDocument === true; }
+
 export function needsAnalyticsDocumentNavigation(path: string): boolean {
   return initialBoundary?.needsDocumentNavigation(path) ?? false;
 }
@@ -132,6 +137,30 @@ function bridgeClientId(): string | null {
         value.until <= Date.now() || value.until > Date.now() + BRIDGE_TTL) return null;
     return value.id;
   } catch { return null; }
+}
+
+/** Only for first-party collection writes. No SDK on profiles or game results. */
+export function collectionHeaders(publicGameId?: number): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  const cid = bridgeClientId();
+  if (!cid) return {};
+  const url = new URL(window.location.href);
+  if (!METRIKA_HOSTS.has(url.hostname) || url.protocol !== 'https:' || url.port || url.hash) return {};
+  const headers = { 'X-DuoChess-Metrica': cid };
+  if (publicGameId && cleanGameArea()?.pathname === '/game/' + publicGameId) {
+    return { ...headers, 'X-DuoChess-Award-Game': String(publicGameId) };
+  }
+  if (initialBoundary?.publicDocument && publicAnalyticsPage(url) && safeReferrer(document.referrer) !== null)
+    return headers;
+  if (initialBoundary?.publicDocument !== false || !/^\/players\/[^/]+$/.test(url.pathname)) return {};
+  for (const [key, value] of url.searchParams) {
+    if (url.searchParams.getAll(key).length !== 1) return {};
+    if (key === 'lang' && ['ru', 'en'].includes(value)) continue;
+    if (key === 'piece' && /^(?:[1-9]|1[0-6])$/.test(value)) continue;
+    if (key === 'mode' && MODES.has(value)) continue;
+    return {};
+  }
+  return headers;
 }
 
 function sendPublicEvent(target: BridgeTarget, event: BridgeEvent): boolean {

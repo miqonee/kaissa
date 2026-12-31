@@ -1,18 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../src/collection/service.js', () => ({ collect: vi.fn(async () => {}) }));
 vi.mock('../src/ratings/service.js', async importOriginal => ({
   ...await importOriginal<typeof import('../src/ratings/service.js')>(),
   loadPlayerRatings: vi.fn(async players => players),
   saveGameResult: vi.fn(async (game, result, reason) => {
     const { prisma } = await import('../src/prisma.js');
     await prisma.game.update({ where: { id: game.id }, data: { status: 'finished', result, reason } });
-    return game.participants.map((p: {uid:number; ratingBefore:number}) => ({uid:p.uid, before:p.ratingBefore, after:p.ratingBefore}));
+    return {
+      ratingKind: game.ratingKind,
+      ratings: game.participants.map((p: {uid:number; ratingBefore:number}) => ({uid:p.uid, before:p.ratingBefore, after:p.ratingBefore})),
+    };
   }),
 }));
 import { BughouseGame, type AnyMove } from 'shared/bughouse';
 vi.mock('../src/ai/engine.js', () => ({ chooseBotMove: vi.fn(), getBotThinkingDelayMs: () => 1 }));
 vi.mock('../src/ai/bughouse.js', () => ({ chooseBughouseMove: vi.fn(), bughouseThinkingDelay: () => 1 }));
 vi.mock('../src/prisma.js', () => ({ prisma: {
-  game: { create: vi.fn(), update: vi.fn() }, gameMove: { create: vi.fn() },
+  game: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn(async () => ({ count: 1 })) }, gameMove: { create: vi.fn() },
   gameParticipant: { update: vi.fn() }, user: { update: vi.fn() }, ratingHistory: { create: vi.fn() },
 } }));
 import { GamesManager } from '../src/game/manager.js';
@@ -193,6 +197,17 @@ describe('Human-paced bughouse', () => {
 });
 
 describe('Result persistence failures', () => {
+  it('releases the table without retrying if the match was deleted during play', async () => {
+    const { saveGameResult } = await import('../src/ratings/service.js');
+    const manager = new GamesManager(); const id = await manager.createGame(setups);
+    vi.mocked(saveGameResult).mockResolvedValueOnce(null);
+    await manager.resign(id, 1);
+    await manager.checkFlags();
+    expect(manager.getActive(id)).toMatchObject({ status: 'abandoned', result: '*', pendingFinish: undefined });
+    expect(manager.activeGameOf(2)).toBeNull();
+    expect(saveGameResult).toHaveBeenCalledTimes(1);
+    expect(prisma.game.update).not.toHaveBeenCalled();
+  });
   it('freezes play and retries the same result without abandoning the game', async () => {
     const { saveGameResult } = await import('../src/ratings/service.js');
     const manager = new GamesManager(); const id = await manager.createGame(setups);
@@ -241,5 +256,159 @@ describe('Disconnect and first move after persistence failure', () => {
     manager.onPlayerDisconnect(id,1);
     await vi.advanceTimersByTimeAsync(0);
     expect(manager.getActive(id)!.status).toBe('abandoned');
+  });
+});
+
+describe('Solo training pause', () => {
+  const hour = 60 * 60_000;
+
+  async function training(isGuest: boolean, analyticsPublic = true) {
+    const manager = new GamesManager();
+    const emit = vi.fn();
+    manager.attach({ to: () => ({ emit }) } as never);
+    const setup = withHumans([1]);
+    const team1 = setup.team1.map(p => ({ ...p, isGuest: !p.isBot && isGuest }));
+    const id = await manager.createGame({ ...setup, team1, analyticsPublic });
+    expect(await manager.applyMove(id, 1, { boardIndex: 0, from: 'e2', to: 'e4' })).toEqual({ ok: true });
+    const game = manager.getActive(id)!;
+    const pacing = () => manager.toGameState(game).botPacing!;
+    return { manager, id, game, emit, pacing };
+  }
+
+  it.each([[true, 10], [false, 24]] as const)('expires guest=%s after %i hours of continuous pause only', async (guest, hours) => {
+    const { manager, id, game, emit, pacing } = await training(guest);
+    vi.setSystemTime(game.startedAt + hour);
+    const deadline = Date.now() + hours * hour;
+    manager.pauseForDisconnect(id, 1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pacing()).toMatchObject({ paused: true, pauseUntil: deadline });
+    expect(manager.activeGameOf(1)).toBe(id);
+    expect(manager.liveSnapshot()).toEqual([]);
+    expect(emit).toHaveBeenCalledWith('live:hide', { gameId: id });
+    expect(emit).not.toHaveBeenCalledWith('game:end', expect.anything());
+
+    vi.setSystemTime(deadline - 1);
+    manager.onPlayerDisconnect(id, 1);
+    expect((await manager.setPaused(id, 1, false)).ok).toBe(false);
+    manager.onPlayerReconnect(id, 1);
+    expect((await manager.setPaused(id, 1, true)).ok).toBe(true);
+    await manager.checkFlags();
+    expect(emit.mock.calls.filter(([e]) => e === 'live:hide')).toHaveLength(1);
+    expect(pacing()).toMatchObject({ paused: true, pauseUntil: deadline });
+    expect(game.status).toBe('active');
+    expect(prisma.game.updateMany).not.toHaveBeenCalled();
+
+    vi.setSystemTime(deadline);
+    await manager.checkFlags();
+    expect(game).toMatchObject({ status: 'abandoned', reason: 'abandoned', result: '*', ply: 1 });
+    expect(manager.activeGameOf(1)).toBeNull();
+    expect(prisma.game.updateMany).toHaveBeenCalledWith({
+      where: { id, status: 'active' }, data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date(deadline) },
+    });
+    expect(emit).toHaveBeenCalledWith('game:end', expect.objectContaining({ gameId: id, status: 'abandoned', result: '*' }));
+    expect(prisma.game.update).not.toHaveBeenCalled();
+    expect(prisma.ratingHistory.create).not.toHaveBeenCalled();
+    expect((await manager.setPaused(id, 1, false)).ok).toBe(false);
+  });
+
+  it('re-lists once on a successful resume and a later pause gets its own deadline', async () => {
+    const { manager, id, emit, pacing } = await training(true);
+    expect(manager.liveSnapshot().map(g => g.gameId)).toEqual([id]);
+    emit.mockClear();
+    await manager.setPaused(id, 1, true);
+    const deadline = pacing().pauseUntil!;
+    vi.setSystemTime(deadline - 1);
+    expect((await manager.setPaused(id, 2, false)).ok).toBe(false);
+    expect(manager.liveSnapshot()).toEqual([]);
+    expect((await manager.setPaused(id, 1, false)).ok).toBe(true);
+    await manager.setPaused(id, 1, false);
+    expect(pacing().pauseUntil).toBeUndefined();
+    expect(manager.liveSnapshot()).toMatchObject([{ gameId: id, moveNumber: 1 }]);
+    expect(emit.mock.calls.filter(([e]) => e === 'live:new')).toEqual([['live:new', manager.liveSnapshot()[0]]]);
+    await manager.setPaused(id, 1, true);
+    vi.setSystemTime(deadline);
+    await manager.checkFlags();
+    expect(pacing()).toMatchObject({ paused: true, pauseUntil: deadline - 1 + 10 * hour });
+    expect(prisma.game.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['resume', 'sweep', 'resign'])('settles once at the deadline with %s queued first', async first => {
+    const { manager, id, game, emit, pacing } = await training(false);
+    await manager.setPaused(id, 1, true);
+    emit.mockClear();
+    vi.setSystemTime(pacing().pauseUntil!);
+    const before = first === 'sweep' ? manager.checkFlags() : first === 'resign' ? manager.resign(id, 1) : undefined;
+    const [resume] = await Promise.all([manager.setPaused(id, 1, false), before, manager.checkFlags(), manager.resign(id, 1)]);
+    expect(resume.ok).toBe(false);
+    expect(game.status).toBe('abandoned');
+    expect(prisma.game.updateMany).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.filter(([e]) => e === 'game:end')).toHaveLength(1);
+    expect(emit.mock.calls.some(([e]) => e === 'live:new')).toBe(false);
+  });
+
+  it('releases a deleted game without recreating it or retrying an absent row', async () => {
+    const { manager, id, game, emit, pacing } = await training(true);
+    await manager.setPaused(id, 1, true);
+    vi.mocked(prisma.game.updateMany).mockResolvedValueOnce({ count: 0 });
+    vi.setSystemTime(pacing().pauseUntil!);
+    await manager.checkFlags();
+    await manager.checkFlags();
+    expect(game.status).toBe('abandoned');
+    expect(manager.activeGameOf(1)).toBeNull();
+    expect(prisma.game.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.game.create).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.filter(([e]) => e === 'game:end')).toHaveLength(1);
+  });
+
+  it('keeps an expired training hidden and retries a failed write without allowing a resume', async () => {
+    const { manager, id, game, pacing } = await training(true);
+    await manager.setPaused(id, 1, true);
+    vi.setSystemTime(pacing().pauseUntil! + 1);
+    vi.mocked(prisma.game.updateMany).mockRejectedValueOnce(new Error('offline'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await manager.setPaused(id, 1, false)).ok).toBe(false);
+    } finally { log.mockRestore(); }
+    expect(pacing().paused).toBe(true);
+    expect(manager.liveSnapshot()).toEqual([]);
+    await manager.checkFlags();
+    expect(game.status).toBe('abandoned');
+    expect(prisma.game.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses account limits only for new pauses after registration without changing guest history', async () => {
+    const { manager, id, game, pacing } = await training(true);
+    await manager.setPaused(id, 1, true);
+    const deadline = Date.now() + 10 * hour;
+    manager.onGuestClaimed(1, 'saved');
+    expect(pacing().pauseUntil).toBe(deadline);
+    vi.setSystemTime(deadline - 1);
+    await manager.setPaused(id, 1, false);
+    await manager.setPaused(id, 1, true);
+    expect(pacing().pauseUntil).toBe(Date.now() + 24 * hour);
+    expect(game.ratingKind).toBe('guest');
+    expect(game.participants.find(p => p.uid === 1)).toMatchObject({ username: 'saved', isGuest: true });
+  });
+
+  it('keeps the first-move cancellation in force even when paused', async () => {
+    const manager = new GamesManager();
+    const id = await manager.createGame(withHumans([1]));
+    await manager.setPaused(id, 1, true);
+    vi.setSystemTime(Date.now() + 30_000);
+    await manager.checkFlags();
+    expect(manager.getActive(id)!.status).toBe('abandoned');
+    expect(manager.activeGameOf(1)).toBeNull();
+  });
+
+  it('never publishes a private training and leaves a demo visible', async () => {
+    const { manager, id, emit } = await training(false, false);
+    const demo = await manager.createGame({ ...withHumans([]), isDemo: true, fixedId: -1 });
+    emit.mockClear();
+    expect((await manager.setPaused(demo, 1, true)).ok).toBe(false);
+    for (const paused of [true, false]) {
+      expect((await manager.setPaused(id, 1, paused)).ok).toBe(true);
+      expect(manager.liveSnapshot().map(g => g.gameId)).toEqual([demo]);
+    }
+    expect(emit.mock.calls.some(([e]) => e.startsWith('live:'))).toBe(false);
   });
 });

@@ -12,6 +12,8 @@ model User {
   username     String   @unique
   passwordHash String?
   isGuest      Boolean  @default(false)
+  // Anonymous identities for historical seats and moves only. Never accounts.
+  isArchived   Boolean  @default(false)
   sessionVersion Int   @default(0)
   rating       Int      @default(1200)
   wins         Int      @default(0)
@@ -28,10 +30,61 @@ model User {
   ratingHistory  RatingHistory[]
   moves          GameMove[]
   modeRatings    ModeRating[]
+  feedback       FeedbackThread[]
+  feedbackPosts  FeedbackMessage[]
+  feedbackUsage  FeedbackUsage[]
+  collection     PlayerCollection?
+  collectionUsage CollectionUsage[]
+  guestOffer     GuestOffer?
+  accountEmail   AccountEmail?
+  emailCodes     EmailCode[]
+  emailSends     EmailSend[]
 
   @@index([rating])
   @@index([isBot])
   @@index([isGuest, lastSeenAt])
+}
+
+// Kept separate from public player data. Only a verified address gets a binding.
+model AccountEmail {
+  userId     Int      @id
+  email      String   @unique
+  verifiedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum EmailPurpose {
+  verify
+  reset
+}
+
+model EmailCode {
+  userId         Int
+  purpose        EmailPurpose
+  email          String
+  sessionVersion Int
+  digest         String
+  attempts       Int          @default(0)
+  issuedAt       DateTime
+  expiresAt      DateTime
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, purpose])
+  @@index([expiresAt])
+}
+
+// Short-lived throttling history survives resends, code consumption and restarts.
+model EmailSend {
+  id        Int          @id @default(autoincrement())
+  userId    Int
+  recipient String
+  purpose   EmailPurpose
+  createdAt DateTime
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([recipient, purpose, createdAt])
+  @@index([userId, purpose, createdAt])
+  @@index([createdAt])
 }
 
 model RatingHistory {
@@ -74,9 +127,10 @@ model Game {
   shuffledRank   String?
   id             Int       @id @default(autoincrement())
   rulesVersion   Int?
-  ratingKind     String?   // null: historical common rating; rated | bots | guest
+  ratingKind     String?   // null: historical common rating; rated | bots | guest | shuffled | early-resign
   // Fail closed for historical games and any creation path without verified visibility.
   analyticsPublic Boolean   @default(false)
+  endedByResign  Boolean   @default(false)
   endBoardIndex  Int?
   mode           String    // 'team' | 'bughouse' | 'crazyhouse' | 'crazyhouse-team' | 'four-player' | 'three-player'
   status         String    @default("active") // active | finished | abandoned
@@ -108,13 +162,14 @@ model GameParticipant {
   guestRatingAfter Int?
   wasGuest      Boolean @default(false)
   geoStartCounted Boolean @default(false)
+  collectionCounted Boolean @default(false)
   seat          Int?
   score         Int?
   place         Int?
   outcome       String?
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@unique([gameId, userId])
   @@index([userId, gameId])
@@ -134,7 +189,7 @@ model GameMove {
   clocksAfter String? // JSON "[wMs,bMs]" или null при игре без часов
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([gameId, boardIndex, ply])
 }
@@ -154,4 +209,127 @@ model GeographyDay {
   starts  Int      @default(0)
 
   @@id([day, country])
+}
+
+enum FeedbackKind {
+  feedback
+  idea
+  bug
+}
+
+enum FeedbackAction {
+  shown
+  home
+  direct
+  attempt
+}
+
+// One UTC day per account and step. Sent messages already live in FeedbackMessage.
+model FeedbackUsage {
+  bucket DateTime       @db.Date
+  userId Int
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action FeedbackAction
+  events Int            @default(1)
+
+  @@id([bucket, userId, action])
+  @@index([userId])
+}
+
+model FeedbackThread {
+  id           Int               @id @default(autoincrement())
+  ownerId      Int
+  owner        User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind         FeedbackKind
+  preview      String            @db.VarChar(100)
+  lastPostedAt DateTime          @default(now())
+  waiting      Boolean           @default(true)
+  unread       Boolean           @default(false)
+  revision     Int               @default(1)
+  messages     FeedbackMessage[]
+
+  @@index([ownerId, lastPostedAt, id])
+  @@index([ownerId, unread])
+  @@index([waiting, lastPostedAt, id])
+  @@index([lastPostedAt, id])
+}
+
+model FeedbackMessage {
+  threadId  Int
+  thread    FeedbackThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  seq       Int
+  authorId  Int?
+  author    User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  fromAdmin Boolean
+  text      String         @db.VarChar(2000)
+  createdAt DateTime       @default(now())
+
+  @@id([threadId, seq])
+  @@index([authorId])
+}
+
+// A guest sees an invitation, never a public grant. The existing session
+// determines access. One row per account keeps assignment stable across retries.
+model GuestOffer {
+  userId      Int      @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId      Int
+  showPiece   Boolean
+  offeredAt   DateTime @default(now())
+  dismissedAt DateTime?
+  claimedAt   DateTime?
+  rematchedAt DateTime?
+  finishedAt  DateTime?
+}
+
+// Completed participations are the durable work queue. Progress and the per-level
+// grants are committed together, never on the move / rematch critical path.
+model PlayerCollection {
+  userId    Int      @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  progress  Json     @default("{}")
+  pinned    Int[]    @default([])
+  recapYear Int?
+  recapStep Int      @default(0)
+  recapHidden Boolean @default(false)
+  grants    PieceGrant[]
+}
+
+model PieceGrant {
+  userId     Int
+  collection PlayerCollection @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  piece      Int
+  grade      Int
+  gameId     Int? // No game link for a silent grant from aggregate history.
+  earnedAt   DateTime
+  seenAt     DateTime?
+  version    Int      @default(1)
+
+  @@id([userId, piece, grade])
+}
+
+enum CollectionAction {
+  collection_open
+  year_open
+  year_last
+  year_share
+}
+
+enum CollectionDeck {
+  collection
+  personal
+  club
+}
+
+// UTC date for a voluntary visit, December 26 of the season for a review milestone.
+model CollectionUsage {
+  action   CollectionAction
+  bucket   DateTime @db.Date
+  deck     CollectionDeck
+  userId   Int
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  multiple Boolean @default(false)
+
+  @@id([action, bucket, deck, userId])
+  @@index([userId])
 }

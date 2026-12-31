@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Письма DuoChess</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #1b4034; background: #fcfbf7; font: 15px/1.45 Arial, sans-serif }
+    main { max-width: 1090px; margin: auto; padding: 28px }
+    header, .bar, .group, .brand { display: flex; align-items: center }
+    header, .bar { justify-content: space-between; gap: 12px; flex-wrap: wrap }
+    header { padding-bottom: 22px; border-bottom: 1px solid #e4dfd1 }
+    .brand { gap: 12px; font: bold 26px Georgia, serif; letter-spacing: -.8px }
+    .grid { display: grid; grid-template-columns: 252px 1fr; gap: 36px; margin-top: 30px }
+    h1 { font: bold 25px/1.2 Georgia, serif; margin: 6px 0 20px; letter-spacing: -.5px }
+    .group { gap: 3px; border-radius: 10px; padding: 3px; background: #efede4 }
+    button, select { font: inherit; font-size: 14px; cursor: pointer; color: #3b4d43; background: none; border: 0; border-radius: 8px; padding: 8px 13px }
+    button:hover { background: #e6e2d5 }
+    button[aria-pressed=true] { color: #fff9e9; background: #1e4437 }
+    button:focus-visible, select:focus-visible { outline: 3px solid #b8923c; outline-offset: 2px }
+    nav { display: grid; gap: 5px }
+    nav button { text-align: left; padding: 13px; font-size: 15px }
+    nav button::before { content: ''; display: inline-block; vertical-align: 1px; border: 1px solid #afa991; width: 7px; height: 7px; border-radius: 2px; margin-right: 12px }
+    nav button[aria-pressed=true]::before { background: #e6c27b; border-color: #e6c27b }
+    small { display: block; color: #756f61; margin: 20px 8px; line-height: 1.55 }
+    section { min-width: 0 }
+    .bar { gap: 8px }
+    select { border: 1px solid #dcd7ca; background-color: #fffdf8; min-height: 40px }
+    .mail { width: 100%; margin: 20px auto 0; border: 1px solid #ded9cb; border-radius: 16px; overflow: hidden; background: white }
+    .mail.mobile { max-width: 390px }
+    .envelope { padding: 18px 22px; border-bottom: 1px solid #e4dfd1; font-size: 13px; color: #736f64; overflow-wrap: anywhere }
+    #subject { display: block; font-size: 17px; color: #26241f; margin-bottom: 4px }
+    iframe { display: block; border: 0; width: 100%; height: 640px }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 26px; margin: 0; font: 15px/1.55 monospace; color: #26241f }
+    [hidden] { display: none }
+    @media (max-width: 920px) {
+      main { padding: 16px }
+      .grid { grid-template-columns: 1fr; gap: 12px; margin-top: 16px }
+      h1 { font-size: 22px; margin-bottom: 12px }
+      nav { grid-template-columns: repeat(2, 1fr) }
+      nav button { padding: 9px; font-size: 14px; background: #f2efe6 }
+      nav button::before { display: none }
+      small { margin: 10px 0 6px }
+    }
+    @media (max-width: 540px) {
+      .brand { font-size: 22px }
+      .group button { font-size: 13px; padding: 7px 10px }
+      #device { display: none }
+      .envelope { padding: 14px }
+      .mail { margin-top: 12px }
+      main { padding: 12px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <svg width="29" height="29" viewBox="24 36 108 108" aria-hidden="true">
+          <rect x="24" y="42" width="46" height="46" rx="12" fill="#1e4437"/>
+          <rect x="86" y="36" width="46" height="46" rx="12" fill="#b8923c"/>
+          <rect x="24" y="98" width="46" height="46" rx="12" fill="#b8923c"/>
+          <rect x="80" y="98" width="46" height="46" rx="12" fill="#1e4437"/>
+        </svg>DuoChess
+      </div>
+      <div class="group" id="locale" role="group" aria-label="Язык письма">
+        <button value="ru">RU</button><button value="en">EN</button>
+      </div>
+    </header>
+    <div class="grid">
+      <aside>
+        <h1>Письма клуба</h1>
+        <nav id="kind" aria-label="Сценарий">
+          <button value="verify-email">Подтверждение почты</button>
+          <button value="reset-password">Сброс пароля</button>
+          <button value="email-verified">Почта подтверждена</button>
+          <button value="password-changed">Пароль изменён</button>
+        </nav>
+        <small>Это примеры. Коды в письмах не действуют.</small>
+      </aside>
+      <section aria-label="Предпросмотр">
+        <div class="bar">
+          <div class="group" id="device" role="group" aria-label="Ширина письма">
+            <button value="desktop">Компьютер</button><button value="mobile">Телефон</button>
+          </div>
+          <div class="group" id="theme" role="group" aria-label="Тема письма">
+            <button value="light">Светлая</button><button value="dark">Тёмная</button>
+          </div>
+          <select id="format" aria-label="Формат письма">
+            <option value="html">С картинкой</option>
+            <option value="blocked">Без картинки</option>
+            <option value="text">Только текст</option>
+          </select>
+        </div>
+        <div class="mail">
+          <div class="envelope">
+            <strong id="subject" aria-live="polite"></strong>
+            DuoChess &lt;noreply@duochess.ru&gt;
+          </div>
+          <iframe title="Письмо" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+          <pre hidden></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const { messages, images } = /* messages */;
+    const state = { kind: 'verify-email', locale: 'ru', device: 'desktop', theme: 'light' };
+    const frame = document.querySelector('iframe');
+    const text = document.querySelector('pre');
+    const format = document.querySelector('#format');
+    const buttons = document.querySelectorAll('button');
+
+    const observer = new ResizeObserver(() => {
+      const body = frame.contentDocument?.body;
+      if (body && body.offsetHeight) frame.style.height = body.offsetHeight + 'px';
+    });
+    frame.onload = () => {
+      observer.disconnect();
+      observer.observe(frame.contentDocument.body);
+    };
+
+    function show() {
+      const mail = messages.find(m => m.kind === state.kind && m.locale === state.locale);
+      for (const b of buttons) b.setAttribute('aria-pressed', b.value === state[b.parentElement.id]);
+      document.querySelector('#subject').textContent = mail.subject;
+      document.querySelector('.mail').classList.toggle('mobile', state.device === 'mobile');
+      document.querySelector('#theme').hidden = frame.hidden = format.value === 'text';
+      text.hidden = !frame.hidden;
+      text.textContent = mail.text;
+      frame.srcdoc = mail.html
+        .replace('<head>', '<head><base target="_blank">')
+        .replace('src="' + mail.src + '"', format.value === 'blocked' ? '' : 'src="' + images[mail.src] + '"')
+        .replace('(prefers-color-scheme: dark)', state.theme === 'dark' ? 'all' : 'not all');
+    }
+    for (const b of buttons) b.onclick = () => {
+      state[b.parentElement.id] = b.value;
+      show();
+    };
+    format.onchange = show;
+    show();
+  </script>
+</body>
+</html>

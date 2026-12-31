@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { useI18n } from "../stores/i18n";
@@ -6,6 +7,15 @@ defineProps<{ compact?: boolean; saveGuestRating?: boolean }>();
 const auth = useAuthStore();
 const route = useRoute();
 const i18n = useI18n();
+const save = computed(() => ({
+  name: 'login',
+  query: {
+    claim: '1',
+    // Registration changes the guest's username, so the old profile URL expires.
+    ...(route.name === 'profile' ? {} : { redirect: route.fullPath }),
+    ...(i18n.locale === 'en' ? { lang: 'en' } : {}),
+  },
+}));
 </script>
 <template>
   <aside
@@ -14,13 +24,24 @@ const i18n = useI18n();
     :class="{ compact }"
     :aria-label="i18n.locale === 'en' ? 'Guest account' : 'Гостевой аккаунт'"
   >
-    <div>
+    <p v-if="compact">
+      {{
+        saveGuestRating
+          ? (i18n.locale === "en"
+              ? "Your guest Elo is saved separately from your public rating."
+              : "Гостевой Elo сохранится отдельно от публичного рейтинга.")
+          : (i18n.locale === "en"
+              ? "Guest access is tied to this browser."
+              : "Гостевой доступ привязан к этому браузеру.")
+      }}
+    </p>
+    <div v-else>
       <strong>{{
         saveGuestRating
           ? (i18n.locale === "en" ? "Your guest rating is preliminary" : "Гостевой рейтинг предварительный")
           : (i18n.locale === "en" ? "Keep your games" : "Сохраните свои партии")
       }}</strong>
-      <p v-if="!compact">
+      <p>
         {{
           saveGuestRating
             ? (i18n.locale === "en"
@@ -33,8 +54,9 @@ const i18n = useI18n();
       </p>
     </div>
     <router-link
-      class="button primary small"
-      :to="{ name: 'login', query: { claim: '1', redirect: route.fullPath } }"
+      class="button small"
+      :class="{ primary: !compact }"
+      :to="save"
       >{{
         saveGuestRating
           ? (i18n.locale === "en" ? "Save rating and games" : "Сохранить рейтинг и партии")
@@ -45,12 +67,15 @@ const i18n = useI18n();
 </template>
 <style scoped>
 .guest-notice.compact {
-  margin: 0 0 var(--section-gap);
-  padding-block: var(--gap-xs);
-  border-color: var(--line);
+  margin: var(--gap-s) 0;
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 .guest-notice .button { min-height: var(--control-small); }
-.compact strong { font-size:13px; font-weight:500; color:var(--ink-2); }
+.compact p { flex: 1 1 13rem; margin: 0; }
+.compact .button { background: transparent; }
+.compact .button:hover { background: var(--surface-2); }
 .guest-notice {
   display: flex;
   align-items: center;

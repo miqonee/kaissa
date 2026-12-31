@@ -70,6 +70,16 @@ export type Pocket = Record<PieceType, number>;
 
 // ---------- REST-модели ----------
 
+// Private account endpoints only. Never include these in PublicUser.
+export const EMAIL_CODE_MINUTES = 10;
+export const EMAIL_RESEND_SECONDS = 60;
+export const EMAIL_CODE_ATTEMPTS = 5;
+export type VerificationStatus = 'sent' | 'limited' | 'unavailable';
+export interface PrivateEmail {
+  masked: string | null;
+  pending: { email: string; retryAfter: number } | null;
+}
+
 export interface PublicUser {
   isGuest?: boolean;
   modeRatings?: ModeRating[];
@@ -83,6 +93,44 @@ export interface PublicUser {
   isAdmin: boolean;
   isBot?: boolean;
   botLevel?: number | null;
+}
+
+export const FEEDBACK_KINDS = ['feedback', 'idea', 'bug'] as const;
+export type FeedbackKind = typeof FEEDBACK_KINDS[number];
+export const FEEDBACK_TEXT_LIMIT = 2000;
+export const FEEDBACK_EVENTS = ['shown', 'home', 'direct', 'attempt'] as const;
+export type FeedbackEvent = typeof FEEDBACK_EVENTS[number];
+export type FeedbackStats = {
+  trackingSince: string | null;
+  period: AdminActivityPeriod;
+  counts: Record<FeedbackEvent | 'opened' | 'sent', { users: number; events: number }>;
+};
+
+export interface FeedbackThread {
+  id: number;
+  kind: FeedbackKind;
+  preview: string;
+  lastPostedAt: string;
+  waiting: boolean;
+  unread?: boolean; // Only visible to the player, never a read receipt for admins.
+  revision: number;
+  owner?: { username: string }; // Only returned in the admin inbox.
+}
+export interface FeedbackList {
+  threads: FeedbackThread[];
+  next: string | null;
+}
+/** Activity needed by the home shortcut; never includes conversation text. */
+export interface FeedbackStatus {
+  unread: boolean;
+  waiting: boolean;
+  unreadThreadId?: number | null;
+  waitingThreadId?: number | null;
+}
+export interface FeedbackDetail {
+  thread: FeedbackThread;
+  messages: { seq: number; fromAdmin: boolean; text: string; createdAt: string }[];
+  before: number | null;
 }
 
 /** Строка списка пользователей в админке */
@@ -134,6 +182,7 @@ export interface AdminGameRow {
   participants: {
     id: number;
     username: string;
+    isArchived?: boolean;
     isGuest: boolean;
     wasGuest: boolean;
     isBot: boolean;
@@ -226,6 +275,7 @@ export type EndReason =
 
 export interface GameParticipantInfo {
   isGuest?: boolean;
+  isArchived?: boolean;
   userId: number;
   username: string;
   team: Team;
@@ -255,6 +305,8 @@ export interface MultiStatePayload {
 }
 
 export interface GameSummary {
+  /** Personal archive only, for interrupted games. */
+  ownMovesBeforeInterruption?: number;
   startLayout?: StartLayout;
   shuffledRank?: string | null;
   ratingKind?: RatingKind | null;
@@ -288,6 +340,27 @@ export interface MoveRecord {
 
 export const MAX_LOBBY_SLOTS = 4;
 
+export type TableAdmissionCode = 'waiting' | 'starting' | 'playing' | 'stale' | 'forbidden' | 'not_seated';
+export type MyTableState =
+  | { phase: 'none' }
+  | { phase: 'waiting' | 'starting'; revision: string }
+  | { phase: 'playing' };
+export type MyTableSnapshot = {
+  state: MyTableState;
+  lobby?: Pick<LobbySummary, 'id' | 'name' | 'mode' | 'players' | 'rematchOf' | 'isQuick'>;
+  gameId?: number;
+  ownReady?: boolean;
+  canReady?: boolean;
+};
+export interface RematchProgress {
+  phase: 'none' | 'waiting' | 'starting' | 'started';
+  joined: number;
+  total: number;
+  bots: number;
+  selfJoined: boolean;
+  gameId?: number;
+}
+
 export interface CreateLobbyPayload {
   assist?: boolean;
   startLayout?: StartLayout;
@@ -298,6 +371,19 @@ export interface CreateLobbyPayload {
   teamMode?: TeamMode;
 }
 
+export type LobbyViewTicket = { lobbyId: string; revision: string; view: number };
+export type LobbyControl =
+  | { type: 'ready'; value: boolean }
+  | { type: 'kick'; value: number }
+  | { type: 'chat'; value: string }
+  | { type: 'set-mode'; value: GameMode }
+  | { type: 'set-assist'; value: boolean }
+  | { type: 'set-team'; value: 1 | 2 | null }
+  | { type: 'set-team-mode'; value: TeamMode }
+  | { type: 'set-start-layout'; value: StartLayout }
+  | { type: 'set-time-control'; value: TimeControl }
+  | { type: 'summon' | 'pause-toggle' | 'add-bot' | 'start' | 'cancel-start' };
+
 // ---------- WebSocket события ----------
 
 // --- Клиент -> Сервер ---
@@ -307,6 +393,11 @@ export type ClientToServerEvents = {
   'game:set-paused': (data: { gameId: number; paused: boolean }, cb: (res: Ack<null>) => void) => void;
   // Лобби
   'lobby:join': (code: string, cb: (res: Ack<{ lobby: LobbySummary } | null>) => void) => void;
+  'lobby:observe': (lobbyId: string, playerId: number, view: number, cb: (res: Ack<{ lobby: LobbySummary; ticket: LobbyViewTicket }>) => void) => void;
+  'lobby:unobserve': (view: number) => void;
+  'lobby:control': (ticket: LobbyViewTicket, action: LobbyControl, cb: (res: Ack<{ gameId?: number } | null>) => void) => void;
+  'my-table:get': (playerId: number, cb: (res: Ack<MyTableSnapshot>) => void) => void;
+  'my-table:action': (action: { type: 'leave' | 'ready'; revision: string; playerId: number; ready?: boolean }, cb: (res: Ack<MyTableSnapshot>) => void) => void;
   'lobby:leave': () => void;
   'lobby:ready': (ready: boolean) => void;
   'lobby:kick': (userId: number) => void;
@@ -343,12 +434,15 @@ export type ServerToClientEvents = {
   'game:assist': (value: import('./clash.js').AssistUpdate & { fromId: number }) => void;
   // Лобби
   'lobby:list:update': (lobbies: LobbySummary[]) => void;
+  'my-table:changed': () => void;
+  'feedback:changed': () => void;
+  'rematch:changed': (gameId: number) => void;
   'lobby:state': (lobby: LobbySummary) => void;
-  'lobby:chat': (msg: ChatMessage) => void;
-  'lobby:chat:clear-countdown': () => void;
+  'lobby:chat': (msg: ChatMessage & { lobbyId: string }) => void;
+  'lobby:chat:clear-countdown': (lobbyId: string) => void;
   'lobby:summoned': (payload: { lobbyId: string; lobbyName: string }) => void;
-  'lobby:started': (payload: { gameId: number }) => void;
-  'lobby:closed': (reason: string) => void;
+  'lobby:started': (payload: { gameId: number; lobbyId: string }) => void;
+  'lobby:closed': (reason: string, lobbyId: string) => void;
   'lobby:countdown': (payload: { lobbyId: string; seconds: number | null; paused: boolean; pausedCount: number; neededCount: number }) => void;
 
   // Игра
@@ -381,6 +475,7 @@ export type ServerToClientEvents = {
   // Live-трансляция на главной
   'live:new': (info: LiveGameInfo) => void;
   'live:update': (info: LiveGameInfo) => void;
+  'live:hide': (payload: { gameId: number }) => void;
   'live:end': (payload: { gameId: number; result: GameResult }) => void;
   'live:snapshot': (games: LiveGameInfo[]) => void;
 
@@ -390,6 +485,8 @@ export type ServerToClientEvents = {
 
 export interface Ack<T> {
   activeGameId?: number;
+  code?: TableAdmissionCode;
+  revision?: string;
   ok: boolean;
   error?: string;
   data?: T;
@@ -420,7 +517,7 @@ export interface GameState {
   ratingKind?: RatingKind | null;
   endBoardIndex?: number | null;
   /** Server-owned pacing for a clock-free bughouse board occupied by bots. */
-  botPacing?: { controlledBoard: 0 | 1; waiting: boolean; paused: boolean; pauseAllowed: boolean };
+  botPacing?: { controlledBoard: 0 | 1; waiting: boolean; paused: boolean; pauseUntil?: number; pauseAllowed: boolean };
   gameId: number;
   rulesVersion?: number | null;
   /** Server-authoritative destinations for each board's side to move. */
@@ -475,6 +572,9 @@ export interface RatingPoint {
 }
 
 export interface ProfilePayload {
+  /** All-mode results from the most complete of the archive, lifetime and mode counters. */
+  completedGames?: number;
+  completedWins?: number;
   mode?: GameMode;
   user: PublicUser;
   ratingHistory: RatingPoint[];
@@ -483,7 +583,19 @@ export interface ProfilePayload {
   recentGames: GameSummary[];
 }
 
+export type LeaderboardSort = 'rank' | 'username' | 'rating' | 'totalGames' | 'archived' | 'wins' | 'draws' | 'losses';
+
+export interface LeaderboardPage {
+  mode: GameMode | 'all';
+  page: number;
+  pageSize: number;
+  total: number;
+  leaderboard: LeaderboardRow[];
+}
+
 export interface LeaderboardRow {
+  /** Position in the default standings, independent of the selected column or page. */
+  rank: number;
   hasRating?: boolean;
   unarchivedGames: number;
   totalGames: number;
@@ -508,7 +620,8 @@ export type AuthResponse = { user: PublicUser } | { error: string };
 
 export const START_RATING = 1200;
 export const PROVISIONAL_GAMES = 10;
-export type RatingKind = 'casual' | 'rated' | 'bots' | 'guest' | 'shuffled';
+export const UNRATED_KINDS = ['bots', 'guest', 'shuffled', 'early-resign', 'casual'] as const;
+export type RatingKind = 'rated' | typeof UNRATED_KINDS[number];
 export interface ModeRating {
   carriedRating?: number | null;
   carriedWins?: number;
@@ -1071,6 +1184,8 @@ export interface AdminActivity {
 export interface PlatformMetrics {
   accounts: AdminAccountCounts;
   activity?: AdminActivity;
+  collection?: import('./collection.js').CollectionStats;
+  feedback?: FeedbackStats;
   onlineUsers: number;
   totalUsers: number;
   totalGames: number;
@@ -1123,3 +1238,4 @@ export function modeGuide(mode: GameMode, locale = 'ru') {
   return { name: modeLabel(mode, locale), summary: en ? info.shortEn ?? fallback[mode] ?? info.short : info.short,
     board: details[0], players: details[1], goal: details[2], rules: en ? info.rulesEn ?? [] : info.rules, path: modeRulesPath(mode) };
 }
+export * from './collection.js';

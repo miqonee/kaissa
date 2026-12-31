@@ -1,16 +1,19 @@
-import { leaderboard } from '../ratings/leaderboard.js';
+import { leaderboardPage } from '../ratings/leaderboard.js';
+import { profileTotals } from '../ratings/profileTotals.js';
 import { archiveFilters } from './archiveFilters.js';
-import { GAME_MODES, isMultiplayer, normalizedResult, SEAT_COLORS, type GameMode, type MultiMode } from 'shared';
+import { GAME_MODES, UNRATED_KINDS, isMultiplayer, normalizedResult, SEAT_COLORS, type GameMode, type MultiMode } from 'shared';
 import type { Prisma } from '@prisma/client';
 import { asyncRoute } from '../http/asyncRoute.js';
 import { Router } from 'express';
-import { currentUser, requireAuth, requireRegistered, toPublic } from '../auth/auth.js';
+import { currentUser, expectedPlayerMatches, requireAuth, requireRegistered, toPublic } from '../auth/auth.js';
 import { prisma } from '../prisma.js';
 import { gamesManager, lobbies } from '../state.js';
+import { TableAdmissionError } from '../lobby/lobbies.js';
 import { presence } from '../socket/presence.js';
 import { buildPgn, type PgnGame, type PgnMove } from '../games/pgn.js';
+import { playerIdentity } from '../games/identity.js';
 import { TeamGame } from '../game/teamGame.js';
-import type { GameSummary, GuestMatchReceipt, LeaderboardRow, ProfilePayload } from 'shared';
+import type { GameSummary, GuestMatchReceipt, ProfilePayload } from 'shared';
 
 export const usersRouter = Router();
 
@@ -19,26 +22,29 @@ function selectedMode(value: unknown): GameMode {
 }
 usersRouter.get('/leaderboard', asyncRoute(async (req, res) => {
   const mode = req.query.mode === 'all' ? 'all' : selectedMode(req.query.mode);
-  res.json({ mode, leaderboard: await leaderboard(mode) });
+  res.json(await leaderboardPage(mode, req.query));
 }));
 usersRouter.get('/search', asyncRoute(async (req, res) => {
   const q = String(req.query.q ?? '').trim().slice(0, 30);
   if (q.length < 2) return void res.json({ users: [] });
-  const users = await prisma.user.findMany({ where: { isBot: false, username: { contains: q, mode: 'insensitive' } }, take: 10, include: { modeRatings: true } });
+  const users = await prisma.user.findMany({ where: { isBot: false, isArchived: false, username: { contains: q, mode: 'insensitive' } }, take: 10, include: { modeRatings: true } });
   res.json({ users: users.map(toPublic) });
 }));
 usersRouter.get('/:username', asyncRoute(async (req, res) => {
   const mode = selectedMode(req.query.mode);
-  const user = await prisma.user.findUnique({ where: { username: String(req.params.username) }, include: { modeRatings: true } });
+  const user = await prisma.user.findUnique({ where: { username: String(req.params.username), isArchived: false }, include: { modeRatings: true } });
   if (!user) return void res.status(404).json({ error: 'Игрок не найден' });
   const viewer = await currentUser(req);
   res.setHeader('Cache-Control', 'private, no-store');
-  const [history, games] = await Promise.all([
+  const [history, games, totals] = await Promise.all([
     prisma.ratingHistory.findMany({ where: { userId: user.id, mode }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 }),
     viewer && !viewer.isGuest ? prisma.game.findMany({ where: { mode, participants: { some: { userId: user.id } } }, orderBy: { id: 'desc' }, take: 10, include: { participants: { include: { user: true } } } }) : Promise.resolve([]),
+    profileTotals(user),
   ]);
   const payload: ProfilePayload = {
     user: toPublic(user),
+    completedGames: totals.games,
+    completedWins: totals.wins,
     mode,
     ...(viewer?.id === user.id ? { guestRating: user.modeRatings.find(r => r.mode === mode)?.guestRating ?? null } : {}),
     ratingHistory: history.reverse().map(h => ({ at: h.createdAt.toISOString(), rating: h.value })),
@@ -54,15 +60,15 @@ async function listGames(req: import('express').Request, res: import('express').
   const playerId = Number(req.query.playerId);
   const exactPlayer = Number.isSafeInteger(playerId) && playerId > 0 && playerId <= 2147483647;
   const and: Prisma.GameWhereInput[] = exactPlayer
-    ? [{ participants: { some: { userId: playerId } } }]
+    ? [{ participants: { some: { userId: playerId, user: { isArchived: false } } } }]
     : [{ participants: { some: { user: { isBot: false } } } }];
   if (user) and.push({ participants: { some: { userId: user.id } } });
   and.push(...archiveFilters(req.query));
   if (req.query.mode && GAME_MODES.includes(req.query.mode as GameMode)) and.push({ mode: String(req.query.mode) });
   const q = String(req.query.player ?? '').trim().slice(0, 30);
-  if (q && !exactPlayer) and.push({ participants: { some: { user: { username: { contains: q, mode: 'insensitive' } } } } });
+  if (q && !exactPlayer) and.push({ participants: { some: { user: { isArchived: false, username: { contains: q, mode: 'insensitive' } } } } });
   if (req.query.kind === 'rated') and.push({ ratingKind: 'rated' });
-  if (req.query.kind === 'training') and.push({ ratingKind: { in: ['bots', 'guest', 'shuffled', 'casual'] } });
+  if (req.query.kind === 'training') and.push({ ratingKind: { in: [...UNRATED_KINDS] } });
   if (req.query.opponents === 'humans') for (const team of [1, 2]) and.push({ participants: { some: { team, user: { isBot: false } } } });
   if (req.query.opponents === 'bots') and.push({ OR: [1, 2].map(team => ({ participants: { none: { team, user: { isBot: false } } } })) });
   if (req.query.result === 'draw') and.push({ status: 'finished', OR: [{ result: '1/2-1/2' }, { result: '*', reason: { in: ['stalemate', 'material', 'repetition', 'fifty'] } }] });
@@ -87,7 +93,17 @@ async function listGames(req: import('express').Request, res: import('express').
   if (Number.isSafeInteger(cursor) && cursor > 0 && cursor <= 2147483647) and.push({ id: { lt: cursor } });
   const games = await prisma.game.findMany({ where: { AND: and }, orderBy: { id: 'desc' }, take: 31, include: { participants: { include: { user: true } } } });
   const page = games.slice(0, 30);
-  res.json({ games: page.map(dbGameToSummary), nextCursor: games.length > 30 ? page[page.length - 1].id : null });
+  const interrupted = page.filter(g=>g.status==='abandoned').map(g=>g.id);
+  const ownMoves = user && interrupted.length ? await prisma.gameMove.groupBy({
+    by: ['gameId'], where: { userId:user.id, gameId:{ in:interrupted } }, _count:{_all:true},
+  }) : [];
+  const moves = new Map(ownMoves.map(row=>[row.gameId,row._count._all]));
+  const summaries = page.map(g => {
+    const summary = dbGameToSummary(g);
+    if(user && g.status==='abandoned')summary.ownMovesBeforeInterruption=moves.get(g.id)??0;
+    return summary;
+  });
+  res.json({ games: summaries, nextCursor: games.length > 30 ? page[page.length - 1].id : null });
 }
 gamesRouter.get('/mine', requireRegistered, asyncRoute(async (req, res) => { await listGames(req, res, true); }));
 gamesRouter.get('/archive', requireRegistered, asyncRoute(async (req, res) => { await listGames(req, res, false); }));
@@ -117,7 +133,7 @@ async function getPgnData(id: number): Promise<{ game: PgnGame; moves: PgnMove[]
         startedAt: game.startedAt,
         endedAt: game.endedAt,
         participants: game.participants.map((p) => ({
-          username: p.user.username,
+          username: playerIdentity(p.user).username,
           team: p.team,
           color: p.color,
           boardIndex: p.boardIndex,
@@ -295,10 +311,32 @@ gamesRouter.get('/:id', requireRegistered, asyncRoute(async (req, res) => {
 }));
 
 /** Реванш: создать лобби реванша */
+gamesRouter.get('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const user = await currentUser(req);
+  if (!user) return void res.status(401).json({ error: 'Не авторизован' });
+  if (!expectedPlayerMatches(req, user.id)) return void res.status(403).json({ error: 'Сессия изменилась. Обновите страницу' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return void res.status(404).json({ error: 'Партия не найдена' });
+  const game = await prisma.game.findUnique({ where: { id }, select: {
+    status: true, participants: { select: { userId: true, user: { select: { isBot: true, isArchived: true } } } },
+  } });
+  if (!game || game.status === 'active' || !game.participants.some(p => p.userId === user.id)) {
+    return void res.status(404).json({ error: 'Партия не найдена' });
+  }
+  if (game.participants.some(p => p.user.isArchived)) {
+    return void res.status(409).json({ error: 'Реванш недоступен. Один из игроков удалён.' });
+  }
+  const bots = game.participants.filter(p => p.user.isBot).length;
+  res.json(lobbies.rematchProgress(id, user.id, game.participants.length - bots, bots));
+}));
+
 gamesRouter.post('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
   const user = await currentUser(req);
   if (!user) return void res.status(401).json({ error: 'Не авторизован' });
-  const id = parseInt(String(req.params.id), 10);
+  if (!expectedPlayerMatches(req, user.id)) return void res.status(403).json({ error: 'Сессия изменилась. Обновите страницу' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return void res.status(404).json({ error: 'Партия не найдена' });
   const game = await prisma.game.findUnique({ where: { id }, include: { participants: true } });
   if (!game) return void res.status(404).json({ error: 'Партия не найдена' });
   if (!game.participants.some((p) => p.userId === user.id)) {
@@ -308,32 +346,24 @@ gamesRouter.post('/:id/rematch', requireAuth, asyncRoute(async (req, res) => {
   const activeId = gamesManager.activeGameOf(user.id);
   if (activeId !== null) return void res.status(409).json({ error: 'Сначала завершите текущую партию' });
   const players = await gamesManager.rematchPlayers(id);
-  const r = await lobbies.rematch(
-    user.id,
-    players,
-    {
+  if (!players) return void res.status(409).json({ error: 'Реванш недоступен. Один из игроков удалён.' });
+  try {
+    const r = await lobbies.rematch(user.id, players, {
       gameId: id,
       mode: game.mode as GameMode,
       startLayout: game.startLayout === 'shuffled' ? 'shuffled' : 'standard',
       timeControl: game.noClock
         ? { kind: 'none', baseMin: 0, incSec: 0 }
         : { kind: 'clock', baseMin: game.baseMin, incSec: game.incSec },
-    },
-  );
-  if (!r) return void res.status(500).json({ error: 'Не удалось создать лобби' });
-
-  // Разослать событие реванша в комнату партии (всех в партии перекинет в лобби)
-  for (const p of game.participants) if (p.userId !== user.id) presence.emitToUser(p.userId, 'game:rematch', { gameId: id, lobbyId: r.lobbyId });
-
-  // Уведомить остальных участников через личные сокеты (если уже вышли из комнаты игры)
-  for (const p of game.participants) {
-    if (p.userId === user.id) continue;
-    presence.emitToUser(p.userId, 'user:notif', {
-      type: 're_match',
-      lobbyId: r.lobbyId,
+      replace: typeof req.body?.replace === 'string' ? req.body.replace : undefined,
     });
+    if (!r) return void res.status(409).json({ error: 'Не удалось создать лобби' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ lobbyId: r.lobbyId });
+  } catch (e) {
+    if (e instanceof TableAdmissionError) return void res.status(409).json(e.admission);
+    throw e;
   }
-  res.json({ lobbyId: r.lobbyId, code: r.code });
 }));
 
 // ---------------- Вспомогательные ----------------
@@ -369,7 +399,7 @@ type DbGame = {
     score?: number | null;
     place?: number | null;
     outcome?: string | null;
-    user: { username: string; isBot?: boolean; botLevel?: number | null };
+    user: { username: string; isArchived?: boolean; isBot?: boolean; botLevel?: number | null };
   }[];
 };
 
@@ -394,7 +424,7 @@ function dbGameToSummary(game: DbGame): GameSummary {
       const seat = p.seat ?? (isMulti ? idx : undefined);
       return {
         userId: p.userId,
-        username: p.user.username,
+        ...playerIdentity(p.user),
         isGuest: p.wasGuest,
         isBot: p.user.isBot,
         botLevel: p.user.botLevel,

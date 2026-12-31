@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, type App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -73,6 +73,33 @@ async function mount({ match = game, guest = true, saveGuestRating = true } = {}
   app.mount(el);
   return el;
 }
+it.each(['team', 'four-player'] as const)('shows deleted seats without a profile link in %s', async mode => {
+  const el = await mount({ match: {
+    ...game, mode, result: mode === 'team' ? '1-0' : 'ffa',
+    participants: game.participants.map((p, i) => ({
+      ...p, team: mode === 'team' ? (i % 2 ? 2 : 1) : p.team,
+      ...(i === 0 ? { isArchived: true, username: 'Deleted player' } : {}),
+    })),
+  } });
+  expect(el.querySelector('.match-card')?.textContent).toContain('Удалённый игрок');
+  expect(el.querySelectorAll('.player-identity a')).toHaveLength(3);
+  expect(el.querySelector('a[href*="Deleted"]')).toBeNull();
+  useI18n().setLocale('en', false);
+  await vi.waitFor(() => expect(el.querySelector('.match-card')?.textContent).toContain('Deleted player'));
+});
+
+it('shows early resignation without public accusations or a fabricated Elo change', async () => {
+  const match: GameSummary = { ...game, ratingKind: 'early-resign',
+    participants: game.participants.map(({ guestRatingBefore, guestRatingAfter, ...p }) => ({ ...p, isGuest: false })),
+  };
+  const el = await mount({ match, guest: false });
+  expect(el.textContent).toContain('Ранняя сдача · без рейтинга');
+  expect(el.textContent).not.toMatch(/Подозрительная|1200 →/);
+  useI18n().setLocale('en', false);
+  await vi.waitFor(() => expect(el.textContent).toContain('Early resignation · unrated'));
+  expect(el.textContent).not.toMatch(/Suspicious|1200 →/);
+});
+
 describe('Guest Elo standings and claim', () => {
   it('shows real positive and negative changes for all guests and a claim link back to the game', async () => {
     const el = await mount();

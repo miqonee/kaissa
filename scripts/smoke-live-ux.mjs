@@ -138,6 +138,10 @@ try {
   );
   const next = await api(`/api/games/${first.gameId}/rematch`, {}, cookies[1]);
   assert.equal(next.lobbyId, rematch.lobbyId);
+  for (const [socket, user] of [[resumed, users[0]], [first.b, users[1]]]) {
+    const state = (await ack(socket, 'my-table:get', user.id)).data.state;
+    assert.equal((await ack(socket, 'my-table:action', { type: 'leave', revision: state.revision, playerId: user.id })).ok, true);
+  }
   console.log(
     `OK: invitation by code, ready/start, legal moves, reconnect, checkmate, Elo, shared rematch lobby (game ${first.gameId})`,
   );

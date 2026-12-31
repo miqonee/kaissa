@@ -28,7 +28,7 @@ Want a different opening? The [shuffled setup](https://duochess.ru/play/shuffled
 - Choose a mode and press **Play**, create a table, or join a friend by code. You don’t need an email or password to play. Quick Bughouse and Crazyhouse start without clocks; you can choose a time control when you create a table.
 - **Save account** keeps your player ID and games. The guest session lasts 30 days from issue. Save it before clearing cookies or switching browsers: signing in to a different existing account does not merge histories.
 - Registration unlocks the game archive, replays and PGN export for supported variants. In Duo Clash you can replay each board separately. The Bughouse replay follows both boards and their pockets in move order.
-- Each rated mode has its own public rating, starting at 1200. Duo Clash records results without changing Elo. Guests normally play practice games. A standard four-player free-for-all with four guests can award a separate guest rating if everyone moves and the finishing places are recorded. Saving the account keeps that rating; it does not enter the public ladder.
+- Each rated mode has its own public rating, starting at 1200. Duo Clash records results without changing Elo. A resignation ending the match before 10 plies (individual moves across all boards) keeps the result but does not change public Elo. Guests normally play practice games. A standard four-player free-for-all with four guests can award a separate guest rating if everyone moves and the finishing places are recorded. Saving the account keeps that rating; it does not enter the public ladder.
 
 ## Run with Docker
 
@@ -80,6 +80,22 @@ npm run dev:client
 ```
 
 Open [http://localhost:5173](http://localhost:5173). Vite forwards `/api` and Socket.IO to the server. For local profile-page HTML, also build the client with `npm run build -w client`.
+
+### DuoChess passwords and account emails
+
+In **Profile → Email and security → Change password**, enter your current password and the new one twice. This works without email. Your browser stays signed in, all other sessions end, and outstanding codes expire. A verified address receives a change notification.
+
+Registration and guest upgrades require a username and password. Players may verify an email at signup or later in **Profile → Email and security**. Only verified addresses work for sign-in and password recovery. A change requires the current password and verification of the new address. The previous address remains active until confirmation. Resetting the password revokes all existing sessions.
+
+Connect the application server to the private Maddy network. The defaults in [.env.example](.env.example) use `duochess-smtp:2525` with mandatory STARTTLS. Configure `MADDY_SMTP_PASSWORD` and `MADDY_TLS_CERT_B64` (Base64 of the public TLS certificate) on the server. Match `MADDY_SMTP_USER` to the submission account and `MADDY_TLS_SERVERNAME` to the certificate name. Update the trusted certificate when rotating a self-signed certificate. Username registration and sign-in still work without mail configuration.
+
+Migration `20261230120000_account_email` isolates verified addresses from public player data. Six-digit codes expire in 10 minutes, allow five attempts and are replaced on resend. Each purpose allows one send per address per minute and five per address and account per hour. Only the code HMAC is stored. Recovery requests return the same response for known and unknown addresses. Run `DUOCHESS_EMAIL_INTEGRATION=1 npm run test -w server -- account-access.test.ts` against a migrated local test database to test with mail captured in memory.
+
+Recreate the `server` container after changing its environment. Run `node dist/mail/check.js` inside it to verify the certificate, STARTTLS and SMTP authentication without sending a message.
+
+After `npm ci`, run `npm run preview:emails` and open `dist/mail/index.html`. Switch language, screen width and theme, hide the image or inspect the plain text. The preview uses sample codes, runs without a database and sends no mail.
+
+[renderAccountEmail](server/src/mail/accountEmail.ts) renders English and Russian email. The [delivery module](server/src/mail/delivery.ts) submits both HTML and plain text with inline artwork to Maddy.
 
 ### Checks
 

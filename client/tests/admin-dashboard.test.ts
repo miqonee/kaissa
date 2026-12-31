@@ -45,6 +45,61 @@ beforeEach(async () => {
 afterEach(() => { app.unmount(); root.remove(); vi.restoreAllMocks(); });
 
 describe('admin dashboard read workflows', () => {
+  it('distinguishes reach from events and separates home and direct feedback openings', async () => {
+    const feedback = {
+      trackingSince: '2026-12-29T04:00:00Z', period: '7',
+      counts: { shown: { users: 12, events: 15 }, opened: { users: 6, events: 9 },
+        home: { users: 4, events: 5 }, direct: { users: 3, events: 4 },
+        attempt: { users: 2, events: 3 }, sent: { users: 1, events: 2 } },
+    };
+    api.get.mockResolvedValueOnce({ ...metrics, feedback });
+    click('.period-picker button');
+    await flush();
+    const panel = root.querySelector('.feedback-stats')!;
+    expect(panel.textContent).toContain('7 дней · UTC');
+    expect([...panel.querySelectorAll('tbody tr')].map(tr =>
+      [...tr.children].map(c => c.textContent))).toEqual([
+      ['Показ кнопки на главной', '12', '15'], ['Открытие формы', '6', '9'],
+      ['С главной', '4', '5'], ['Из профиля или по ссылке', '3', '4'],
+      ['Попытка отправки', '2', '3'], ['Обращение получено', '1', '2'],
+    ]);
+    useI18n().setLocale('en', false);
+    await flush();
+    expect(panel.textContent).toContain('7 days · UTC');
+    expect(panel.textContent).toContain('Submission received');
+  });
+
+  it('uses the overview period and switches seasonal decks locally, with no division by zero', async () => {
+    const collection = {
+      trackingSince: '2026-12-27T18:00:00Z', opened: 4, returned: 1, awarded: 0, viewed: 0,
+      season: { year: 2026,
+        personal: { opened: 7, multiple: 5, reachedLast: 3, shared: 2 },
+        club: { opened: 2, multiple: 0, reachedLast: 0, shared: 0 } },
+    };
+    api.get.mockResolvedValue({ ...metrics, collection });
+    click('.period-picker button');
+    await flush();
+    const panel = () => root.querySelector('.collection-stats')!.textContent!;
+    expect(panel()).toContain('25%');
+    expect(panel()).toContain('60%');
+    expect(panel()).toContain('—');
+    const n = api.get.mock.calls.length;
+    click('.collection-stats section:nth-child(2) button:last-child');
+    await flush();
+    expect(panel()).toContain('включая гостей');
+    expect(panel()).not.toContain('60%');
+    expect(api.get).toHaveBeenCalledTimes(n);
+    click('.collection-stats section:first-child button:last-child');
+    await flush();
+    expect(api.get).toHaveBeenLastCalledWith('/api/admin/metrics?scope=overview&period=all');
+    expect(panel()).toContain('включая гостей');
+    api.get.mockResolvedValueOnce({ ...metrics, collection: { ...collection, season: null } });
+    click('.period-picker button');
+    await flush();
+    expect(panel()).not.toContain('Итоги года');
+    expect(panel()).not.toMatch(/NaN|Infinity/);
+  });
+
   it('loads lightweight overview and lazy bot metrics without fetching all accounts', async () => {
     expect(api.get).toHaveBeenCalledWith('/api/admin/metrics?scope=overview&period=30');
     expect(api.get).toHaveBeenCalledTimes(1);
@@ -143,6 +198,11 @@ describe('admin dashboard read workflows', () => {
     buttons[0].click(); await flush();
     buttons[2].click(); await flush();
     expect(window.confirm).toHaveBeenCalledTimes(2);
+    expect(buttons[2].textContent).toContain('Удалить аккаунт');
+    expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining('Партии и ходы сохранятся'));
+    useI18n().setLocale('en', false); await flush();
+    buttons[2].click(); await flush();
+    expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining('Games and moves will be kept'));
     expect(buttons[1].disabled).toBe(true); // Guest cannot gain administrative access.
     expect(api.post).not.toHaveBeenCalled(); expect(api.delete).not.toHaveBeenCalled();
     await tab('games'); await tab('users');

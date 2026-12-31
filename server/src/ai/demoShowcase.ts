@@ -43,6 +43,7 @@ export async function cleanupPureBotGames(): Promise<void> {
 export class DemoShowcase {
   private games: GamesManager | null = null;
   private currentDemoGameId: number | null = null;
+  private finishedDemoId: number | null = null;
   private nextSlot: -1 | -2 = -1;
   private checkInterval: NodeJS.Timeout | null = null;
   private running = false;
@@ -72,21 +73,21 @@ export class DemoShowcase {
 
   private async tick(): Promise<void> {
     if (!this.running || !this.games || this.isTransitioning) return;
+    const current = this.currentDemoGameId ? this.games.getActive(this.currentDemoGameId) : undefined;
+    if (current?.status === 'active') return;
 
-    if (this.currentDemoGameId) {
-      const active = this.games.getActive(this.currentDemoGameId);
-      if (active && active.status === 'active') {
-        return; // партия ещё идёт
-      }
-      // Партия завершена (мат, пат, недостаток материала и т.д.)
+    if (current?.status === 'finished' && this.currentDemoGameId) {
+      // Зрители остаются в комнате и после удаления результата из памяти,
+      // если во время перехода началась публичная партия.
       this.isTransitioning = true;
-      const finishedId = this.currentDemoGameId;
+      this.finishedDemoId = this.currentDemoGameId;
+      this.currentDemoGameId = null;
       // Зрители видят результат 4 секунды
       this.transitionTimer = setTimeout(async () => {
         this.transitionTimer = null;
         try {
           if (!this.running) return;
-          await this.launchNextDemo(finishedId);
+          await this.launchNextDemo();
         } finally {
           this.isTransitioning = false;
         }
@@ -94,17 +95,19 @@ export class DemoShowcase {
       return;
     }
 
-    // Первый запуск
+    // У прерванной демонстрации нет результата, который надо задержать на экране.
+    this.currentDemoGameId = null;
     this.isTransitioning = true;
     try { await this.launchNextDemo(); } finally { this.isTransitioning = false; }
   }
 
-  private async launchNextDemo(prevGameId?: number): Promise<void> {
+  private async launchNextDemo(): Promise<void> {
     try {
+      if (!this.games || this.games.hasLivePlayerGame()) return;
       const bots = await prisma.user.findMany({
         where: { isBot: true },
       });
-      if (!this.running || bots.length < 4) return;
+      if (!this.running || bots.length < 4 || this.games.hasLivePlayerGame()) return;
 
       // Выбираем 4 случайных ботов из всех доступных персоналий
       const shuffled = bots.slice().sort(() => Math.random() - 0.5);
@@ -188,9 +191,8 @@ export class DemoShowcase {
 
       // Negative IDs cannot collide with persisted games.
       const targetId: -1 | -2 = this.nextSlot;
-      this.nextSlot = targetId === -1 ? -2 : -1;
 
-      const gameId = await this.games!.createGame({
+      const gameId = await this.games.createGame({
         mode: 'team',
         timeControl: { kind: 'none', baseMin: 0, incSec: 0 },
         team1,
@@ -199,10 +201,13 @@ export class DemoShowcase {
         fixedId: targetId,
       });
 
+      if (this.games.getActive(gameId)?.status === 'abandoned') return;
       this.currentDemoGameId = gameId;
+      this.nextSlot = targetId === -1 ? -2 : -1;
 
-      if (prevGameId) {
-        this.games!.broadcastNextDemo(prevGameId, gameId);
+      if (this.finishedDemoId) {
+        this.games.broadcastNextDemo(this.finishedDemoId, gameId);
+        this.finishedDemoId = null;
       }
 
       const avgElo = Math.round((team1[0].rating + team1[1].rating + team2[0].rating + team2[1].rating) / 4);

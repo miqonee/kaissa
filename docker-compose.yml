@@ -26,9 +26,16 @@ services:
     restart: unless-stopped
     environment:
       PORT: 4000
+      GUEST_PIECE_PERCENT: ${GUEST_PIECE_PERCENT:-100}
       DEMO_ENABLED: ${DEMO_ENABLED:-true}
       DATABASE_URL: postgresql://${POSTGRES_USER:-kaissa}:${POSTGRES_PASSWORD:-kaissa-secret-change-me}@db:5432/${POSTGRES_DB:-kaissa}?schema=public
       JWT_SECRET: ${JWT_SECRET:?Set a private JWT_SECRET of at least 32 characters}
+      MADDY_SMTP_HOST: ${MADDY_SMTP_HOST:-duochess-smtp}
+      MADDY_SMTP_PORT: ${MADDY_SMTP_PORT:-2525}
+      MADDY_SMTP_USER: ${MADDY_SMTP_USER:-noreply@duochess.ru}
+      MADDY_SMTP_PASSWORD: ${MADDY_SMTP_PASSWORD:-}
+      MADDY_TLS_SERVERNAME: ${MADDY_TLS_SERVERNAME:-mail.duochess.ru}
+      MADDY_TLS_CERT_B64: ${MADDY_TLS_CERT_B64:-}
       ABANDON_SECONDS: ${ABANDON_SECONDS:-20}
       ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
       GEO_LOCAL_DATABASE: ${GEO_LOCAL_DATABASE:-}

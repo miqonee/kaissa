@@ -14,7 +14,8 @@ const connection = useConnectionStore();
 const i18n = useI18n();
 function modeLabel(m: GameMode) { return sharedModeLabel(m, i18n.locale); }
 const sortedLiveGames = computed(() => {
-  return props.games.slice().sort((a, b) => {
+  const withPlayers = props.games.filter(g => !g.isDemo && g.players.some(p => !p.isBot));
+  return (withPlayers.length ? withPlayers : props.games.slice()).sort((a, b) => {
     // 1. Приоритет партиям с живыми людьми
     const aHumans = a.players.filter((p) => !p.isBot).length;
     const bHumans = b.players.filter((p) => !p.isBot).length;

@@ -10,6 +10,10 @@ const privatePaths = [
   '/players/qa-fixture',
   '/history',
   '/admin',
+  '/feedback',
+  '/feedback?lang=en',
+  '/feedback/home',
+  '/feedback/home?lang=en',
   '/?invite=' + invite,
   '/#' + invite,
   '/?action=' + invite,
@@ -38,6 +42,28 @@ afterEach(() => {
 });
 
 describe('Metrica privacy boundary', () => {
+  it('only adds collection attribution for eligible sessions and routes without loading a profile SDK', async () => {
+    const key = 'duochess.metrica.public-session';
+    const marker = JSON.stringify({ id: '12345', until: Date.now() + 60000 });
+    const { collectionHeaders, fakeWindow } = await boot('/players/fixture?lang=en');
+    expect(collectionHeaders()).toEqual({});
+    sessionStorage.setItem(key, marker);
+    expect(collectionHeaders()).toEqual({ 'X-DuoChess-Metrica': '12345' });
+    expect(fakeWindow.ym).toBeUndefined();
+    expect(document.head.appendChild).not.toHaveBeenCalled();
+    for (const path of ['/players/fixture?token=secret', '/invite/SECRET', '/login', '/admin', '/game/123']) {
+      fakeWindow.location = new URL(path, origin);
+      expect(collectionHeaders()).toEqual({});
+    }
+    expect(collectionHeaders(123)).toEqual({ 'X-DuoChess-Metrica': '12345', 'X-DuoChess-Award-Game': '123' });
+    expect(collectionHeaders(124)).toEqual({});
+    const home = await boot('/');
+    sessionStorage.setItem(key, marker);
+    expect(home.collectionHeaders()).toEqual({ 'X-DuoChess-Metrica': '12345' });
+    vi.stubGlobal('navigator', { doNotTrack: '1' });
+    expect(home.collectionHeaders()).toEqual({});
+  });
+
   it.each(privatePaths)('never initializes or calls the SDK on %s', async (path) => {
     const { fakeWindow, needsAnalyticsDocumentNavigation, trackPage, trackGoal } = await boot(path);
     trackPage(path);
@@ -47,6 +73,25 @@ describe('Metrica privacy boundary', () => {
     expect(needsAnalyticsDocumentNavigation('/')).toBe(true);
     expect(fakeWindow.ym).toBeUndefined();
     expect(document.head.appendChild).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['/', 'DuoChess'],
+    ['/about', 'About | DuoChess'],
+    ['/leaderboard', 'Leaderboard | DuoChess'],
+    ['/rules/duo', '2v2 rules | DuoChess'],
+    ['/rules/double', 'Double Chess rules | DuoChess'],
+    ['/rules/bughouse', 'Bughouse rules | DuoChess'],
+    ['/rules/crazyhouse', 'Crazyhouse rules | DuoChess'],
+    ['/rules/multiplayer', 'Multiplayer rules | DuoChess'],
+    ['/play/three-player', 'Three-player chess | DuoChess'],
+    ['/play/four-player', 'Four-player chess | DuoChess'],
+    ['/play/shuffled-chess', 'Shuffled chess | DuoChess'],
+  ])('uses the same fixed DuoChess title for %s in both languages', async (path, title) => {
+    const { publicAnalyticsPage } = await boot(path);
+    for (const query of ['', '?lang=ru', '?lang=en']) {
+      expect(publicAnalyticsPage(new URL(path + query, origin))?.title).toBe(title);
+    }
   });
 
   it('tracks known public views with fixed titles, sanitized referrers, and no automatic replay', async () => {
@@ -64,10 +109,10 @@ describe('Metrica privacy boundary', () => {
       ['init', {
         ssr: true, defer: true, webvisor: false, clickmap: false, trackLinks: false, accurateTrackBounce: true,
       }],
-      ['hit', origin + '/?lang=en', { title: 'Kaissa', referer: 'https://example.test/' }],
+      ['hit', origin + '/?lang=en', { title: 'DuoChess', referer: 'https://example.test/' }],
       ['getClientID', expect.any(Function)],
-      ['hit', origin + '/rules/duo?lang=en', { title: '2v2 rules | Kaissa', referer: origin + '/?lang=en' }],
-      ['hit', origin + '/rules/double', { title: 'Double Chess rules | Kaissa', referer: 'https://example.test/' }],
+      ['hit', origin + '/rules/duo?lang=en', { title: '2v2 rules | DuoChess', referer: origin + '/?lang=en' }],
+      ['hit', origin + '/rules/double', { title: 'Double Chess rules | DuoChess', referer: 'https://example.test/' }],
       ['reachGoal', 'quick_play_clicked', { mode: 'team' }],
     ]);
     expect(JSON.stringify(queue)).not.toContain(invite);

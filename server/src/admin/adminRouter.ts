@@ -6,7 +6,9 @@ import type {
   PlatformMetrics,
 } from 'shared';
 import { BOT_LEVELS, BOT_PERSONALITIES, eloToLevel } from 'shared';
-import { currentUser, requireAdmin } from '../auth/auth.js';
+import { authEvents, currentUser, requireAdmin } from '../auth/auth.js';
+import { gamesManager, lobbies } from '../state.js';
+import { deleteAccount } from './deleteAccount.js';
 import { prisma } from '../prisma.js';
 import { presence } from '../socket/presence.js';
 import { botStatsTracker } from '../ai/botStats.js';
@@ -14,8 +16,11 @@ import { calculatePlatformDurationMetrics } from './durationStats.js';
 import { botOutcome } from './botResults.js';
 import { parseActivityPeriod, readActivity } from './activityStats.js';
 import { readAccountCounts } from './accountCounts.js';
+import { readCollectionStats } from './collectionStats.js';
+import { readFeedbackStats } from './feedbackStats.js';
 import { adminReadViews } from './readViews.js';
 import { asyncRoute } from '../http/asyncRoute.js';
+import { feedbackRouter } from '../feedback/router.js';
 import { readGeography } from '../geo/geography.js';
 
 // ============================================================
@@ -26,6 +31,7 @@ import { readGeography } from '../geo/geography.js';
 export const adminRouter = Router();
 
 adminRouter.use(requireAdmin);
+adminRouter.use('/feedback', feedbackRouter(true));
 adminRouter.use(adminReadViews);
 
 adminRouter.get('/geography', asyncRoute(async (req, res) => {
@@ -47,7 +53,7 @@ adminRouter.get('/metrics', asyncRoute(async (req, res) => {
     if (!period) return void res.status(400).json({ error: 'Некорректный период метрик' });
     // Lifetime saved rows are independent of the selected cohort, even if a
     // stored match has a future start timestamp and is excluded from activity.
-    const [accounts, finishedGames, activity, totalGames, totalMoves] = await Promise.all([
+    const [accounts, finishedGames, activity, totalGames, totalMoves, collection, feedback] = await Promise.all([
       readAccountCounts(),
       prisma.game.findMany({
         where: { status: 'finished', endedAt: { not: null } },
@@ -57,6 +63,8 @@ adminRouter.get('/metrics', asyncRoute(async (req, res) => {
       }),
       readActivity(period),
       prisma.game.count(), prisma.gameMove.count(),
+      readCollectionStats(period),
+      readFeedbackStats(period),
     ]);
     const { avgGameDurationSec, durationStats } = calculatePlatformDurationMetrics(finishedGames);
     const payload: PlatformMetrics = {
@@ -66,7 +74,7 @@ adminRouter.get('/metrics', asyncRoute(async (req, res) => {
       personalityMetricsVsHuman: [], personalityMetricsVsBot: [],
       bestPair: null, worstPair: null, topLevel: null, topPersonality: null,
     };
-    res.json({ ...payload, activity });
+    res.set('Cache-Control', 'private, no-store').json({ ...payload, activity, collection, feedback });
     return;
   }
   const [accounts, totalGames, totalMoves, finishedGames, botParts] = await Promise.all([
@@ -318,7 +326,7 @@ adminRouter.get('/metrics', asyncRoute(async (req, res) => {
 /** Список всех игроков */
 adminRouter.get('/users', async (_req, res) => {
   const users = await prisma.user.findMany({
-    where: { isBot: false },
+    where: { isBot: false, isArchived: false },
     orderBy: [{ isAdmin: 'desc' }, { rating: 'desc' }],
     include: { _count: { select: { participations: true } } },
   });
@@ -337,31 +345,28 @@ adminRouter.get('/users', async (_req, res) => {
   res.json({ users: rows });
 });
 
-/** Удалить аккаунт вместе с его партиями */
-adminRouter.delete('/users/:id', async (req, res) => {
+/** Удалить аккаунт, сохранив состав, ходы и результаты общих партий. */
+adminRouter.delete('/users/:id', asyncRoute(async (req, res) => {
   const me = await currentUser(req);
-  const id = parseInt(String(req.params.id), 10);
-  if (!Number.isFinite(id)) return void res.status(400).json({ error: 'Некорректный id' });
+  const rawId = String(req.params.id);
+  const id = Number(rawId);
+  if (!/^[1-9]\d{0,9}$/.test(rawId) || id > 2147483647) return void res.status(400).json({ error: 'Некорректный id' });
   if (me?.id === id) return void res.status(400).json({ error: 'Нельзя удалить свой аккаунт' });
 
-  const target = await prisma.user.findUnique({ where: { id } });
-  if (!target) return void res.status(404).json({ error: 'Игрок не найден' });
-  if (target.isBot) return void res.status(400).json({ error: 'Нельзя удалить системного бота' });
-
-  // Партии, в которых он участвовал, теряют смысл без него — удаляем целиком
-  const parts = await prisma.gameParticipant.findMany({ where: { userId: id }, select: { gameId: true } });
-  const gameIds = [...new Set(parts.map((p) => p.gameId))];
-  if (gameIds.length) await prisma.game.deleteMany({ where: { id: { in: gameIds } } });
-  await prisma.user.delete({ where: { id } });
-
-  res.json({ ok: true, deletedGames: gameIds.length, username: target.username });
-});
+  const result = await deleteAccount(id);
+  if (result.status !== 200) return void res.status(result.status).json({ error: result.error });
+  gamesManager.forgetArchivedGames(id);
+  const table = lobbies.reservation(id);
+  if (table) lobbies.leave(table.lobby.id, id);
+  authEvents.emit('changed', id);
+  res.json({ ok: true, deletedGames: 0, preservedGames: result.preservedGames, username: result.username });
+}));
 
 /** Сбросить рейтинг и статистику (удобно при тестах) */
 adminRouter.post('/users/:id/reset', async (req, res) => {
   const id = parseInt(String(req.params.id), 10);
   if (!Number.isFinite(id)) return void res.status(400).json({ error: 'Некорректный id' });
-  const target = await prisma.user.findUnique({ where: { id } });
+  const target = await prisma.user.findUnique({ where: { id, isArchived: false } });
   if (!target) return void res.status(404).json({ error: 'Игрок не найден' });
   if (target.isBot) return void res.status(400).json({ error: 'Нельзя сбросить системного бота' });
 
@@ -383,7 +388,7 @@ adminRouter.post('/users/:id/admin', async (req, res) => {
   const isAdmin = Boolean(req.body?.isAdmin);
   if (!Number.isFinite(id)) return void res.status(400).json({ error: 'Некорректный id' });
   if (me?.id === id) return void res.status(400).json({ error: 'Нельзя менять свои права' });
-  const target = await prisma.user.findUnique({ where: { id } });
+  const target = await prisma.user.findUnique({ where: { id, isArchived: false } });
   if (!target) return void res.status(404).json({ error: 'Игрок не найден' });
   if (target.isBot || target.isGuest) return void res.status(400).json({ error: 'Боты не могут быть администраторами' });
   await prisma.user.update({ where: { id }, data: { isAdmin } });
@@ -393,5 +398,5 @@ adminRouter.post('/users/:id/admin', async (req, res) => {
 /** Explicit existing user IDs only; account names never confer privileges. */
 export async function promoteConfiguredAdmins(ids: number[]): Promise<void> {
   if (!ids.length) return;
-  await prisma.user.updateMany({ where: { id: { in: ids }, isBot: false, isGuest: false }, data: { isAdmin: true } });
+  await prisma.user.updateMany({ where: { id: { in: ids }, isBot: false, isGuest: false, isArchived: false }, data: { isAdmin: true } });
 }

@@ -20,6 +20,16 @@ export const router = createRouter({
       meta: { title: 'Вход и регистрация в шахматном клубе | Каисса' },
     },
     {
+      path: '/table-setup',
+      name: 'table-setup',
+      component: () => import('./pages/TableSetupPage.vue'),
+    },
+    {
+      path: '/invite/:code',
+      name: 'table-invite',
+      component: () => import('./pages/TableSetupPage.vue'),
+    },
+    {
       path: '/lobby/:id',
       name: 'lobby',
       component: () => import('./pages/LobbyPage.vue'),
@@ -30,6 +40,21 @@ export const router = createRouter({
       name: 'game',
       component: () => import('./pages/GameRoute.vue'),
       meta: { title: (to: any) => `Партия #${to.params.id} | Каисса` },
+    },
+    {
+      path: '/my-table',
+      name: 'my-table',
+      component: () => import('./pages/MyTablePage.vue'),
+    },
+    {
+      path: '/feedback/home',
+      name: 'feedback-home',
+      component: () => import('./pages/HomePage.vue'),
+    },
+    {
+      path: '/feedback',
+      name: 'feedback',
+      component: () => import('./pages/FeedbackPage.vue'),
     },
     {
       path: '/history',
@@ -47,6 +72,7 @@ export const router = createRouter({
       component: () => import('./pages/ProfilePage.vue'),
       meta: { title: (to: any) => `Профиль игрока ${to.params.username}: рейтинг и статистика | Каисса` },
     },
+    { path: '/achievements', name: 'achievements', component: () => import('./pages/AchievementsPage.vue') },
     {
       path: '/rules/bughouse',
       name: 'rules-bughouse',
@@ -138,7 +164,7 @@ router.beforeEach(async (to, from) => {
   }
   i18n.setLocale(to.query.lang === 'en' ? 'en' : 'ru', false);
   const auth = useAuthStore();
-  const needsSession = ['lobby', 'history', 'admin', 'login'].includes(String(to.name));
+  const needsSession = ['lobby', 'history', 'admin', 'login', 'feedback', 'feedback-home'].includes(String(to.name));
   if (!auth.checked) {
     if (needsSession) await auth.check();
     else void auth.check();
@@ -147,6 +173,7 @@ router.beforeEach(async (to, from) => {
     try { await auth.ensureGuest(); }
     catch { return { name: 'login', query: { redirect: to.fullPath, guestError: '1' } }; }
   }
+  if ((to.name === 'feedback' || to.name === 'feedback-home') && (!auth.user || auth.user.isGuest || auth.user.isBot)) return i18n.localizedPage('/');
   if (to.name === 'history' && (!auth.user || auth.user.isGuest)) return { name: 'login', query: { redirect: to.fullPath, ...(auth.user?.isGuest ? { claim: '1' } : {}) } };
   const requiresAuth = to.name === 'lobby' || to.name === 'admin';
   if (requiresAuth && !auth.user) {

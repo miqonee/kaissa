@@ -38,8 +38,32 @@ for lang in ru en; do
   grep -Fq 'action=create&amp;mode=duo-clash' "$temp/clash"
   grep -Fq '1½:½' "$temp/clash"
   grep -Fq '5+0' "$temp/clash"
+  curl -fsS --max-time 5 -D "$temp/headers" "$url/achievements$query" -o "$temp/page"
+  grep -Fiq 'X-Robots-Tag: index, follow' "$temp/headers"
+  grep -Fq "rel=\"canonical\" href=\"https://duochess.ru/achievements$query\"" "$temp/page"
+  grep -Fq 'id="piece-16-3"' "$temp/page"
+  curl -fsS --max-time 5 -A 'TelegramBot' -D "$temp/headers" "$url/lobby/SHARE_TEST_ID$query" -o "$temp/page"
+  grep -Fiq 'X-Robots-Tag: noindex, follow' "$temp/headers"
+  grep -Fq "<html lang=\"$lang\"" "$temp/page"
+  grep -Fq 'name="robots" content="noindex, follow"' "$temp/page"
+  grep -Fq 'property="og:image" content="https://duochess.ru/og-image-v2.png"' "$temp/page"
+  if grep -Eq 'SHARE_TEST_ID|rel="canonical"|hreflang=|application/ld\+json' "$temp/page"; then
+    echo "Unexpected private share metadata ($lang)" >&2
+    exit 1
+  fi
 done
 test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$url/play/shuffled-chess.en.html")" = "301 $url/play/shuffled-chess?lang=en"
 test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$url/play/shuffled-chess/")" = "301 $url/play/shuffled-chess"
 test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/play/shuffled-chess-not-found")" = 404
-echo 'OK: Nginx serves indexable RU/EN HTML, canonical and playable links; redirects aliases, unknown path is 404.'
+curl -fsS --max-time 5 -A 'facebookexternalhit/1.1' -D "$temp/headers" "$url/og-image-v2.png" -o "$temp/social.png"
+grep -Fiq 'Content-Type: image/png' "$temp/headers"
+cmp "$temp/social.png" "$root/client/dist/og-image-v2.png"
+test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$url/achievements.en.html")" = "301 $url/achievements?lang=en"
+test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$url/achievements/")" = "301 $url/achievements"
+curl -fsS --max-time 5 -D "$temp/headers" "$url/collection/v1/social/16-3.jpg" -o "$temp/piece.jpg"
+grep -Fiq 'Content-Type: image/jpeg' "$temp/headers"
+cmp "$temp/piece.jpg" "$root/client/dist/collection/v1/social/16-3.jpg"
+for shell in spa-shell.html spa-shell.en.html; do
+  test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/$shell")" = 404
+done
+echo 'OK: Nginx serves public SEO and private noindex metadata in RU/EN, the PNG as a direct 200, and no direct SPA-shell URLs.'

@@ -26,7 +26,10 @@ export type IconName =
   | 'chevron-up'
   | 'chevron-down'
   | 'message-square'
+  | 'message-text'
+  | 'pencil'
   | 'book-open'
+  | 'share'
   | 'external'
   | 'download'
   | 'refresh'
@@ -85,11 +88,14 @@ export const ICON_PATHS: Record<IconName, string[]> = {
   'chevron-right': ['M9 18l6-6-6-6'],
   'chevron-up': ['M18 15l-6-6-6 6'],
   'chevron-down': ['M6 9l6 6 6-6'],
+  'message-text': ['M20.5 14a4 4 0 0 1-4 4H9L4 21v-5A4 4 0 0 1 3 13V7a4 4 0 0 1 4-4h9.5a4 4 0 0 1 4 4z', 'M7.5 8.5h9M7.5 12.5h6'],
+  pencil: ['M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1z', 'm14 6 4 4'],
   'message-square': ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
   'book-open': [
     'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z',
     'M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z',
   ],
+  share: ['M12 15V3m-5 5 5-5 5 5', 'M5 11H4a1 1 0 0 0-1 1v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a1 1 0 0 0-1-1h-1'],
   external: ['M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6', 'M15 3h6v6', 'M10 14 21 3'],
   download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
   refresh: ['M23 4v6h-6', 'M20.5 15a9 9 0 1 1-2.1-9.4L23 10'],

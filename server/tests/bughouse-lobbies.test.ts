@@ -16,7 +16,7 @@ describe('Bughouse quick tables', () => {
       { uid: 101, username: 'bot_b', rating: 1300, isBot: true, team: 2, seat: 2 },
     ];
     const createGame = vi.fn().mockResolvedValue(90);
-    (manager as any).games = { createGame, gameRoom: () => 'game:90', getActive: () => undefined };
+    (manager as any).games = { activeGameOf: () => null, createGame, gameRoom: () => 'game:90', getActive: () => undefined };
     const result = await manager.rematch(1, players, { gameId: 89, mode: 'bughouse', timeControl: { kind: 'none', baseMin: 0, incSec: 0 } });
     const lobby = manager.getById(result!.lobbyId)!;
     expect(lobby.autoCountdown).toBeNull();
@@ -44,7 +44,7 @@ describe('Bughouse quick tables', () => {
     manager.join(lobby, { uid: 1, username: 'human', rating: 1200 });
     let release!: (id: number) => void;
     const createGame = vi.fn(() => new Promise<number>(r => { release = r; }));
-    (manager as any).games = { createGame, gameRoom: () => 'game:99', getActive: () => undefined };
+    (manager as any).games = { activeGameOf: () => null, createGame, gameRoom: () => 'game:99', getActive: () => undefined };
     const first = manager.start(lobby.id, 1);
     expect((await manager.start(lobby.id, 1)).ok).toBe(false);
     release(99); expect((await first).ok).toBe(true);
@@ -68,7 +68,7 @@ describe('Bughouse quick tables', () => {
     expect([...lobby.members.values()].filter(m => !m.isBot)).toHaveLength(count);
     expect(lobby.autoCountdown).toBe(10);
     const createGame = vi.fn().mockResolvedValue(55);
-    (manager as any).games = { createGame, gameRoom: () => 'game:55', getActive: () => undefined };
+    (manager as any).games = { activeGameOf: () => null, createGame, gameRoom: () => 'game:55', getActive: () => undefined };
     expect(await manager.start(lobby.id, 1)).toEqual({ ok: true, gameId: 55 });
     await manager.ensureAutoLobby();
     expect(manager.publicList().filter(l => l.mode === 'bughouse')).toHaveLength(1);

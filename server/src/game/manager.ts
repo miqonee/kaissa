@@ -30,6 +30,8 @@ import {
   SEAT_COLORS,
   type DropPieceType,
 } from 'shared';
+import { collect } from '../collection/service.js';
+import { prepareGuestOffer } from '../collection/guest.js';
 import { loadPlayerRatings, ratingKind, saveGameResult } from '../ratings/service.js';
 import { prisma } from '../prisma.js';
 import { captureGeographyStart } from '../geo/geography.js';
@@ -67,6 +69,8 @@ import { botStatsTracker } from '../ai/botStats.js';
 
 export const PREMOVE_LAG_COMPENSATION_MS = 100;
 export const FIRST_MOVE_TIMEOUT_MS = 30_000;
+const GUEST_PAUSE_MS = 10 * 60 * 60_000;
+const ACCOUNT_PAUSE_MS = 24 * 60 * 60_000;
 
 export interface ParticipantSetup {
   uid: number;
@@ -101,6 +105,7 @@ interface ActiveParticipant {
   ratingAfter: number | null;
   guestRatingBefore?: number;
   guestRatingAfter?: number;
+  claimedDuringMatch?: boolean;
   isGuest?: boolean;
   isBot?: boolean;
   botLevel?: number | null;
@@ -120,10 +125,15 @@ interface ActiveGame {
   startLayout: StartLayout;
   shuffledRank: string | null;
   endBoardIndex?: number;
-  pendingFinish?: { result: GameResult; reason: EndReason; board?: number };
+  pendingFinish?: { result: GameResult; reason: EndReason; board?: number; trigger?: 'resign' };
   instance: number;
   botEpoch: number;
-  pacing?: { board: Board; credits: number; paused: boolean };
+  pacing?: {
+    board: Board;
+    credits: number;
+    solo?: { uid: number; limitMs: number };
+    pauseUntil?: number;
+  };
   id: number;
   mode: GameMode;
   timeControl: TimeControl;
@@ -149,11 +159,21 @@ const TEAM_COLORS_BUGHOUSE: Record<1 | 2, Record<Board, SideColor>> = {
   2: { 0: 'b', 1: 'w' },
 };
 
+function isLiveGame(game: ActiveGame): boolean {
+  return game.status === 'active' && game.pacing?.pauseUntil === undefined &&
+    (game.isDemo === true || (game.analyticsPublic === true && game.participants.some(p => !p.isBot)));
+}
+
 export class GamesManager {
-  renamePlayer(uid: number, username: string): void {
+  onGuestClaimed(uid: number, username: string): void {
     for (const g of this.games.values()) {
       const p = g.participants.find(p => p.uid === uid);
-      if (p) { p.username = username; this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g)); }
+      if (!p) continue;
+      p.username = username;
+      p.claimedDuringMatch = true;
+      // Registration affects future pauses only, not the current deadline or guest-at-start rating.
+      if (g.pacing?.solo?.uid === uid) g.pacing.solo.limitMs = ACCOUNT_PAUSE_MS;
+      this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
     }
   }
   private startingUsers = new Set<number>();
@@ -188,31 +208,58 @@ export class GamesManager {
 
   private botMayMove(g: ActiveGame, board: Board): boolean {
     if (g.pendingFinish) return false;
-    return !g.pacing || (!g.pacing.paused && (board !== g.pacing.board || g.pacing.credits > 0));
+    return !g.pacing || (g.pacing.pauseUntil === undefined && (board !== g.pacing.board || g.pacing.credits > 0));
+  }
+
+  // Called inside the same per-game queue as resume and resignation.
+  private pauseExpired(g: ActiveGame): boolean {
+    return g.pacing?.pauseUntil !== undefined && Date.now() >= g.pacing.pauseUntil;
+  }
+
+  private async expirePause(g: ActiveGame): Promise<void> {
+    // A deleted or already closed row only needs local cleanup. If the write
+    // fails, keep the pause in place and retry on the next sweep.
+    try {
+      await prisma.game.updateMany({
+        where: { id: g.id, status: 'active' },
+        data: { status: 'abandoned', reason: 'abandoned', endedAt: new Date() },
+      });
+    } catch (error) {
+      console.error('[game] Failed to persist pause expiry', g.id, error);
+      return;
+    }
+    await this.abortUnrated(g, 'Срок паузы истёк. Тренировка завершена без изменения рейтинга.', false);
   }
 
   setPaused(gameId: number, uid: number, paused: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
     return this.serialize(gameId, async () => {
       const g = this.games.get(gameId);
-      const humans = g?.participants.filter(p => !p.isBot) ?? [];
-      if (!g || g.status !== 'active' || !g.pacing || humans.length !== 1 || humans[0].uid !== uid) {
+      if (!g || g.status !== 'active' || g.pendingFinish || g.pacing?.solo?.uid !== uid) {
         return { ok: false, error: 'Пауза доступна только единственному игроку в партии с ботами' };
       }
-      if (!paused && g.disconnected.has(uid)) return { ok: false, error: 'Сначала вернитесь в партию' };
-      if (g.pacing.paused !== paused) {
-        g.pacing.paused = paused;
-        g.botEpoch++;
-        this.cancelBotTimers(gameId);
-        this.io?.to(this.gameRoom(gameId)).emit('game:state', this.toGameState(g));
-        if (!paused) this.triggerBotTurn(gameId);
+      if (this.pauseExpired(g)) {
+        await this.expirePause(g);
+        return { ok: false, error: 'Срок паузы истёк' };
       }
+      if (!paused && g.disconnected.has(uid)) return { ok: false, error: 'Сначала вернитесь в партию' };
+      const wasPaused = g.pacing.pauseUntil !== undefined;
+      if (wasPaused === paused) return { ok: true };
+
+      if (paused) g.pacing.pauseUntil = Date.now() + g.pacing.solo.limitMs;
+      else delete g.pacing.pauseUntil;
+      g.botEpoch++;
+      this.cancelBotTimers(gameId);
+      this.io?.to(this.gameRoom(gameId)).emit('game:state', this.toGameState(g));
+      if (paused && g.analyticsPublic) this.io?.to('live').emit('live:hide', { gameId });
+      if (!paused) this.publishLiveGame(g);
+      if (!paused) this.triggerBotTurn(gameId);
       return { ok: true };
     });
   }
 
   pauseForDisconnect(gameId: number, uid: number): void {
     const g = this.games.get(gameId);
-    if (g?.pacing && g.participants.filter(p => !p.isBot).length === 1 && !presence.isOnline(uid)) {
+    if (g?.pacing?.solo?.uid === uid && !presence.isOnline(uid)) {
       void this.setPaused(gameId, uid, true);
     }
   }
@@ -327,6 +374,14 @@ export class GamesManager {
 
   getActive(id: number): ActiveGame | undefined {
     return this.games.get(id);
+  }
+
+  // Recently ended tables can stay in memory for 30 minutes. Reload their
+  // anonymized rosters from the archive on the next watch request.
+  forgetArchivedGames(uid: number): void {
+    for (const [id, game] of this.games) {
+      if (game.status !== 'active' && game.participants.some(p => p.uid === uid)) this.games.delete(id);
+    }
   }
 
   /** Найти активную партию, где uid — действующий участник (не выбывший в FFA) */
@@ -459,11 +514,18 @@ export class GamesManager {
       };
       if (opts.mode === 'bughouse' && noClock && !opts.isDemo && participants.some(p => !p.isBot)) {
         const board = ([0, 1] as Board[]).find(b => participants.filter(p => p.boardIndex === b).every(p => p.isBot));
-        if (board !== undefined) game.pacing = { board, credits: 0, paused: false };
+        if (board !== undefined) {
+          game.pacing = { board, credits: 0 };
+          const players = participants.filter(p => !p.isBot);
+          if (players.length === 1) {
+            const [player] = players;
+            game.pacing.solo = { uid: player.uid, limitMs: player.isGuest ? GUEST_PAUSE_MS : ACCOUNT_PAUSE_MS };
+          }
+        }
       }
       this.cancelBotTimers(game.id);
       this.games.set(game.id, game);
-      this.io?.to('live').emit('live:new', this.liveInfo(game));
+      this.publishLiveGame(game);
       this.triggerBotTurn(game.id);
       return game.id;
     } finally { humans.forEach(uid => this.startingUsers.delete(uid)); }
@@ -578,7 +640,7 @@ export class GamesManager {
     }
 
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-    if (g.status === 'active') this.io?.to('live').emit('live:update', this.liveInfo(g));
+    if (isLiveGame(g)) this.io?.to('live').emit('live:update', this.liveInfo(g));
     if (g.status === 'active' && !g.pendingFinish) {
       this.triggerBotTurn(g.id);
     }
@@ -592,7 +654,10 @@ export class GamesManager {
     for (const p of g.participants) {
       if (p.seat !== undefined) {
         p.score = g.mode === 'double' ? undefined : mc.scoreOf(p.seat);
-        p.outcome = mc.seatStatus(p.seat);
+        const next = mc.seatStatus(p.seat);
+        const changedEligibility = (p.outcome === 'active' || p.outcome === undefined) !== (next === 'active');
+        p.outcome = next;
+        if (!p.isBot && g.status === 'active' && changedEligibility) presence.tableChanged(p.uid);
         p.place = g.mode === 'double' ? undefined : places[p.seat];
       }
     }
@@ -615,7 +680,7 @@ export class GamesManager {
       await this.finish(g, g.mode === 'double' ? mc.teamResult() : 'ffa', (outcome.endReason ?? 'timeout') as EndReason, 0);
     } else {
       this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-      this.io?.to('live').emit('live:update', this.liveInfo(g));
+      if (isLiveGame(g)) this.io?.to('live').emit('live:update', this.liveInfo(g));
       this.triggerBotTurn(g.id);
     }
   }
@@ -640,7 +705,7 @@ export class GamesManager {
     if (g.engine instanceof MultiChess) return { ok: false, error: 'Используйте game:multi-move' };
     const p = g.participants.find((x) => x.uid === uid);
     if (!p) return { ok: false, error: 'Вы не участник' };
-    if (g.pacing?.paused) return { ok: false, error: 'Партия на паузе' };
+    if (g.pacing?.pauseUntil !== undefined) return { ok: false, error: 'Партия на паузе' };
     if (p.isBot && !this.botMayMove(g, data?.boardIndex)) return { ok: false, error: 'Ожидание хода на доске людей' };
 
     if (!data || (data.boardIndex !== 0 && data.boardIndex !== 1) || (g.mode !== 'bughouse' && g.mode !== 'duo-clash' && data.boardIndex !== 0)
@@ -767,7 +832,7 @@ export class GamesManager {
     });
     await this.checkEndAfterMove(g, data.boardIndex as Board);
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-    if (g.status === 'active') this.io?.to('live').emit('live:update', this.liveInfo(g));
+    if (isLiveGame(g)) this.io?.to('live').emit('live:update', this.liveInfo(g));
     if (g.status === 'active' && !g.pendingFinish) {
       this.triggerBotTurn(g.id);
     }
@@ -876,6 +941,8 @@ export class GamesManager {
       }
       if (g.status !== 'active') return;
 
+      if (this.pauseExpired(g)) return this.expirePause(g);
+
       // 30 секунд на первый ход (если ход не сделан, матч отменяется без изменения рейтинга)
       if (!g.isDemo && this.isFirstMovePending(g)) {
         if (now - g.startedAt >= FIRST_MOVE_TIMEOUT_MS) {
@@ -921,7 +988,7 @@ export class GamesManager {
 
   private async resignNow(gameId: number, uid: number, clashBoard?: number): Promise<void> {
     const g = this.games.get(gameId);
-    if (!g || g.status !== 'active') return;
+    if (!g || g.status !== 'active' || g.pendingFinish) return;
     const p = g.participants.find((x) => x.uid === uid);
     if (!p || g.pendingFinish) return;
     if (g.engine instanceof DuoClash) {
@@ -930,6 +997,7 @@ export class GamesManager {
       if (g.engine.resign(uid, clashBoard, now) || flag) await this.publishClash(g);
       return;
     }
+    if (this.pauseExpired(g)) return this.expirePause(g);
     if (g.engine instanceof MultiChess) {
       if (p.seat === undefined || g.engine.seatStatus(p.seat) !== 'active') return;
       const now = Date.now();
@@ -940,7 +1008,7 @@ export class GamesManager {
       this.syncMultiParticipants(g);
       this.systemMessage(g, g.mode === 'double' ? `${p.username} сдался. Команда проиграла` : `${p.username} сдался и выбыл из партии`);
       if (outcome.over) {
-        await this.finish(g, g.mode === 'double' ? g.engine.teamResult() : 'ffa', (outcome.endReason ?? 'resign') as EndReason, 0);
+        await this.finish(g, g.mode === 'double' ? g.engine.teamResult() : 'ffa', (outcome.endReason ?? 'resign') as EndReason, 0, 'resign');
       } else {
         const remainingHumans = g.participants.filter(
           (hp) => !hp.isBot && hp.seat !== undefined && g.engine instanceof MultiChess && g.engine.seatStatus(hp.seat) === 'active' && !g.disconnected.has(hp.uid),
@@ -950,7 +1018,7 @@ export class GamesManager {
           return;
         }
         this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
-        this.io?.to('live').emit('live:update', this.liveInfo(g));
+        if (isLiveGame(g)) this.io?.to('live').emit('live:update', this.liveInfo(g));
         this.triggerBotTurn(g.id);
       }
       return;
@@ -958,10 +1026,10 @@ export class GamesManager {
     await this.finish(g, p.team === 1 ? '0-1' : '1-0', 'resign', p.boardIndex);
   }
 
-  private async finish(g: ActiveGame, result: GameResult, reason: EndReason, board?: number): Promise<void> {
+  private async finish(g: ActiveGame, result: GameResult, reason: EndReason, board?: number, trigger?: 'resign'): Promise<void> {
     if (g.status !== 'active') return;
     if (!g.pendingFinish) {
-      g.pendingFinish = { result, reason, board };
+      g.pendingFinish = { result, reason, board, trigger };
       this.cancelBotTimers(g.id);
       g.clocks = g.clocks.map(c => ({ ...c, ...clockSnapshot(c, Date.now()), active: null }));
       if (g.multiClock) {
@@ -975,9 +1043,15 @@ export class GamesManager {
     result = pending.result; reason = pending.reason;
     if (!g.isDemo) {
       try {
-        const ratings = await saveGameResult(g, result, reason, pending.board, g.engine instanceof DuoClash ? g.engine.snapshot() : undefined);
+        const clash = g.engine instanceof DuoClash ? g.engine.snapshot() : undefined;
+        const settlement = await saveGameResult(g, result, reason, pending.board, pending.trigger, clash);
+        if (!settlement) {
+          g.pendingFinish = undefined;
+          return this.abortUnrated(g, undefined, false);
+        }
+        g.ratingKind = settlement.ratingKind;
         for (const p of g.participants) {
-          const rating = ratings.find(r => r.uid === p.uid);
+          const rating = settlement.ratings.find(r => r.uid === p.uid);
           if (rating) {
             p.ratingBefore = rating.before; p.ratingAfter = rating.after;
             p.guestRatingBefore = rating.guestBefore; p.guestRatingAfter = rating.guestAfter;
@@ -1002,7 +1076,19 @@ export class GamesManager {
       reason,
       participants: g.participants.map(toParticipantInfo),
     });
-    this.io?.to('live').emit('live:end', { gameId: g.id, result });
+    for (const p of g.participants) if (!p.isBot) presence.tableChanged(p.uid);
+    if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:end', { gameId: g.id, result });
+
+    // The committed participation remains pending if the process exits or this fails.
+    // Never delay game:end, rating settlement or a rematch for the collection.
+    if (!g.isDemo) {
+      for (const p of g.participants) {
+        if (p.isBot) continue;
+        // Assign the guest's variant even if they immediately leave or choose a rematch.
+        const pending = p.isGuest && !p.claimedDuringMatch ? prepareGuestOffer(p.uid) : collect(p.uid);
+        void pending.catch(() => console.warn('[collection] Will retry on next read'));
+      }
+    }
 
     setTimeout(() => { if (this.games.get(g.id) === g) this.games.delete(g.id); }, g.isDemo ? 10_000 : 30 * 60_000);
   }
@@ -1096,17 +1182,18 @@ export class GamesManager {
       reason: 'abandoned',
       participants: g.participants.map(toParticipantInfo),
     });
-    this.io?.to('live').emit('live:end', { gameId: g.id, result: '*' });
+    for (const p of g.participants) if (!p.isBot) presence.tableChanged(p.uid);
+    if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:end', { gameId: g.id, result: '*' });
     setTimeout(() => { if (this.games.get(g.id) === g) this.games.delete(g.id); }, g.isDemo ? 10_000 : 60_000);
   }
 
-  async abortUnrated(g: ActiveGame, message?: string): Promise<void> {
+  async abortUnrated(g: ActiveGame, message?: string, persist = true): Promise<void> {
     if (g.pendingFinish) return;
     if (g.status !== 'active') return;
     this.cancelBotTimers(g.id);
     g.status = 'abandoned';
     g.reason = 'abandoned';
-    if (!g.isDemo) {
+    if (persist && !g.isDemo) {
       await prisma.game.update({
         where: { id: g.id },
         data: {
@@ -1126,7 +1213,8 @@ export class GamesManager {
       reason: 'abandoned',
       participants: g.participants.map(toParticipantInfo),
     });
-    this.io?.to('live').emit('live:end', { gameId: g.id, result: '*' });
+    for (const p of g.participants) if (!p.isBot) presence.tableChanged(p.uid);
+    if (g.analyticsPublic || g.isDemo) this.io?.to('live').emit('live:end', { gameId: g.id, result: '*' });
     setTimeout(() => { if (this.games.get(g.id) === g) this.games.delete(g.id); }, g.isDemo ? 10_000 : 30_000);
   }
 
@@ -1199,6 +1287,30 @@ export class GamesManager {
 
   // ---------------- Live ----------------
 
+  hasLivePlayerGame(): boolean {
+    for (const game of this.games.values()) {
+      if (!game.isDemo && isLiveGame(game)) return true;
+    }
+    return false;
+  }
+
+  private publishLiveGame(game: ActiveGame): void {
+    if (!isLiveGame(game)) return;
+    if (game.isDemo) {
+      // A player game may have started while createGame awaited the rosters.
+      if (this.hasLivePlayerGame()) {
+        void this.abortUnrated(game);
+        return;
+      }
+    } else {
+      for (const demo of this.games.values()) {
+        // In-memory demos stop synchronously, including their bot timers.
+        if (demo.isDemo && demo.status === 'active') void this.abortUnrated(demo);
+      }
+    }
+    this.io?.to('live').emit('live:new', this.liveInfo(game));
+  }
+
   liveInfo(g: ActiveGame): LiveGameInfo {
     const fens = g.engine instanceof DuoClash ? g.engine.current().map(b => b.fen) :
       g.engine instanceof MultiChess
@@ -1226,7 +1338,7 @@ export class GamesManager {
 
   liveSnapshot(): LiveGameInfo[] {
     return [...this.games.values()]
-      .filter((g) => g.status === 'active')
+      .filter(isLiveGame)
       .map((g) => this.liveInfo(g));
   }
 
@@ -1353,7 +1465,13 @@ export class GamesManager {
       endBoardIndex: g.endBoardIndex,
       savingResult: Boolean(g.pendingFinish),
       rulesVersion: g.rulesVersion,
-      ...(g.pacing ? { botPacing: { controlledBoard: g.pacing.board, waiting: g.pacing.credits === 0, paused: g.pacing.paused, pauseAllowed: g.participants.filter(p => !p.isBot).length === 1 } } : {}),
+      ...(g.pacing ? { botPacing: {
+        controlledBoard: g.pacing.board,
+        waiting: g.pacing.credits === 0,
+        paused: g.status === 'active' && g.pacing.pauseUntil !== undefined,
+        pauseUntil: g.status === 'active' ? g.pacing.pauseUntil : undefined,
+        pauseAllowed: !!g.pacing.solo,
+      } } : {}),
       ...(g.engine instanceof BughouseGame ? { legalDrops: isBug ? [g.engine.legalDrops(0), g.engine.legalDrops(1)] : [g.engine.legalDrops(0)] } : {}),
       mode: g.mode,
       status: g.status,
@@ -1378,11 +1496,12 @@ export class GamesManager {
   /** Данные игроков для реванша */
   async rematchPlayers(
     gameId: number,
-  ): Promise<{ uid: number; username: string; rating: number; isGuest?: boolean; isBot?: boolean; botLevel?: number | null; team: number; seat: number }[]> {
+  ): Promise<{ uid: number; username: string; rating: number; isGuest?: boolean; isBot?: boolean; botLevel?: number | null; team: number; seat: number }[] | null> {
     const parts = await prisma.gameParticipant.findMany({
       where: { gameId },
       include: { user: { include: { modeRatings: true } }, game: true },
     });
+    if (parts.some(p => p.user.isArchived)) return null;
     return parts.map((p) => ({
       uid: p.userId,
       username: p.user.username,

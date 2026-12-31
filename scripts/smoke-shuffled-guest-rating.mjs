@@ -107,6 +107,18 @@ async function playOneTurnEach(match, count) {
   assert.equal(seen.size, count, 'Each player needs a saved move');
 }
 
+async function collectionFor(player, path) {
+  const guest = path === 'guest';
+  const response = await fetch(new URL('/api/collection/' + path, base), {
+    method: guest ? 'POST' : 'GET',
+    headers: { Cookie: player.cookie, 'X-DuoChess-Player': String(player.user.id), 'Content-Type': 'application/json' },
+    body: guest ? '{}' : undefined,
+    signal: AbortSignal.timeout(8000),
+  });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
 async function endByResign(match, viewer, resignCount) {
   const host = match.sockets[0];
   const gameEnd = wait(host, 'game:end', p => p.gameId === match.id);
@@ -147,6 +159,7 @@ if (process.argv.includes('--archive-socket')) {
       if (mode === 'team') assert.equal(archived.moves[0], 'e4');
       else assert(archived.multi.snapshot.castling.every(r => r.every(r => !r)));
     }
+    assert.equal((await watchSaved(fixture.earlyResignId)).ratingKind, 'early-resign');
     const guest = await watchSaved(fixture.guestId);
     assert.deepEqual(guest.participants.map(p => p.guestRatingAfter).sort((a, b) => b - a), [1216, 1205, 1195, 1184]);
     // The test process restarted; retrieve the same historical snapshot without
@@ -183,6 +196,7 @@ try {
   await playOneTurnEach(normal, 4);
   const normalEnd = await endByResign(normal, viewer, 3);
   assert.equal(normalEnd.game.ratingKind, 'guest');
+  assert.equal(await collectionFor(guests[0], 'guest'), null, 'last-standing after four moves is an early resignation');
   const values = normalEnd.game.participants.map(p => p.guestRatingAfter).sort((a, b) => b - a);
   assert.deepEqual(values, [1216, 1205, 1195, 1184]);
   assert(normalEnd.game.participants.every(p => p.guestRatingBefore === 1200));
@@ -222,13 +236,23 @@ try {
     const archived = await endByResign(match, viewer, mode === 'team' ? 1 : group.length - 1);
     await receipt(match.id, group[0].cookie, 404);
     assert.equal(archived.game.startLayout, 'shuffled');
+    assert.equal(await collectionFor(group[0], 'guest'), null, 'no preview after a short resignation in ' + mode);
     assert.equal(archived.game.shuffledRank, match.state.shuffledRank, 'Ply zero is reproducible from the archived setup');
     assert(archived.moves.length > 0);
     layouts.push({ id: match.id, mode, shuffledRank: match.state.shuffledRank });
     assert(archived.game.participants.every(p => p.guestRatingAfter == null));
     const rematch = await http(`/api/games/${match.id}/rematch`, { cookie: group[0].cookie, body: {} });
     assert(rematch.lobbyId);
-    assert.equal((await http(`/api/lobbies/${rematch.lobbyId}`)).lobby.startLayout, 'shuffled');
+    const rematchPath = `/api/lobbies/${rematch.lobbyId}`;
+    await http(rematchPath, { status: 404 });
+    await http(rematchPath, { cookie: outsider.cookie, status: 404 });
+    assert.equal((await http(rematchPath, { cookie: group[0].cookie })).lobby.startLayout, 'shuffled');
+    // Release the waiting seat before reusing this player in the next game.
+    const playerId = group[0].user.id;
+    const table = await ack(match.sockets[0], 'my-table:get', playerId);
+    assert.equal(table.lobby.id, rematch.lobbyId);
+    const left = await ack(match.sockets[0], 'my-table:action', { type: 'leave', playerId, revision: table.state.revision });
+    assert.equal(left.state.phase, 'none');
     if (mode === 'team') {
       const pgn = await fetch(new URL(`/api/games/${match.id}/pgn`, base), { headers: { Cookie: viewer.cookie } });
       assert.equal(pgn.status, 200);
@@ -256,13 +280,27 @@ try {
   const claimed = await http('/api/auth/claim', { cookie: first.cookie, body: { username: testName + '_saved', password } });
   assert.equal(claimed.user.id, first.user.id);
   assert.equal(claimed.user.isGuest, false);
+  const collection = await collectionFor(claimed, 'me');
+  assert.equal(collection.pieces[0].grade, 0, 'short resignations do not unlock a pawn on registration');
+  assert.equal(collection.moves, 0);
   const privateAfter = await http('/api/users/' + claimed.user.username + '?mode=four-player', { cookie: claimed.cookie });
   assert.equal(privateAfter.guestRating, privateBefore.guestRating);
   assert.equal((await http('/api/users/' + claimed.user.username + '?mode=four-player')).guestRating, undefined);
   const { leaderboard } = await http('/api/users/leaderboard?mode=four-player');
   const promoted = leaderboard.find(p => p.userId === claimed.user.id);
   assert(promoted && !promoted.hasRating && promoted.ratedGames === 0, 'Guest points did not enter official Elo');
-  if (fixturePath) writeFileSync(fixturePath, JSON.stringify({ guestId: normal.id, layouts, returningGuest: { id: normal.id, cookie: returning.cookie, uid: returning.user.id, expected } }), { mode: 0o600 });
+  // The final FFA resignation ends the match via last-standing, not reason=resign.
+  const third = await http('/api/auth/register', { status: 201, body: { username: testName + '_third', password } });
+  const ffa = await start([viewer, claimed, third], 'three-player');
+  assert.equal(ffa.state.ratingKind, 'rated');
+  await playOneTurnEach(ffa, 3);
+  const early = await endByResign(ffa, viewer, 2);
+  assert.equal(early.game.reason, 'last-standing');
+  assert.equal(early.game.ratingKind, 'early-resign');
+  assert.equal(early.ended.ratingKind, 'early-resign');
+  assert(early.game.participants.every(p => p.ratingAfter === p.ratingBefore && p.place != null));
+  console.log('OK: final early FFA resignation keeps last-standing and placements without public Elo');
+  if (fixturePath) writeFileSync(fixturePath, JSON.stringify({ guestId: normal.id, earlyResignId: ffa.id, layouts, returningGuest: { id: normal.id, cookie: returning.cookie, uid: returning.user.id, expected } }), { mode: 0o600 });
   console.log('OK: shuffled 2v2/FFA3/FFA4 across lobby, moves, reconnect, archive and PGN; all-guest standard FFA4 points survive claim without affecting ranked Elo');
 } finally {
   for (const s of sockets) s.disconnect();

@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import GuestReward from '../collection/GuestReward.vue';
+import PrizeNotice from "../collection/PrizeNotice.vue";
+import MyTableGameHost from '../components/MyTableGameHost.vue';
+import RematchAction from '../components/RematchAction.vue';
 import { applyMoveUpdate, applyEndUpdate } from '../game/sync';
 import { createPositionAnalysis } from '../game/positionAnalysis';
-import { ratingLabel } from '../utils/match';
+import { participantName, ratingLabel, resultPlayerName } from '../utils/match';
 import MatchCard from '../components/MatchCard.vue';
 import GuestNotice from '../components/GuestNotice.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue';
@@ -50,11 +54,12 @@ const settings = useSettingsStore();
 const { gameRoot, boardsRoot, compactLayout } = useGameLayout();
 const socket = getSocket();
 const connection = useConnectionStore();
-const canViewArchive = computed(() => !!auth.user && !auth.user.isGuest);
 const archiveLogin = computed(() => ({ path: '/login', query: { redirect: '/history', ...(auth.user?.isGuest ? { claim: '1' } : {}) } }));
 const gameId = Number(route.params.id);
 
 const state = ref<GameState | null>(null);
+const stoppedDemo = computed(() => gameId < 0 && state.value?.status === 'abandoned');
+const canViewArchive = computed(() => !stoppedDemo.value && !!auth.user && !auth.user.isGuest);
 const drawerChat = computed(() => compactLayout.value || state.value?.mode === 'bughouse');
 
 const pageTitle = computed(() => {
@@ -62,8 +67,8 @@ const pageTitle = computed(() => {
   const isEn = i18n.locale === 'en';
   if (!state.value) return `${isEn ? 'Match' : 'Партия'} #${id} | ${i18n.t.nav.brand}`;
   const mode = modeLabel(state.value.mode, i18n.locale);
-  const t1 = state.value.participants.filter((p) => p.team === 1).map((p) => p.username).join(' / ');
-  const t2 = state.value.participants.filter((p) => p.team === 2).map((p) => p.username).join(' / ');
+  const t1 = state.value.participants.filter((p) => p.team === 1).map((p) => participantName(p, isEn)).join(' / ');
+  const t2 = state.value.participants.filter((p) => p.team === 2).map((p) => participantName(p, isEn)).join(' / ');
   if (t1 && t2) {
     return `${isEn ? 'Match' : 'Партия'} #${id} (${mode}): ${t1} vs ${t2} | ${i18n.t.nav.brand}`;
   }
@@ -78,8 +83,8 @@ const pageOgDescription = computed(() => {
   }
   const mode = modeLabel(state.value.mode, i18n.locale);
   const tc = timeControlLabel(state.value.timeControl);
-  const t1 = state.value.participants.filter((p) => p.team === 1).map((p) => p.username).join(' / ') || (isEn ? 'Team 1' : 'Команда 1');
-  const t2 = state.value.participants.filter((p) => p.team === 2).map((p) => p.username).join(' / ') || (isEn ? 'Team 2' : 'Команда 2');
+  const t1 = state.value.participants.filter((p) => p.team === 1).map((p) => participantName(p, isEn)).join(' / ') || (isEn ? 'Team 1' : 'Команда 1');
+  const t2 = state.value.participants.filter((p) => p.team === 2).map((p) => participantName(p, isEn)).join(' / ') || (isEn ? 'Team 2' : 'Команда 2');
   const statusText =
     state.value.status === 'active'
       ? (isEn ? 'Game in progress' : 'Партия в игре')
@@ -97,7 +102,6 @@ usePageSeo({
   ogTitle: pageTitle,
   ogDescription: pageOgDescription,
   canonical: computed(() => `/game/${route.params.id}`),
-  ogImage: 'https://duochess.ru/og-image.png',
   twitterCard: 'summary_large_image',
 });
 const error = ref('');
@@ -142,6 +146,23 @@ const mobileTeamPremove = computed(() => mobileTeamTurn.value === 'opponent' &&
   !!state.value?.turnSlots && canPremoveOn(0));
 
 const pauseBusy = ref(false);
+const pauseDeadline = computed(() => {
+  const until = state.value?.botPacing?.pauseUntil;
+  if (until === undefined || !state.value?.moveNumber) return '';
+  return new Date(until).toLocaleString(i18n.locale === 'en' ? 'en-GB' : 'ru-RU', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
+});
+const pauseMessage = computed(() => {
+  const en = i18n.locale === 'en';
+  if (!state.value?.moveNumber) return en
+    ? 'Both boards are paused. The first-move timer is still running.'
+    : 'Обе доски на паузе. Время на первый ход продолжает идти.';
+  if (!pauseDeadline.value) return en ? 'Both boards are paused.' : 'Обе доски на паузе.';
+  return en
+    ? `Resume before ${pauseDeadline.value} or the game will end without affecting ratings.`
+    : `Если не продолжить до ${pauseDeadline.value}, тренировка завершится без изменения рейтинга.`;
+});
 async function toggleGamePause(): Promise<void> {
   if (!state.value?.botPacing || pauseBusy.value) return;
   pauseBusy.value = true;
@@ -154,7 +175,10 @@ function boardStatus(board: 0 | 1): string {
   const st = state.value;
   if (!st || st.status !== 'active') return '';
   const en = i18n.locale === 'en';
-  if (st.botPacing?.paused) return en ? 'Paused' : 'Партия на паузе';
+  if (st.botPacing?.paused) {
+    if (board === myBoard.value && pauseDeadline.value) return en ? `Paused until ${pauseDeadline.value}` : `Пауза до ${pauseDeadline.value}`;
+    return en ? 'Paused' : 'Партия на паузе';
+  }
   if (st.botPacing?.controlledBoard === board && st.botPacing.waiting) return en ? 'Waiting for a move on your board' : 'Ожидает хода на вашей доске';
   if (myTurnOn(board)) return en ? 'Your turn' : 'Ваш ход';
   const player = st.participants.find(p => p.userId === st.turnUserIds[board]);
@@ -208,6 +232,18 @@ watch(() => state.value, (st) => {
 });
 const promoDialog = ref<{ board: 0 | 1; from: string; to: string } | null>(null);
 const showResult = ref(false);
+const resultsTrigger = ref<HTMLButtonElement | null>(null);
+const resultsClose = ref<HTMLButtonElement | null>(null);
+
+function reopenResults(): void {
+  showResult.value = true;
+  void nextTick(() => resultsClose.value?.focus());
+}
+
+function closeResults(): void {
+  showResult.value = false;
+  void nextTick(() => resultsTrigger.value?.focus());
+}
 const showReplay = ref(false);
 const disconnected = ref<{ userId: number; username: string }[]>([]);
 
@@ -435,7 +471,7 @@ function roleOf(p: GameParticipantInfo): PlayerRole {
 // Отображаемое имя: у ботов технический username (bot_xxx) не показываем —
 // только «Бот · badge», полный стиль виден при наведении на бейдж.
 function displayName(p: GameParticipantInfo): string {
-  if (!p.isBot) return p.username;
+  if (!p.isBot) return participantName(p, i18n.locale === 'en');
   const perso = getBotPersonality(p.username);
   const badge = (i18n.locale === 'en' && perso?.badgeEn) || perso?.badge;
   const botWord = i18n.locale === 'en' ? 'Bot' : 'Бот';
@@ -581,7 +617,13 @@ function scrollChat(): void { void chatPanel.value?.scrollToEnd(); }
 let offResync: (() => void) | null = null;
 let watchRetryTimer: number | undefined;
 
+// Demo IDs are reused. The next match in this slot has its own spectators.
+watch(stoppedDemo, stopped => {
+  if (stopped) socket.emit('game:leave', gameId);
+});
+
 function requestWatch(retries: number = 3): void {
+  if (stoppedDemo.value) return;
   socket.emit('game:watch', gameId);
   if (retries > 0 && !state.value) {
     clearTimeout(watchRetryTimer);
@@ -671,6 +713,7 @@ onMounted(() => {
       void auth.check();
       showResult.value = true;
     }
+    if (stoppedDemo.value) return;
     const myTeam = myParticipant.value?.team;
     const won = myTeam ? (payload.result === '1-0' && myTeam === 1) || (payload.result === '0-1' && myTeam === 2) : true;
     playGameEndSound(won);
@@ -688,11 +731,6 @@ onMounted(() => {
   socket.on('game:players-left', (payload) => {
     if (payload.gameId !== gameId) return;
     disconnected.value = payload.left;
-  });
-
-  socket.on('game:rematch', (payload) => {
-    if (payload.gameId !== gameId || !isParticipant.value) return;
-    rematchInvite.value = payload.lobbyId;
   });
 
   socket.on('game:next', (payload) => {
@@ -735,27 +773,12 @@ onBeforeUnmount(() => {
   socket.off('game:end');
   socket.off('game:chat');
   socket.off('game:players-left');
-  socket.off('game:rematch');
   socket.off('game:next');
 });
 
 // ---------- Реванш и Анализ Lichess ----------
 
-const rematchBusy = ref(false);
-const rematchInvite = ref<string | null>(null);
 const lichessBusy = ref(false);
-
-async function rematch(): Promise<void> {
-  rematchBusy.value = true;
-  try {
-    const res = await api.post<{ lobbyId: string }>(`/api/games/${gameId}/rematch`, {});
-    router.push(`/lobby/${res.lobbyId}`);
-  } catch (e: any) {
-    error.value = e.message || 'Ошибка создания реванша';
-  } finally {
-    rematchBusy.value = false;
-  }
-}
 
 async function analyzeOnLichess(boardIdx: number = 0) {
   lichessBusy.value = true;
@@ -810,7 +833,11 @@ function resultHeadline(): string {
   if (s.result === '*' || s.result === '1/2-1/2') return isEn ? `Draw (${reason || 'by rules'})` : `Ничья (${reason || 'по правилам'})`;
   const winnerTeam = s.result === '1-0' ? 1 : (s.result === '0-1' ? 2 : null);
   if (!winnerTeam) return reason ? (isEn ? `Game over (${reason})` : `Партия завершена (${reason})`) : (isEn ? 'Game over' : 'Партия завершена');
-  const winners = s.participants.filter((p) => p.team === winnerTeam).map((p) => p.username);
+  if (s.mode === 'crazyhouse') {
+    const win = winnerTeam === 1 ? (isEn ? 'White won' : 'Победа белых') : (isEn ? 'Black won' : 'Победа чёрных');
+    return reason ? `${win} · ${reason}` : win;
+  }
+  const winners = s.participants.filter((p) => p.team === winnerTeam).map((p) => resultPlayerName(p, s.participants, isEn));
   const sideColor = s.mode === 'bughouse' ? (isEn ? `Team ${winnerTeam}` : `Команда ${winnerTeam}`) : winnerTeam === 1 ? (isEn ? 'White' : 'Белые') : (isEn ? 'Black' : 'Чёрные');
   const reasonSuffix = reason ? ` (${reason})` : '';
   const prefix = isEn ? 'Victory' : 'Победа';
@@ -824,11 +851,6 @@ function resultHeadline(): string {
       <p v-if="error">{{ error }}</p>
       <p v-if="disconnected.length">{{ i18n.locale === 'en' ? 'Disconnected:' : 'Отключились:' }} {{ disconnected.map(player => player.username).join(', ') }}</p>
     </div>
-    <aside v-if="rematchInvite" class="panel rematch-invite" role="status">
-      <span>{{ i18n.locale === 'en' ? 'Your opponents are inviting you to a rematch.' : 'Участники приглашают вас на реванш.' }}</span>
-      <router-link class="button primary small" :to="`/lobby/${rematchInvite}`">{{ i18n.locale === 'en' ? 'Join' : 'Присоединиться' }}</router-link>
-      <button class="small ghost" @click="rematchInvite = null">{{ i18n.locale === 'en' ? 'Dismiss' : 'Не сейчас' }}</button>
-    </aside>
 
 
     <component
@@ -858,7 +880,7 @@ function resultHeadline(): string {
       </aside>
       <p v-if="state.botPacing && state.status === 'active'" class="pacing-explanation" role="status">
         {{ state.botPacing.paused
-          ? (i18n.locale === 'en' ? 'Both boards are paused. Press Resume when ready.' : 'Обе доски на паузе. Нажмите «Продолжить», когда будете готовы.')
+          ? pauseMessage
           : (i18n.locale === 'en' ? 'The bots on the other board move in step with your board. Take your time.' : 'Боты на соседней доске ходят вслед за вашей доской. Можно спокойно подумать.') }}
       </p>
       <aside v-if="isCrazyhouse(state.mode) && isParticipant && state.status === 'active' && !crazyHintSeen" class="panel bughouse-help">
@@ -884,7 +906,7 @@ function resultHeadline(): string {
                 :class="[roleOf(teamModeSides.top.players[0]), { 'active-turn': isPlayerTurn(teamModeSides.top.players[0].userId) }]"
               >
                 <span v-if="state.mode !== 'crazyhouse' && !teamModeSides.top.players[0].isBot" class="slot-num mono">1</span>
-                <span v-if="!teamModeSides.top.players[0].isBot" class="member-name" :title="teamModeSides.top.players[0].username">{{ teamModeSides.top.players[0].username }}</span>
+                <span v-if="!teamModeSides.top.players[0].isBot" class="member-name" :title="displayName(teamModeSides.top.players[0])">{{ displayName(teamModeSides.top.players[0]) }}</span>
                 <BotHoverCard
                   v-if="teamModeSides.top.players[0].isBot"
                   :username="teamModeSides.top.players[0].username"
@@ -919,7 +941,7 @@ function resultHeadline(): string {
                 :class="[roleOf(teamModeSides.top.players[1]), { 'active-turn': isPlayerTurn(teamModeSides.top.players[1].userId) }]"
               >
                 <span v-if="!teamModeSides.top.players[1].isBot" class="slot-num mono">2</span>
-                <span v-if="!teamModeSides.top.players[1].isBot" class="member-name" :title="teamModeSides.top.players[1].username">{{ teamModeSides.top.players[1].username }}</span>
+                <span v-if="!teamModeSides.top.players[1].isBot" class="member-name" :title="displayName(teamModeSides.top.players[1])">{{ displayName(teamModeSides.top.players[1]) }}</span>
                 <BotHoverCard
                   v-if="teamModeSides.top.players[1].isBot"
                   :username="teamModeSides.top.players[1].username"
@@ -1017,7 +1039,7 @@ function resultHeadline(): string {
                 :class="[roleOf(teamModeSides.bottom.players[0]), { 'active-turn': isPlayerTurn(teamModeSides.bottom.players[0].userId) }]"
               >
                 <span v-if="state.mode !== 'crazyhouse' && !teamModeSides.bottom.players[0].isBot" class="slot-num mono">1</span>
-                <span v-if="!teamModeSides.bottom.players[0].isBot" class="member-name" :title="teamModeSides.bottom.players[0].username">{{ teamModeSides.bottom.players[0].username }}</span>
+                <span v-if="!teamModeSides.bottom.players[0].isBot" class="member-name" :title="displayName(teamModeSides.bottom.players[0])">{{ displayName(teamModeSides.bottom.players[0]) }}</span>
                 <BotHoverCard
                   v-if="teamModeSides.bottom.players[0].isBot"
                   :username="teamModeSides.bottom.players[0].username"
@@ -1052,7 +1074,7 @@ function resultHeadline(): string {
                 :class="[roleOf(teamModeSides.bottom.players[1]), { 'active-turn': isPlayerTurn(teamModeSides.bottom.players[1].userId) }]"
               >
                 <span v-if="!teamModeSides.bottom.players[1].isBot" class="slot-num mono">2</span>
-                <span v-if="!teamModeSides.bottom.players[1].isBot" class="member-name" :title="teamModeSides.bottom.players[1].username">{{ teamModeSides.bottom.players[1].username }}</span>
+                <span v-if="!teamModeSides.bottom.players[1].isBot" class="member-name" :title="displayName(teamModeSides.bottom.players[1])">{{ displayName(teamModeSides.bottom.players[1]) }}</span>
                 <BotHoverCard
                   v-if="teamModeSides.bottom.players[1].isBot"
                   :username="teamModeSides.bottom.players[1].username"
@@ -1169,6 +1191,11 @@ function resultHeadline(): string {
       </div>
 
       <div class="game-topbar-actions">
+        <MyTableGameHost />
+        <button v-if="state.status !== 'active'" ref="resultsTrigger" type="button" class="small ghost" aria-haspopup="dialog"
+          @click="reopenResults">
+          {{ i18n.locale === 'en' ? 'Standings' : 'Итоги' }}
+        </button>
         <button v-if="canViewArchive && state.status !== 'active'" class="small" @click="showReplay = true">
           <AppIcon name="play" :size="13" /> {{ i18n.locale === 'en' ? 'Replay Game' : 'Смотреть партию' }}
         </button>
@@ -1383,26 +1410,33 @@ function resultHeadline(): string {
     </div>
 
     <!-- Модальное окно завершения партии -->
-    <div v-if="showResult && state.status !== 'active'" class="modal-backdrop" @click.self="showResult = false">
-      <div class="modal result-modal">
+    <div v-if="showResult && state.status !== 'active'" class="modal-backdrop" @click.self="closeResults">
+      <div class="modal result-modal" role="dialog" aria-labelledby="classic-results-title" @keydown.esc.stop.prevent="closeResults">
         <div class="modal-head">
-          <h2>Партия завершена</h2>
-          <button class="modal-close" aria-label="Закрыть" @click="showResult = false">
+          <h2 id="classic-results-title">{{ i18n.locale === 'en' ? 'Game finished' : 'Партия завершена' }}</h2>
+          <button ref="resultsClose" class="modal-close" type="button" :aria-label="i18n.locale === 'en' ? 'Close' : 'Закрыть'" @click="closeResults">
             <AppIcon name="close" :size="18" />
           </button>
         </div>
 
-        <div class="modal-body">
+        <div v-if="stoppedDemo" class="modal-body">
+          <p>{{ i18n.locale === 'en' ? 'The bot demo stopped because a public game is live.' : 'Демонстрация ботов остановлена. На главной можно посмотреть партию с игроками.' }}</p>
+        </div>
+        <div v-else class="modal-body">
           <div class="headline-box">
             <h3>{{ resultHeadline() }}</h3>
             <p v-if="gameId < 0 && !isParticipant" class="dim next-game-hint">{{ i18n.locale === 'en' ? 'Next auto-game starts automatically…' : 'Следующая автопартия начнётся автоматически…' }}</p>
           </div>
 
+          <PrizeNotice v-if="isParticipant && state.status === 'finished' && !auth.user?.isGuest"
+            place="result" :game-id="state.gameId" :analytics-public="state.analyticsPublic" />
           <MatchCard :game="{ ...state, id: state.gameId, startedAt: new Date(state.startedAt).toISOString(), endedAt: null }" :viewer-id="auth.user?.id" compact />
-          <GuestNotice v-if="auth.user?.isGuest && isParticipant" />
-          <router-link v-else-if="!canViewArchive" class="button" :to="archiveLogin">{{ i18n.locale === 'en' ? 'Sign in or save account to view replays' : 'Войдите или сохраните аккаунт для просмотра архива' }}</router-link>
+          <GuestReward v-if="auth.user?.isGuest && isParticipant && state.status === 'finished'" place="result" :game-id="gameId">
+            <GuestNotice compact />
+          </GuestReward>
+          <router-link v-if="!canViewArchive && !(auth.user?.isGuest && isParticipant && state.status === 'finished')" class="button" :to="archiveLogin">{{ i18n.locale === 'en' ? 'Sign in or save account to view replays' : 'Войдите или сохраните аккаунт для просмотра архива' }}</router-link>
           <!-- Блок анализа партии -->
-          <div v-else class="analysis-box">
+          <div v-if="canViewArchive" class="analysis-box">
             <div class="analysis-text">
               <h4>{{ i18n.locale === 'en' ? 'Game Analysis' : 'Анализ партии' }}</h4>
               <p class="dim small-hint">
@@ -1431,11 +1465,7 @@ function resultHeadline(): string {
         </div>
 
         <div class="modal-foot">
-          <router-link v-if="rematchInvite && isParticipant" class="button primary" :to="`/lobby/${rematchInvite}`">{{ i18n.locale === 'en' ? 'Accept rematch invitation' : 'Принять приглашение на реванш' }}</router-link>
-          <button v-else-if="isParticipant" class="primary big" :disabled="rematchBusy" @click="rematch">
-            <AppIcon name="rematch" :size="16" />
-            {{ rematchBusy ? (i18n.locale === 'en' ? 'Creating…' : 'Создаём…') : i18n.t.game.rematchBtn }}
-          </button>
+          <RematchAction v-if="isParticipant && !state?.participants.some(p => p.isArchived)" :game-id="gameId" />
           <router-link to="/" class="button ghost">
             {{ i18n.t.game.backToLobby }}
           </router-link>

@@ -64,6 +64,7 @@ onBeforeUnmount(() => {
             <router-link :to="i18n.localizedPage('/play/shuffled-chess')" class="footer-link">{{ i18n.locale === 'en' ? 'Shuffled chess' : 'Случайная расстановка' }}</router-link>
           </div>
         </details>
+        <router-link :to="i18n.localizedPage('/achievements')" class="footer-link">{{ i18n.locale === 'en' ? 'Achievements' : 'Достижения' }}</router-link>
         <router-link :to="i18n.localizedPage('/about')" class="footer-link">{{ i18n.t.footer.about }}</router-link>
         <a
           class="footer-link repository-link repository-link--icon"
@@ -150,7 +151,7 @@ details[open] .chevron { transform:rotate(180deg); }
 @media (max-width:680px) {
   .app-footer { padding-block:10px 6px; }
   .footer-bottom-inner { flex-direction:column; align-items:stretch; gap:6px; }
-  .footer-bottom-nav { justify-content:space-between; }
+  .footer-bottom-nav { justify-content:space-between; gap:4px; }
   .rules-links { left:0; right:auto; }
 }
 </style>

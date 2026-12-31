@@ -15,7 +15,6 @@ export const useI18nStore = defineStore('i18n', () => {
       const searchParams = new URLSearchParams(window.location.search);
       const urlLang = searchParams.get('lang')?.toLowerCase();
       if (urlLang === 'en' || urlLang === 'ru') {
-        localStorage.setItem('kaissa_lang', urlLang);
         return urlLang;
       }
     } catch {}
@@ -31,8 +30,8 @@ export const useI18nStore = defineStore('i18n', () => {
   function setLocale(newLocale: Locale, updateUrl = true): void {
     locale.value = newLocale;
     if (typeof window !== 'undefined') {
-      localStorage.setItem('kaissa_lang', newLocale);
       document.documentElement.setAttribute('lang', newLocale);
+      try { localStorage.setItem('kaissa_lang', newLocale); } catch { /* The URL still selects the language. */ }
 
       if (updateUrl && window.history?.replaceState) {
         try {
@@ -54,6 +53,20 @@ export const useI18nStore = defineStore('i18n', () => {
     return { path, query: locale.value === 'en' ? { lang: 'en' } : {} };
   }
 
+  function localizedDestination(path: string): string {
+    const base = window.location.origin;
+    let url = new URL('/', base);
+    if (path.startsWith('/') && !path.startsWith('//')) {
+      try {
+        const candidate = new URL(path, base);
+        if (candidate.origin === base) url = candidate;
+      } catch { /* The home page is the safe default. */ }
+    }
+    if (locale.value === 'en') url.searchParams.set('lang', 'en');
+    else url.searchParams.delete('lang');
+    return url.pathname + url.search + url.hash;
+  }
+
   function toggle(): void {
     setLocale(locale.value === 'ru' ? 'en' : 'ru');
   }
@@ -67,6 +80,7 @@ export const useI18nStore = defineStore('i18n', () => {
     t,
     setLocale,
     localizedPage,
+    localizedDestination,
     toggle,
     init,
   };

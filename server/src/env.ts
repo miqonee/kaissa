@@ -12,6 +12,7 @@ export const env = {
   geoLocalDatabase: process.env.GEO_LOCAL_DATABASE || '',
   geoLocalEdgeSecret: process.env.GEO_LOCAL_EDGE_SECRET || '',
   geoEdgeSecret: process.env.GEO_EDGE_SECRET || '',
+  guestPiecePercent: Math.min(100, Math.max(0, Number(process.env.GUEST_PIECE_PERCENT || 100))),
   demoEnabled: process.env.DEMO_ENABLED === 'true' || (process.env.DEMO_ENABLED !== 'false' && process.env.NODE_ENV !== 'test'),
   port: parseInt(process.env.PORT || '4000', 10),
   databaseUrl: process.env.DATABASE_URL || 'postgresql://kaissa:kaissa@localhost:5432/kaissa?schema=public',

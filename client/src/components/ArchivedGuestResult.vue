@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import type { GuestMatchReceipt } from 'shared';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
+import GuestReward from '../collection/GuestReward.vue';
 import GuestNotice from './GuestNotice.vue';
 import GameReplayModal from './GameReplayModal.vue';
 
@@ -27,7 +28,9 @@ const showReplay = ref(false);
         <dd class="guest-result__rating">{{ result.before }} → {{ result.after }} <small>({{ change > 0 ? '+' : '' }}{{ change }})</small></dd>
       </div>
     </dl>
-    <GuestNotice v-if="auth.user?.isGuest" save-guest-rating />
+    <GuestReward v-if="auth.user?.isGuest" place="result" :game-id="result.gameId" save-guest-rating>
+      <GuestNotice save-guest-rating />
+    </GuestReward>
     <div class="guest-result__actions">
       <button v-if="auth.user && !auth.user.isGuest" @click="showReplay = true">{{ en ? 'Watch replay' : 'Смотреть повтор' }}</button>
       <router-link to="/" class="button ghost">{{ en ? 'To lobby' : 'К столам' }}</router-link>

@@ -83,8 +83,8 @@ describe('Read-only admin views', () => {
     });
     expect(db.$queryRaw.mock.calls[0][0].values).toHaveLength(1);
     expect(db.game.findMany.mock.calls[0][0].take).toBe(200);
-    expect(db.user.groupBy).toHaveBeenCalledWith({ by: ['isBot', 'isGuest'], _count: { _all: true } });
-    expect(db.user.count).toHaveBeenCalledWith({ where: { isBot: false, id: { in: [2, 5] } } });
+    expect(db.user.groupBy).toHaveBeenCalledWith({ by: ['isBot', 'isGuest'], where: { isArchived: false }, _count: { _all: true } });
+    expect(db.user.count).toHaveBeenCalledWith({ where: { isBot: false, isArchived: false, id: { in: [2, 5] } } });
     expect(db.gameParticipant.findMany).not.toHaveBeenCalled();
     expect(db.user.findMany).not.toHaveBeenCalled();
   });
@@ -140,7 +140,7 @@ describe('Read-only admin views', () => {
       users: [{ id: 2, isGuest: true, isAdmin: false, online: true, activeGameId: 155, games: 3, lastSeenAt: new Date(1000).toISOString() }],
     });
     const query = db.user.findMany.mock.calls[0][0];
-    expect(query).toMatchObject({ skip: 10, take: 10, where: { isBot: false, isGuest: true, id: { in: [2] } } });
+    expect(query).toMatchObject({ skip: 10, take: 10, where: { isBot: false, isArchived: false, isGuest: true, id: { in: [2] } } });
     expect(query.select.passwordHash).toBeUndefined();
     expect(query.select.sessionVersion).toBeUndefined();
     expect(db.user.count).toHaveBeenCalledWith({ where: query.where });
@@ -187,7 +187,7 @@ describe('Read-only admin views', () => {
     expect(db.$queryRaw).not.toHaveBeenCalled();
   });
   it('filters games and reports runtime diagnostics without serializing or mutating state', async () => {
-    const active = { status: 'active', pacing: { paused: true, credits: 0 }, disconnected: new Set([5]), pendingFinish: undefined };
+    const active = { status: 'active', pacing: { pauseUntil: 36_000_000, credits: 0 }, disconnected: new Set([5]), pendingFinish: undefined };
     runtime.getActive.mockReturnValue(active);
     db.game.count.mockResolvedValue(1);
     db.game.findMany.mockResolvedValue([{
@@ -205,8 +205,20 @@ describe('Read-only admin views', () => {
     } }] });
     expect(db.game.findMany.mock.calls[0][0]).toMatchObject({ take: 25, skip: 0, where: { status: 'active', mode: 'bughouse', noClock: true } });
     expect(db.game.findMany.mock.calls[0][0].where.OR).toContainEqual({ id: 155 });
-    expect(active.pacing).toEqual({ paused: true, credits: 0 });
+    expect(active.pacing).toEqual({ pauseUntil: 36_000_000, credits: 0 });
     expect([...active.disconnected]).toEqual([5]);
+  });
+  it('flags only settled early resignations, not older results with identical move counts', async () => {
+    const game = {
+      mode: 'team', status: 'finished', result: '1-0', reason: 'resign', baseMin: 0, incSec: 0, noClock: true,
+      startedAt: new Date(0), endedAt: new Date(1), _count: { moves: 0 }, moves: [], participants: [],
+    };
+    db.game.count.mockResolvedValue(2);
+    db.game.findMany.mockResolvedValue([{ ...game, id: 2, ratingKind: 'early-resign' }, { ...game, id: 1, ratingKind: 'rated' }]);
+    expect(await (await get('/games')).json()).toMatchObject({ games: [
+      { id: 2, diagnostics: { warnings: ['early_resign'] } },
+      { id: 1, diagnostics: { warnings: [] } },
+    ] });
   });
   it('reports only complete historical guest awards without returning individual Elo', async () => {
     const players = [1, 2, 3, 4].map(id => ({

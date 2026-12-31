@@ -4,23 +4,18 @@ import { ref } from 'vue';
 export type Theme = 'dark' | 'light';
 
 export const useThemeStore = defineStore('theme', () => {
-  const current = ref<Theme>(
-    (localStorage.getItem('kaissa_theme') as Theme) || 'dark'
-  );
+  // index.html resolves the preference before the first paint.
+  const current = ref<Theme>(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
 
   function applyTheme(t: Theme) {
     current.value = t;
-    localStorage.setItem('kaissa_theme', t);
     document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('kaissa_theme', t); } catch { /* The theme still works for this page. */ }
   }
 
   function toggle() {
     applyTheme(current.value === 'dark' ? 'light' : 'dark');
   }
 
-  function init() {
-    applyTheme(current.value);
-  }
-
-  return { current, toggle, init, applyTheme };
+  return { current, toggle, applyTheme };
 });

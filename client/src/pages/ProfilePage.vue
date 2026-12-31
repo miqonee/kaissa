@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import {
   GAME_MODES,
@@ -12,12 +12,20 @@ import {
 import { api } from "../api/rest";
 import { useAuthStore } from "../stores/auth";
 import { useI18n } from "../stores/i18n";
-import { usePageSeo } from "../composables/useSeo";
+import { BASE_CANONICAL_DOMAIN, usePageSeo } from "../composables/useSeo";
 import { isMuted, toggleSound } from "../audio/sounds";
 import { useSettingsStore, type AnimationMode, type AutoQueenMode } from "../stores/settings";
+import FeedbackLink from "../components/FeedbackLink.vue";
+import AccountEmailPanel from "../components/AccountEmailPanel.vue";
 import ModeTabs from "../components/ModeTabs.vue";
 import MatchCard from "../components/MatchCard.vue";
 import GameReplayModal from "../components/GameReplayModal.vue";
+import { profileCopy } from 'shared/figures';
+import { useCollection } from '../collection/store';
+import { useCabinet } from '../collection/cabinet';
+import ProfileShowcase from '../collection/ProfileShowcase.vue';
+import CabinetDialog from '../collection/CabinetDialog.vue';
+import PrizeNotice from '../collection/PrizeNotice.vue';
 const route = useRoute();
 const auth = useAuthStore();
 const settings = useSettingsStore();
@@ -40,6 +48,20 @@ const mode = ref<GameMode>(
     : "team",
 );
 const profile = ref<ProfilePayload | null>(null);
+const collection = useCollection();
+const shelf = useCabinet(profile);
+const cabinet = ref<InstanceType<typeof CabinetDialog> | null>(null);
+const sharedPiece = computed(() => shelf.value?.pieces.find(
+  p => p.grade > 0 && String(p.id) === route.query.piece,
+));
+let opened = false;
+watch([sharedPiece, () => auth.checking], async ([piece, checking]) => {
+  if (!piece || opened || checking) return;
+  await nextTick();
+  if (!cabinet.value || piece !== sharedPiece.value || opened) return;
+  opened = true;
+  await cabinet.value.open(piece);
+});
 const error = ref("");
 const loading = ref(true);
 const replayId = ref<number | null>(null);
@@ -58,14 +80,36 @@ const totalModeGames = computed(() => totals.value.wins + totals.value.losses + 
 const ratedGames = computed(
   () => stats.value.wins + stats.value.losses + stats.value.draws,
 );
+const completedGames = computed(() => {
+  const player = profile.value?.user;
+  return profile.value?.completedGames ?? (player ? player.wins + player.draws + player.losses : 0);
+});
+const canonical = computed(() => '/players/' + encodeURIComponent(String(route.params.username)));
+const noindex = computed(() => !!error.value || !!profile.value?.user.isGuest || !!profile.value?.user.isBot);
+const seo = computed(() => profileCopy(
+  String(route.params.username),
+  completedGames.value,
+  shelf.value?.pieces ?? [],
+  shelf.value?.pinned ?? [],
+  en.value,
+  sharedPiece.value?.id,
+  profile.value && !noindex.value ? profile.value.completedWins ?? profile.value.user.wins : undefined,
+));
+// Keep the initial server preview intact while the two public requests resolve.
+const initialCanonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href');
 usePageSeo({
-  noindex: computed(() => !!error.value || !!profile.value?.user.isGuest || !!profile.value?.user.isBot),
-  description: computed(() => profile.value ? (en.value ? `Games and ratings of ${profile.value.user.username} in ${modeLabel(mode.value, 'en')}. View both teams, results and replays on Kaissa.` : `Партии и рейтинг ${profile.value.user.username} в режиме ${modeLabel(mode.value)}. Составы команд, результаты и реплеи в клубе Каисса.`) : undefined),
-  title: computed(
-    () =>
-      `${route.params.username} — ${en.value ? "player profile" : "профиль игрока"} | Каисса`,
-  ),
-  canonical: computed(() => `/players/${route.params.username}`),
+  active: () => noindex.value || !!shelf.value ||
+    initialCanonical !== BASE_CANONICAL_DOMAIN + canonical.value + (en.value ? '?lang=en' : ''),
+  noindex,
+  description: () => seo.value.description,
+  title: () => seo.value.title,
+  ogTitle: () => seo.value.ogTitle,
+  ogDescription: () => seo.value.ogDescription,
+  ogImage: () => seo.value.image,
+  ogImageAlt: () => seo.value.alt,
+  profilePiece: computed(() => sharedPiece.value?.id),
+  profileUser: computed(() => profile.value?.user),
+  canonical,
 });
 async function load() {
   const current = ++version;
@@ -97,7 +141,13 @@ const sparkPath = computed(() => {
 </script>
 <template>
   <div class="profile">
-    <header class="panel profile-head">
+    <template v-if="shelf && profile">
+      <PrizeNotice v-if="shelf.mine" place="profile" :open-piece="piece => cabinet?.open(piece)" />
+      <ProfileShowcase :user="profile.user" :record="shelf" @inspect="cabinet?.open($event, 'showcase')" />
+      <CabinetDialog v-if="shelf.pieces.length" ref="cabinet" :key="profile.user.id + '-' + shelf.mine + '-' + i18n.locale" :pieces="shelf.pieces"
+        :pinned="shelf.pinned" :player="profile.user.username" :mine="shelf.mine" :total="shelf.total" @save="collection.savePins" />
+    </template>
+    <header v-else class="panel profile-head">
       <h1>{{ route.params.username }}</h1>
       <span v-if="profile?.user.isGuest" class="badge">{{
         en ? "Guest" : "Гость"
@@ -105,7 +155,13 @@ const sparkPath = computed(() => {
       ><span v-if="profile?.user.isBot" class="badge">{{
         en ? "Bot" : "Бот"
       }}</span>
+      <FeedbackLink v-if="auth.user && !auth.user.isGuest && !auth.user.isBot && auth.user.id === profile?.user.id"
+        :key="auth.user.id" :player-id="auth.user.id" class="profile-feedback" />
     </header>
+    <AccountEmailPanel
+      v-if="auth.user && !auth.user.isGuest && !auth.user.isBot && auth.user.id === profile?.user.id && route.params.username === auth.user.username"
+      :key="auth.user.id" :player-id="auth.user.id"
+    />
     <section class="panel">
       <ModeTabs v-model="mode" />
       <div v-if="loading" class="empty" role="status">
@@ -125,20 +181,12 @@ const sparkPath = computed(() => {
           }}</strong>
           <div>
             <strong>{{ modeLabel(mode, i18n.locale) }} · Elo</strong>
-            <p class="dim">
-              {{
-                profile.user.isGuest || profile.user.isBot
-                  ? en
-                    ? "Not in public rankings"
-                    : "Не участвует в публичном рейтинге"
-                  : stats.carriedRating == null && ratedGames < PROVISIONAL_GAMES
-                    ? en
-                      ? `Preliminary · ${ratedGames}/${PROVISIONAL_GAMES} games`
-                      : `Предварительный · ${ratedGames}/${PROVISIONAL_GAMES} партий`
-                    : en
-                      ? `${totalModeGames} games`
-                      : `${totalModeGames} партий`
-              }}
+            <p v-if="profile.user.isGuest || profile.user.isBot" class="dim">
+              {{ en ? "Not in public rankings" : "Не участвует в публичном рейтинге" }}
+            </p>
+            <p v-else-if="stats.carriedRating == null && ratedGames < PROVISIONAL_GAMES" class="dim">
+              {{ en ? `Preliminary · ${ratedGames}/${PROVISIONAL_GAMES} rated games`
+                    : `Предварительный · ${ratedGames}/${PROVISIONAL_GAMES} рейтинговых партий` }}
             </p>
           </div>
         </div>
@@ -146,7 +194,7 @@ const sparkPath = computed(() => {
           <strong>{{ en ? 'Preliminary guest Elo' : 'Предварительный гостевой Elo' }}: {{ profile.guestRating }}</strong>
           <p class="dim">{{ en ? 'Saved separately from the public ladder.' : 'Сохраняется отдельно от публичного рейтинга.' }}</p>
         </div>
-        <p><strong>{{ en ? 'Total games, all modes' : 'Всего партий во всех режимах' }}: {{ profile.user.wins + profile.user.draws + profile.user.losses }}</strong></p>
+        <p v-if="!shelf?.display.length"><strong>{{ en ? 'Total games, all modes' : 'Всего партий во всех режимах' }}: {{ completedGames }}</strong></p>
         <div class="stat-groups">
           <div><h2>{{ en ? 'Total games in this mode' : 'Всего партий в этом режиме' }}</h2><strong>{{ totalModeGames }}</strong></div>
           <div><h2>{{ en ? 'Wins / Draws / Losses' : 'Победы / Ничьи / Поражения' }}</h2><strong>{{ totals.wins }} / {{ totals.draws }} / {{ totals.losses }}</strong></div>
@@ -154,8 +202,8 @@ const sparkPath = computed(() => {
         <p v-if="mode !== 'duo-clash'" class="dim">
           {{
             en
-              ? "Each rated mode has its own Elo. Your rating carries over from game to game."
-              : "У каждого рейтингового режима свой Elo. Накопленный рейтинг сохраняется и продолжается в следующих партиях."
+              ? "Duo Clash is unrated. Each rated mode has its own Elo."
+              : "Duo Clash не меняет рейтинг. У каждого рейтингового режима свой Elo."
           }}
           <router-link to="/leaderboard">{{
             en ? "How ratings work" : "Как считается рейтинг"
@@ -179,7 +227,7 @@ const sparkPath = computed(() => {
       </div>
     </section>
     <section
-      v-if="auth.user?.id === profile?.user.id"
+      v-if="auth.user && profile && auth.user.id === profile.user.id"
       class="panel profile-settings"
     >
       <div class="settings-row">
@@ -274,6 +322,7 @@ const sparkPath = computed(() => {
   padding: var(--panel-pad);
   flex-wrap: wrap;
 }
+.profile-feedback { margin-inline-start: auto; }
 .profile-head h1 {
   overflow-wrap: anywhere;
 }

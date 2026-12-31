@@ -311,9 +311,7 @@ main.page {
 .topbar .login-header-btn { background: var(--felt); border-color: var(--felt); color: var(--felt-ink); }
 .topbar .login-header-btn:hover { background: var(--felt-2); border-color: var(--felt-2); color: var(--felt-ink); }
 .topbar .logout-btn:hover { color: var(--bad); background: var(--bad-soft); border-color: var(--bad); }
-.topbar .lang-btn { gap: 4px; }
-.lang-opt.active { color: var(--accent); }
-.lang-divider { color: var(--ink-3); }
+.lang-current { color: var(--accent); }
 
 .topbar .me-link { position: relative; color: var(--ink); max-width: 240px; }
 .me-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 140px; }
@@ -341,7 +339,6 @@ main.page {
 @media (max-width: 640px) {
   .topbar-inner { gap: var(--gap-xs); }
   .topbar-right { gap: var(--gap-xxs); }
-  .topbar .lang-btn { padding-inline: var(--gap-xs); }
   .brand { font-size: 19px; }
   .topbar .me-link, .topbar .logout-btn { width: var(--header-control-size); padding: 0; }
   .me-name, .profile-label, .logout-text, .login-full { display: none; }

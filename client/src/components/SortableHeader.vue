@@ -5,7 +5,7 @@ defineEmits<{ sort: [] }>();
 </script>
 
 <template>
-  <th scope="col" :aria-sort="direction || 'none'" :class="{ numeric }">
+  <th scope="col" :aria-sort="direction" :class="{ numeric }">
     <button type="button" class="sort-button" @click="$emit('sort')">
       <span><slot /></span>
       <span class="sort-arrow" aria-hidden="true">{{ direction === 'ascending' ? '↑' : direction === 'descending' ? '↓' : '↕' }}</span>

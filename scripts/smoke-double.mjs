@@ -73,7 +73,10 @@ try {
   ]);
   assert.equal((await ack(clients[2], 'game:multi-move', { gameId, from: 'm7', to: 'm5' })).ok, false);
   const byId = new Map(users.map((user, i) => [user.id, clients[i]]));
-  for (const [from, to] of [['m2', 'm4'], ['m7', 'm5'], ['e2', 'e4'], ['e7', 'e5']]) {
+  for (const [from, to] of [
+    ['m2', 'm4'], ['m7', 'm5'], ['e2', 'e4'], ['e7', 'e5'],
+    ['k2', 'k3'], ['k7', 'k6'], ['c2', 'c3'], ['c7', 'c6'], ['j2', 'j3'], ['j7', 'j6'],
+  ]) {
     const previousPly = state.moveNumber;
     const moved = event(clients[0], 'game:state', update => update.gameId === gameId && update.moveNumber > previousPly);
     assert((await ack(byId.get(state.turnUserIds[0]), 'game:multi-move', { gameId, from, to })).ok);
@@ -86,15 +89,17 @@ try {
   watching = event(clients[0], 'game:state', update => update.gameId === gameId);
   clients[0].emit('game:watch', gameId);
   const reconnected = await watching;
-  assert.equal(reconnected.moveNumber, 4);
+  assert.equal(reconnected.moveNumber, 10);
   assert.equal(reconnected.fens[0], state.fens[0]);
 
   const ended = event(clients[0], 'game:end', update => update.gameId === gameId);
   clients[1].emit('game:resign', gameId);
-  assert.deepEqual(((result) => [result.result, result.reason])(await ended), ['0-1', 'resign']);
+  const rated = await ended;
+  assert.deepEqual([rated.result, rated.reason, rated.ratingKind], ['0-1', 'resign', 'rated']);
+  assert.equal(await db.ratingHistory.count({ where: { gameId } }), 4);
   const archive = await api(`/api/games/${gameId}`, users[0]);
   assert.equal(archive.status, 200);
-  assert.equal(archive.body.moves.length, 4);
+  assert.equal(archive.body.moves.length, 10);
   assert.equal(MultiChess.deserializeBoard(archive.body.moves.at(-1).fenAfter).variant, 'double');
   const pgn = await api(`/api/games/${gameId}/pgn`, users[0]);
   assert.equal(pgn.status, 404);
@@ -106,11 +111,15 @@ try {
     assert.equal(rating.losses, won ? 0 : 1);
   }
 
-  const invite = event(clients[2], 'game:rematch', update => update.gameId === gameId);
+  const invite = event(clients[2], 'rematch:changed', id => id === gameId);
   const rematch = await api(`/api/games/${gameId}/rematch`, users[0], {});
   assert.equal(rematch.status, 200); await invite;
   for (let i = 0; i < 4; i++) {
-    assert((await ack(clients[i], 'lobby:join', rematch.body.lobbyId)).ok);
+    const accepted = await api(`/api/games/${gameId}/rematch`, users[i], {});
+    assert.deepEqual([accepted.status, accepted.body.lobbyId], [200, rematch.body.lobbyId]);
+    assert((await ack(clients[i], 'lobby:observe', rematch.body.lobbyId, users[i].id, 1)).ok);
+    const progress = await api(`/api/games/${gameId}/rematch`, users[i]);
+    assert.deepEqual([progress.body.joined, progress.body.total, progress.body.selfJoined], [i + 1, 4, true]);
     if (i > 0) {
       const ready = event(clients[i], 'lobby:state', update => update.players.find(p => p.userId === users[i].id)?.ready);
       clients[i].emit('lobby:ready', true); await ready;
@@ -123,7 +132,21 @@ try {
   clients[0].emit('game:watch', nextGame);
   assert.deepEqual((await nextState).participants.map(p => [p.userId, p.team, p.seat, p.multiColor]), originalSeats);
   const finished = event(clients[0], 'game:end', update => update.gameId === nextGame);
-  clients[0].emit('game:resign', nextGame); await finished;
+  clients[0].emit('game:resign', nextGame);
+  const early = await finished;
+  assert.equal(early.ratingKind, 'early-resign');
+  assert(early.participants.every(p => p.ratingAfter === p.ratingBefore));
+  assert.equal(await db.ratingHistory.count({ where: { gameId: nextGame } }), 0);
+  const saved = await api(`/api/games/${nextGame}`, users[0]);
+  assert.equal(saved.body.moves.length, 0);
+  assert.equal(saved.body.game.ratingKind, 'early-resign');
+  const board = await api('/api/users/leaderboard?mode=double', users[0]);
+  for (const user of users.slice(0, 4)) {
+    const row = board.body.leaderboard.find(r => r.userId === user.id);
+    assert.deepEqual([row.ratedGames, row.trainingGames, row.totalGames], [1, 1, 2]);
+    assert.equal(row.rating, [users[2].id, users[3].id].includes(user.id) ? 1216 : 1184);
+  }
+  console.log('OK: 10-ply resignation rated, zero-ply rematch preserved but unrated');
   console.log('OK: Double Chess HTTP/Socket.IO — manual teams, four colours, turn order, illegal move, reconnect, shared result, team Elo, archive and rematch seats.');
 } finally {
   for (const socket of sockets) socket.disconnect();

@@ -8,6 +8,7 @@ import GameRoute from '../src/pages/GameRoute.vue';
 import { api, ApiError } from '../src/api/rest';
 import { useAuthStore } from '../src/stores/auth';
 import { useI18n } from '../src/stores/i18n';
+import pages from '../src/content/seo-pages.json';
 
 const events = vi.hoisted(() => new Map<string, (value: GameState) => void>());
 vi.mock('../src/api/socket', () => ({ getSocket: () => ({
@@ -19,7 +20,13 @@ vi.mock('../src/api/rest', async importOriginal => {
   const original = await importOriginal<typeof import('../src/api/rest')>();
   return { ...original, api: { get: vi.fn() } };
 });
-vi.mock('../src/pages/GamePage.vue', () => ({ default: { template: '<p>ordinary match</p>' } }));
+vi.mock('../src/pages/GamePage.vue', async () => {
+  const { usePageSeo } = await import('../src/composables/useSeo');
+  return { default: {
+    template: '<p>ordinary match</p>',
+    setup: () => { usePageSeo({ title: 'Loaded match fixture' }); },
+  } };
+});
 vi.mock('../src/pages/MultiGamePage.vue', () => ({ default: { template: '<p>multiplayer match</p>' } }));
 vi.mock('../src/components/GameReplayModal.vue', () => ({ default: { template: '<div role="dialog">replay</div>' } }));
 
@@ -121,6 +128,29 @@ describe('restoring the personal guest result', () => {
     await mount(args);
     await vi.waitFor(() => expect(root.textContent).toContain('ordinary match'));
     expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps neutral metadata while switching from a loaded match to a personal result', async () => {
+    const state = deferred<{ state: GameState }>();
+    get.mockImplementation(url => {
+      if (url.endsWith('/7/state')) return Promise.resolve({ state: { gameId: 7, mode: 'team' } });
+      if (url.endsWith('/9/state')) return state.promise.then(missing);
+      return Promise.resolve({ ...stored, gameId: 9 });
+    });
+    const og = (key: string) => document.querySelector(`meta[property="og:${key}"]`)?.getAttribute('content');
+    const { router } = await mount({ en: true });
+    await vi.waitFor(() => expect(root.textContent).toContain('ordinary match'));
+    expect(document.title).toBe('Loaded match fixture');
+    expect(og('title')).toBe(pages['/'].en.title);
+    await router.push('/game/9?lang=en');
+    await vi.waitFor(() => expect(root.textContent).toContain('Loading match'));
+    expect(document.title).toBe('Match | DuoChess');
+    expect(og('url')).toBe('https://duochess.ru/?lang=en');
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    state.resolve({ state: {} as GameState });
+    await vi.waitFor(() => expect(root.textContent).toContain('Your place'));
+    expect(og('title')).toBe(pages['/'].en.title);
+    expect(og('description')).toBe(pages['/'].en.description);
   });
 
   it('shows the invalid-link fallback without querying any game', async () => {

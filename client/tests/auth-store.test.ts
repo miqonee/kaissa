@@ -30,7 +30,7 @@ describe('Session resilience',()=>{
     expect(post).not.toHaveBeenCalled();
     resolve({ user: { ...user, isGuest: true } });
     await Promise.all([check, register]);
-    expect(post).toHaveBeenCalledWith('/api/auth/claim', { username: 'alice', password: 'test-password' });
+    expect(post).toHaveBeenCalledWith('/api/auth/claim', { username: 'alice', password: 'test-password' }, user.id);
   });
   it('retains identity when the network/server is unavailable',async()=>{const auth=useAuthStore();auth.user=user;vi.spyOn(api,'get').mockRejectedValue(new ApiError('offline',503));expect(await auth.check()).toBe(false);expect(auth.user?.id).toBe(1);});
   it('clears an expired session only on 401',async()=>{const auth=useAuthStore();auth.user=user;vi.spyOn(api,'get').mockRejectedValue(new ApiError('unauthorized',401));expect(await auth.check()).toBe(true);expect(auth.user).toBeNull();});

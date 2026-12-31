@@ -1,53 +1,61 @@
 <script setup lang="ts">
 import seoPages from '../content/seo-pages.json';
 import HomeLiveGames from '../components/HomeLiveGames.vue';
+import HomeFeedback from '../components/HomeFeedback.vue';
 import QuickPlayPanel from '../components/QuickPlayPanel.vue';
 import { trackGoal } from '../utils/analytics';
 import { lobbyCapacity, GAME_MODES, supportsShuffledStart, shuffledStartLabel, modeLabel as sharedModeLabel } from 'shared';
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import type { LobbySummary, GameMode, TimeControl, TeamMode, StartLayout } from 'shared';
+import type { LobbySummary, GameMode, StartLayout } from 'shared';
 import { getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
 import { useHomeFeed } from '../composables/useHomeFeed';
-import { api } from '../api/rest';
+import { tableError, withTableAdmission } from '../composables/tableAdmission';
+import { accountApi } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
-import CreateLobbyModal from '../components/CreateLobbyModal.vue';
 import AppIcon from '../components/AppIcon.vue';
 import { usePageSeo } from '../composables/useSeo';
 
-const i18n = useI18n();
+import YearInvitation from '../collection/YearInvitation.vue';
+import { useCollection } from '../collection/store';
+import { useMyTableStore } from '../stores/myTable';
 
-usePageSeo({ canonical: '/' });
+const GuestReward = defineAsyncComponent(() => import('../collection/GuestReward.vue'));
+const table = useMyTableStore();
+const collection = useCollection();
+const invite = computed(() => {
+  const season = collection.mine?.season;
+  return table.connected && table.snapshot.state.phase === 'none' && season && !season.hidden ? season : null;
+});
+const i18n = useI18n();
 
 const router = useRouter();
 const route = useRoute();
+const privateHome = route.name === 'feedback-home';
+usePageSeo({ canonical: '/', noindex: privateHome });
+const homeTitle = ref<HTMLHeadingElement>();
 const auth = useAuthStore();
 const quickMode = ref<GameMode>(GAME_MODES.includes(route.query.mode as GameMode) ? route.query.mode as GameMode : 'team');
 
-const showCreateModal = ref(false);
-const createLayout = ref<StartLayout>('standard');
-const createBusy = ref(false);
-const createError = ref('');
-
-const joinCode = ref('');
-const joinError = ref('');
 const joinBusy = ref(false);
+const setupPath = '/table-setup';
+let mounted = true, usedQuickEntry = false;
 
 const { lobbies, liveGames, liveLoaded, loadingLobbies, lobbyError, loadLobbies, refreshSocket } = useHomeFeed((lobbyId, name, isRematch) => {
   const label = (isRematch ? i18n.t.game.rematchTable : name) ?? (i18n.locale === 'en' ? 'table' : 'лобби');
   const text = i18n.locale === 'en' ? `Invitation to “${label}”` : `Приглашение в стол «${label}»`;
   notifyBrowser(text);
-  showToast(text, () => { if (lobbyId) router.push(`/lobby/${lobbyId}`); });
+  showToast(text, () => { if (lobbyId) router.push(i18n.localizedPage(`/lobby/${lobbyId}`)); });
 });
 const autoLobbies = computed(() => lobbies.value.filter((l) => l.isAuto).sort((a, b) => a.mode.localeCompare(b.mode)));
 const userLobbies = computed(() => lobbies.value.filter(l => !l.isAuto));
 
 onMounted(async () => {
-  void import('../utils/geographyVisit').then(({ recordLobbyVisit }) => recordLobbyVisit()).catch(() => {});
+  if (!privateHome) void import('../utils/geographyVisit').then(({ recordLobbyVisit }) => recordLobbyVisit()).catch(() => {});
   await loadLobbies(); handleCtaAction(route.query.action);
 });
-onBeforeUnmount(() => clearTimeout(toastTimer));
+onBeforeUnmount(() => { mounted = false; clearTimeout(toastTimer); });
 
 // ---------- Toast ----------
 const toast = ref<{ text: string; action?: () => void } | null>(null);
@@ -69,48 +77,44 @@ function notifyBrowser(text: string): void {
 
 // ---------- Создание и вход ----------
 
-async function openCreateModal(layout: StartLayout = 'standard'): Promise<void> {
-  createLayout.value = layout;
-  try { await auth.ensureGuest(); refreshSocket(); showCreateModal.value = true; }
-  catch(e) { showToast(e instanceof Error ? e.message : 'Не удалось войти'); }
+function openCreateModal(layout: StartLayout = 'standard'): void {
+  void router.push({ query: { mode: quickMode.value, ...(layout === 'shuffled' ? { layout } : {}), ...(i18n.locale === 'en' ? { lang: 'en' } : {}) }, path: setupPath });
 }
 
-async function handleCreate(payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode?: TeamMode; startLayout?: StartLayout; assist?: boolean }) {
-  createError.value = '';
-  createBusy.value = true;
-  try {
-    await auth.ensureGuest(); refreshSocket();
-    const res = await api.post<{ lobby: LobbySummary; code: string }>('/api/lobbies', payload);
-    showCreateModal.value = false;
-    await router.push(`/lobby/${res.lobby.id}`);
-  } catch (e: any) {
-    createError.value = e.message || 'Ошибка создания лобби';
-  } finally {
-    createBusy.value = false;
-  }
-}
-
-async function joinByCode(): Promise<void> {
-  const code = joinCode.value.trim().toUpperCase();
-  if (!code || joinBusy.value) return;
-  joinBusy.value = true; joinError.value = '';
-  try { await auth.ensureGuest(); refreshSocket(); await router.push(`/lobby/${encodeURIComponent(code)}`); }
-  catch(e) { joinError.value = e instanceof Error ? e.message : 'Не удалось войти'; }
-  finally { joinBusy.value = false; }
-}
 async function enterLobby(l: LobbySummary, assist = false): Promise<void> {
   if (joinBusy.value) return;
   joinBusy.value = true;
-  try { await auth.ensureGuest(); refreshSocket(); await router.push({ path: `/lobby/${l.id}`, state: { assist } }); }
-  catch(e) { showToast(e instanceof Error ? e.message : 'Не удалось войти'); }
+  const from = router.currentRoute.value.fullPath;
+  const current = () => mounted && router.currentRoute.value.fullPath === from;
+  try {
+    await auth.ensureGuest();
+    if (!current()) return;
+    refreshSocket();
+    const playerId = auth.user?.id;
+    if (!playerId) return;
+    const client = accountApi(playerId);
+    const r = await withTableAdmission(i18n.locale === 'en', replace => client.post<{ joined: true }>('/api/lobbies/' + l.id + '/join', { replace, ...(assist ? { assist: true } : {}) }), () => current() && auth.user?.id === playerId);
+    if (r && current() && auth.user?.id === playerId) await router.push(i18n.localizedPage('/lobby/' + l.id));
+  } catch(e) { if (current()) showToast(tableError(e, i18n.locale === 'en')); }
   finally { joinBusy.value = false; }
 }
 
 function playQuick(lobby: LobbySummary, assist = false) { trackGoal('quick_play_clicked', { mode: lobby.mode }); void enterLobby(lobby, assist); }
 
 function handleCtaAction(action: unknown): void {
+  if (!mounted) return;
   if (action === 'quick') {
+    if (usedQuickEntry) return;
+    usedQuickEntry = true;
     quickMode.value = GAME_MODES.includes(route.query.mode as GameMode) ? route.query.mode as GameMode : 'team';
+    // Remove only the one-shot intent, not the selected mode. The latter
+    // keeps the original analytics document in its original pageview scope.
+    const consumed = new URL(window.location.href);
+    if (consumed.searchParams.get('action') === 'quick') {
+      consumed.searchParams.delete('action');
+      consumed.searchParams.set('mode', quickMode.value);
+      router.options.history.replace(consumed.pathname + consumed.search + consumed.hash);
+    }
     const target = autoLobbies.value.find(l => l.mode === quickMode.value);
     if (target) {
       enterLobby(target);
@@ -157,10 +161,10 @@ function lobbyRosterTitle(l: LobbySummary): string {
 </script>
 
 <template>
-  <div class="home">
+  <div class="home" :class="{ offering: invite }">
     <section class="home-banner" :aria-label="i18n.t.home.quickStartChip">
       <div class="banner-intro">
-        <h1>{{ seoPages['/'][i18n.locale].heading }}</h1>
+        <h1 ref="homeTitle" tabindex="-1">{{ seoPages['/'][i18n.locale].heading }}</h1>
         <p class="dim">{{ seoPages['/'][i18n.locale].intro }}</p>
       </div>
     </section>
@@ -177,6 +181,10 @@ function lobbyRosterTitle(l: LobbySummary): string {
       />
     </div>
 
+    <GuestReward v-if="auth.user?.isGuest && table.connected && table.snapshot.state.phase === 'none'" place="lobby" />
+    <YearInvitation v-if="invite" :year="invite.year" :step="invite.step" @show="collection.openYear()"
+      @hide="collection.saveYear(invite.step, true)" />
+
     <div class="home-grid">
       <div class="lobbies-col">
         <section class="panel tables-panel" id="lobbies-section" aria-labelledby="open-lobbies-heading">
@@ -185,20 +193,9 @@ function lobbyRosterTitle(l: LobbySummary): string {
               <h2 id="open-lobbies-heading">{{ i18n.t.home.openTablesHeading }}</h2>
               <span v-if="!loadingLobbies && !lobbyError" class="badge">{{ userLobbies.length }}</span>
             </div>
-            <form class="quick-join ym-disable-clickmap" @submit.prevent="joinByCode">
-              <input
-                v-model="joinCode"
-                :placeholder="i18n.t.home.tableCodePlaceholder"
-                maxlength="6"
-                class="mono join-input"
-                :aria-label="i18n.t.home.tableCodePlaceholder"
-                @input="joinError = ''"
-              />
-              <button type="submit" class="join-btn" :disabled="!joinCode.trim() || joinBusy">
-                {{ i18n.t.home.joinTable }}
-              </button>
-            </form>
-            <p v-if="joinError" class="error-text ym-disable-clickmap" role="alert">{{ joinError }}</p>
+            <router-link class="join-btn join-by-code" :to="{ path: setupPath, query: { action: 'join', ...(i18n.locale === 'en' ? { lang: 'en' } : {}) } }">
+              {{ i18n.locale === 'en' ? 'Join with a code' : 'Войти по коду' }}
+            </router-link>
           </div>
 
           <div class="panel-body tables-body">
@@ -223,7 +220,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
                   </div>
                 </div>
 
-                <div class="lobby-card-meta">
+                <div class="lobby-card-meta" data-shortcut-group>
                   <span class="seats-indicator" :title="`${l.players.length}/${lobbyCapacity(l.mode)}`">
                     <span
                       v-for="s in lobbyCapacity(l.mode)"
@@ -258,7 +255,7 @@ function lobbyRosterTitle(l: LobbySummary): string {
 
         <section v-if="!auth.user || auth.user.isGuest" class="home-guide" aria-labelledby="home-guide-title">
           <details class="home-guide-disclosure">
-            <summary><h2 id="home-guide-title"><span>{{ i18n.locale === 'en' ? 'About the modes and rules' : 'О режимах и правилах' }}</span><AppIcon name="chevron-down" :size="18" /></h2></summary>
+            <summary><h2 id="home-guide-title"><span>{{ seoPages['/'][i18n.locale].guideTitle }}</span><AppIcon name="chevron-down" :size="18" /></h2></summary>
             <div class="home-guide-content">
               <div class="guide-grid">
                 <article v-for="section in seoPages['/'][i18n.locale].sections" :key="section.heading">
@@ -286,17 +283,8 @@ function lobbyRosterTitle(l: LobbySummary): string {
       <HomeLiveGames class="ym-disable-clickmap" :games="liveGames" :live-loaded="liveLoaded" />
     </div>
 
-    <!-- Модальное окно создания стола -->
-    <CreateLobbyModal
-      v-if="showCreateModal"
-      class="ym-disable-clickmap"
-      :initial-mode="quickMode"
-      :initial-layout="createLayout"
-      :busy="createBusy"
-      :error="createError"
-      @close="showCreateModal = false"
-      @create="handleCreate"
-    />
+    <HomeFeedback v-if="auth.user && !auth.user.isGuest && !auth.user.isBot" :key="auth.user.id"
+      :player-id="auth.user.id" :private-home="privateHome" :fallback-focus="homeTitle" />
 
     <!-- Toast уведомление -->
     <div v-if="toast" class="toast ym-disable-clickmap" role="status">
@@ -308,29 +296,15 @@ function lobbyRosterTitle(l: LobbySummary): string {
 </template>
 
 <style scoped>
-.home {
-  display: flex;
-  flex-direction: column;
-  gap: var(--section-gap);
-}
+.join-by-code {display:inline-flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap;text-decoration:none;}
 
-.banner-intro h1 {
-  font-size: 24px;
-  margin-bottom: var(--gap-xxs);
+/* The floating shortcut must leave keyboard targets and the final footer link reachable. */
+:global(html:has(.feedback-dock.present)) { scroll-padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 88rem) {
+  :global(.app-shell:has(.feedback-dock) .footer-bottom) {
+    padding-inline-end: calc(5rem + env(safe-area-inset-right, 0px));
+  }
 }
-
-.banner-intro p {
-  font-size: 14px;
-  color: var(--ink-2);
-}
-
-.home-grid {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 20px;
-  align-items: start;
-}
-
 .live-col {
   display: flex;
   min-width: 0;
@@ -342,27 +316,6 @@ function lobbyRosterTitle(l: LobbySummary): string {
   flex-direction: column;
   min-height: auto;
   contain: layout style;
-}
-
-.lobbies-col {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--section-gap);
-}
-
-.tables-panel {
-  display: flex;
-  flex-direction: column;
-  scroll-margin-top: 120px;
-}
-
-/* Keep the proportions of the table panel independent of the live feed. */
-@media (min-width: 981px) {
-  .tables-panel {
-    width: 100%;
-    aspect-ratio: 8 / 5;
-    min-height: min-content;
-  }
 }
 
 .open-tables-title,
@@ -399,8 +352,6 @@ function lobbyRosterTitle(l: LobbySummary): string {
 }
 
 .tables-body {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -496,41 +447,17 @@ function lobbyRosterTitle(l: LobbySummary): string {
   font-weight: 600;
 }
 
-.home-guide summary { list-style: none; cursor: pointer; }
-.home-guide summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.home-guide summary::-webkit-details-marker { display: none; }
-.home-guide h2 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-m);
-  min-height: 48px;
-  font-size: 16px;
-}
-.home-guide h2 svg { color: var(--ink-2); flex: none; }
-.home-guide-disclosure[open] summary svg { transform: rotate(180deg); }
-.home-guide-content { padding-block: var(--gap-xs) var(--gap-m); }
 .guide-grid { display: grid; gap: var(--gap-m); }
 .guide-grid h3 { margin-bottom: var(--gap-xs); }
 .guide-grid p { font-size: 13px; color: var(--ink-2); line-height: 1.65; }
-.home-guide nav { display: flex; flex-wrap: wrap; gap: var(--gap-xs) var(--gap-m); margin-top: var(--gap-m); }
-.home-guide a { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
-
-@media (max-width: 980px) {
-  .home-grid { grid-template-columns: minmax(0, 1fr); }
-  .tables-body { min-height: clamp(188px, 42vw, 316px); }
-}
 
 @media (max-width: 740px) {
   .home {
     /* Avoid downloading two extra font subsets just for codes and counts. */
     --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   }
-  .home-grid { gap: 12px; }
   .live-col :deep(.empty p) { margin: 0; font-size: 12px; line-height: 1.5; }
   .empty-tables { font-size: 13px; }
-  .banner-intro h1 { font-size: 20px; }
-  .banner-intro p { font-size: 13px; }
 }
 
 @media (max-width: 560px) {
@@ -538,5 +465,11 @@ function lobbyRosterTitle(l: LobbySummary): string {
   .join-input { flex: 1; }
   .lobby-card { flex-direction: column; align-items: stretch; }
   .lobby-card-meta { justify-content: space-between; }
+}
+.offering { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; }
+@media(min-width:1110px) {
+  .offering { grid-template-columns:minmax(0,1fr) auto; }
+  .offering .invitation { grid-area:1/2; align-self:stretch; }
+  .offering .play-panel,.offering .home-grid { grid-column:1/-1; }
 }
 </style>

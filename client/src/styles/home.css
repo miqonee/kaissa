@@ -1,0 +1,145 @@
+/* Shared by the initial HTML and the interactive home page. */
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+}
+
+.banner-intro h1 {
+  font-size: 24px;
+  margin-bottom: var(--gap-xxs);
+}
+
+.banner-intro p {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.lobbies-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--section-gap);
+}
+
+.tables-panel {
+  display: flex;
+  flex-direction: column;
+  scroll-margin-top: 120px;
+}
+
+.tables-body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Keep the proportions of the table panel independent of the live feed. */
+@media (min-width: 981px) {
+  .tables-panel {
+    width: 100%;
+    aspect-ratio: 8 / 5;
+    min-height: min-content;
+  }
+}
+
+.home-guide summary { list-style: none; cursor: pointer; }
+.home-guide summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.home-guide summary::-webkit-details-marker { display: none; }
+.home-guide summary h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-m);
+  min-height: 48px;
+  font-size: 16px;
+}
+.home-guide summary h2 svg { color: var(--ink-2); flex: none; }
+.home-guide-disclosure[open] summary svg { transform: rotate(180deg); }
+.home-guide-content { padding-block: var(--gap-xs) var(--gap-m); }
+.home-guide nav { display: flex; flex-wrap: wrap; gap: var(--gap-xs) var(--gap-m); margin-top: var(--gap-m); }
+.home-guide a { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.home-preview .home-guide section + section { margin-top: var(--gap-m); }
+.home-preview .home-guide section h2 { margin-bottom: var(--gap-xs); }
+.home-preview .home-guide nav { display: block; line-height: 2; }
+
+@media (max-width: 980px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .tables-body { min-height: clamp(188px, 42vw, 316px); }
+}
+
+@media (max-width: 740px) {
+  .home-grid { gap: 12px; }
+  .banner-intro h1 { font-size: 20px; }
+  .banner-intro p { font-size: 13px; }
+}
+
+/* Reserve the same space as the play controls and feeds while Vue loads. */
+.quick-loading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px var(--gap-m);
+  gap: var(--gap-xs);
+}
+
+.quick-loading h2 { font-size: 16px; }
+.quick-loading span {
+  display: grid;
+  place-items: center;
+  min-height: var(--control-size);
+  min-width: 124px;
+  border-radius: var(--r-s);
+  background: var(--surface-inset);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.home-loading.tables-panel .panel-head h2 { line-height: 44px; }
+.home-loading .panel-body:not(.tables-body) { min-height: 122px; }
+.home-loading .panel-body {
+  display: grid;
+  align-content: center;
+  gap: var(--gap-s);
+}
+.home-loading .panel-body::before,
+.home-loading .panel-body::after {
+  content: '';
+  height: var(--gap-s);
+  width: 80%;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.home-loading .panel-body::after { width: 55%; }
+
+@media (max-width: 1100px), (hover: none), (pointer: coarse) {
+  .quick-loading span { min-height: 44px; }
+}
+
+@media (max-width: 920px) {
+  .quick-loading { flex-direction: column; align-items: stretch; }
+  .quick-loading h2 { line-height: 28px; }
+  .quick-loading span { align-self: flex-end; }
+}
+
+@media (max-width: 740px) {
+  .home-loading .panel-body:not(.tables-body) { min-height: 96px; }
+}
+
+@media (max-width: 640px) {
+  .quick-loading { padding: var(--gap-s); }
+  .quick-loading span { min-width: 112px; }
+}
+
+@media (max-width: 920px) and (pointer: coarse) {
+  .quick-loading h2 { line-height: var(--control-size); }
+}
+
+/* If scripts are disabled or the bundle fails, only the usable content remains. */
+.home-preview:not(.starting) .home-loading { display: none; }
+.home-preview:not(.starting) .home-grid { grid-template-columns: 1fr; }

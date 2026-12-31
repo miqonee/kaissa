@@ -24,7 +24,10 @@ vi.mock('../src/api/socket', () => ({
   onSocketResync: () => () => {},
   resetSocket: vi.fn(),
 }));
-vi.mock('../src/api/rest', () => ({ api: { get: wire.get } }));
+vi.mock('../src/api/rest', () => ({
+  accountApi: (userId: number) => ({ get: vi.fn().mockResolvedValue({ userId, pending: [], season: null }) }),
+  api: { get: wire.get },
+}));
 vi.mock('../src/composables/useSeo', () => ({ usePageSeo: vi.fn() }));
 vi.mock('../src/utils/analytics', () => ({ trackGoal: vi.fn(), trackPublicGameGoal: vi.fn() }));
 vi.mock('../src/audio/sounds', () => ({

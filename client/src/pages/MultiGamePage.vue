@@ -40,6 +40,7 @@ import AssistPalette from '../components/AssistPalette.vue';
 import { useAssist } from '../composables/useAssist';
 import MultiBoard from '../components/MultiBoard.vue';
 import ChatWidget from '../components/ChatWidget.vue';
+import GameViewers from '../components/GameViewers.vue';
 import AppIcon from '../components/AppIcon.vue';
 import BotHoverCard from '../components/BotHoverCard.vue';
 import MatchCard from '../components/MatchCard.vue';
@@ -747,7 +748,6 @@ onBeforeUnmount(() => {
         >
           <template v-if="assistPos" #overlay><AssistLayer :assist="assist" :files="16" draw /></template>
         </MultiBoard>
-        <AssistPalette v-if="assistPos" :assist="assist" toggle style="grid-column:1/-1" />
       </div>
     </main>
 
@@ -766,16 +766,19 @@ onBeforeUnmount(() => {
       <p v-else class="dim">{{ i18n.locale === 'en' ? 'No moves yet.' : 'Ходов пока нет.' }}</p>
     </section>
 
-    <!-- Floating chat; Double Chess spectators have a fixed move log below the board. -->
-    <ChatWidget
-      ref="chatWidgetRef"
-      :messages="chat"
-      :moves="movesSanHistory"
-      :show-moves="!isDoubleSpectator"
-      :total-moves="state.moveNumber"
-      :my-user-id="myId"
-      @send="sendChat"
-    />
+    <div class="game-tools">
+      <GameViewers v-if="isDouble && state.status === 'active'" :game-id="gameId" inline />
+      <AssistPalette v-if="assistPos" :assist="assist" toggle />
+      <ChatWidget
+        ref="chatWidgetRef"
+        :messages="chat"
+        :moves="movesSanHistory"
+        :show-moves="!isDoubleSpectator"
+        :total-moves="state.moveNumber"
+        :my-user-id="myId"
+        @send="sendChat"
+      />
+    </div>
 
     <!-- End-of-game Standings Modal -->
     <div
@@ -1078,7 +1081,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .double-turn-guide { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 12px; color: var(--ink-2); font-size: 12px; }
-.double-game .multi-arena { align-items: flex-start; }
+.double-game .multi-arena { flex: none; align-items: flex-start; }
 .board-stage.double { width: 100%; max-width: 1500px; height: auto; max-height: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
 .board-stage.double > .multi-board-wrap { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
 .board-stage.double .seat-card { position: static; width: auto; min-width: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 10px 14px; background: var(--surface); color: var(--ink); border-color: var(--line); box-shadow: none; }
@@ -1131,7 +1134,21 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
+.game-tools { display: contents; }
+.double-game .game-tools { display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; gap: 6px; flex: none; }
+.double-game .game-tools :deep(.palette) { grid-column: 2; }
+.double-game .game-tools :deep(.chat-widget-root) { grid-column: 3; justify-self: end; position: static; }
+.double-game .game-tools :deep(.chat-fab) { padding: 6px 12px; box-shadow: none; }
 .double-turn-mobile, .landscape-chat, .landscape-rules { display: none; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .multi-game-page.double-game { min-height:0; padding:0; gap:6px; }
+  .double-game .multi-topbar { padding:5px 8px; }
+  .double-game .topbar-left { gap:5px; }
+  .double-game .topbar-left > .badge.on { display:none; }
+  .double-game .game-tools :deep(.palette) { grid-column: 1 / -1; grid-row: 1; }
+  .double-game .game-tools :deep(.viewers) { grid-column: 1; }
+  .double-game .game-tools :deep(.chat-fab) { min-height: 34px; }
+}
 @media (max-width: 640px) {
   .double-turn-desktop { display: none; }
   .double-turn-mobile { display: block; }
@@ -1161,20 +1178,46 @@ onBeforeUnmount(() => {
   .landscape-chat, .landscape-rules { display: inline-flex; }
   .double-turn-guide { display: none; }
   .double-game .multi-arena { flex: 1; min-height: 0; align-items: stretch; }
-  .board-stage.double { width: 100%; height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
-  .board-stage.double > .multi-board-wrap { grid-column: 1 / -1; grid-row: 2; min-height: 0; }
+  /* The board must fit between the clocks even when the phone was
+     rotated from a zoomed portrait position. SVG keeps its 16×8 ratio. */
+  .board-stage.double {
+    --rail: clamp(86px,14vw,146px);
+    grid-template-columns: var(--rail) minmax(0,1fr) var(--rail);
+    grid-template-rows: repeat(2,minmax(0,1fr));
+    gap: 4px 8px;
+  }
+  .board-stage.double > .multi-board-wrap.double {
+    grid-area: 1 / 2 / -1 / 3;
+    height: 100%; min-height: 0; overflow: hidden;
+  }
+  .board-stage.double > .multi-board-wrap.double :deep(.multi-board-svg) {
+    height: 100%; width: 100%; min-width: 0; aspect-ratio: auto; touch-action: none;
+  }
   .board-stage.double :deep(.double-view-controls) { display: none; }
-  .board-stage.double .seat-card { padding: 3px 8px; gap: 2px 8px; }
-  .double .seat-card-top { grid-column: 1; grid-row: 1; }
-  .double .team-label { margin-left: 0; }
-  .double .seat-card-mid { grid-column: 1; grid-row: 2; }
-  .double .seat-card-bottom { grid-column: 2; grid-row: 1 / span 2; }
+  .board-stage.double .pos-top-right, .board-stage.double .pos-bottom-right { grid-column: 3; }
+  .board-stage.double .pos-bottom-left, .board-stage.double .pos-bottom-right { grid-row: 2; }
+  .board-stage.double .seat-card { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto; padding: 5px 7px; gap: 3px; align-self: center; }
+  .double .seat-card-top,.double .seat-card-mid,.double .seat-card-bottom { grid-column: 1; grid-row: auto; gap: 4px; }
+  .double .seat-color-label { font-size: 10px; }
   .double .seat-clock { font-size: 20px; }
-  .double .seat-rating { display: none; }
+  .double .seat-username { font-size: 12px; }
+  .double .team-label,.double .seat-rating { display: none; }
   .double .seat-actions { margin-left: auto; }
+  .double .seat-actions summary { min-width: 26px; min-height: 28px; }
+  .double .seat-actions-menu { max-width: 180px; }
+  .double .pos-bottom-left .seat-actions-menu { left: 0; right: auto; }
+  .double-game .game-tools :deep(.palette) { padding-block: 1px; }
+  .double-game .game-tools :deep(.viewers) { grid-column: 1; }
+  .double-game .game-tools :deep(.chat-widget-root) { display: contents; }
   .double-game :deep(.chat-fab) { display: none; }
   .double-game :deep(.chat-drawer) { top: 42px; bottom: 8px; }
   .double-game.double-spectator { height: auto; min-height: 100%; }
-  .double-spectator .multi-arena { flex: none; }
+  .double-spectator .multi-arena { flex: none; height: calc(100dvh - 112px); }
+}
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 720px) {
+  .double .seat-card-top:has(.seat-actions) .seat-color-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .double .seat-card .seat-color-label { font-size: 9px; }
+  .double .seat-card .seat-username { font-size: 11px; }
+  .double-game .topbar-left .back-link span { display: none; }
 }
 </style>

@@ -37,7 +37,7 @@ const cells = computed(() => {
       <span><i class="yellow"></i><i class="red"></i>{{ i18n.locale === 'en' ? 'Team 1' : 'Команда 1' }}</span>
       <span><i class="green"></i><i class="blue"></i>{{ i18n.locale === 'en' ? 'Team 2' : 'Команда 2' }}</span>
     </div>
-    <p v-else-if="mode === 'duo-clash'" class="preview-note">{{ i18n.locale === 'en' ? 'Two games · one team score · no rating' : 'Две партии · общий счёт · без рейтинга' }}</p>
+    <p v-else-if="mode === 'duo-clash'" class="preview-note">{{ i18n.locale === 'en' ? 'Two duels. Split wins lead to a final. Unrated.' : 'Две дуэли. Если у каждой команды по победе, играем финал 1×1. Без рейтинга.' }}</p>
     <p v-else-if="mode === 'bughouse'" class="preview-note">{{ i18n.locale === 'en' ? 'Captures go to your partner’s board' : 'Взятые фигуры переходят на доску напарника' }}</p>
     <p v-else-if="mode.startsWith('crazyhouse')" class="preview-note">{{ i18n.locale === 'en' ? 'Captured pieces become a reserve for drops' : 'Взятые фигуры — ваш резерв для постановки' }}</p>
   </div>

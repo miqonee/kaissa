@@ -77,10 +77,10 @@ function onKeydown(e: KeyboardEvent): void {
 }
 
 watch(
-  () => props.messages.length,
-  (nextLen, prevLen) => {
-    if (nextLen > (prevLen ?? 0)) {
-      const last = props.messages[nextLen - 1];
+  () => props.messages.at(-1)?.id,
+  (next, prev) => {
+    if (next != null && next !== prev) {
+      const last = props.messages.at(-1);
       if (!isOpen.value && last && last.userId !== props.myUserId) {
         unreadCount.value += 1;
       }

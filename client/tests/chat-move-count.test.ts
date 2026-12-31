@@ -27,6 +27,16 @@ describe('move history window', () => {
     expect(root.querySelector('.move-idx')?.textContent).toBe('67.');
     expect(root.querySelectorAll('.move-idx')[59].textContent).toBe('126.');
   });
+  it('notifies about new chat messages once the rolling list has reached 50 items', async () => {
+    const props = reactive({ messages:Array.from({ length:50 }, (_,i) => ({ id:i+1, userId:2, username:'Mate', text:'ok', at:i })) });
+    await mount(props);
+    root.querySelector<HTMLButtonElement>('.chat-fab')!.click(); await nextTick();
+    props.messages = [...props.messages.slice(1), { ...props.messages[0], id:51 }];
+    await nextTick();
+    expect(root.querySelector('.unread-badge')?.textContent).toBe('1');
+    props.messages = [...props.messages]; await nextTick();
+    expect(root.querySelector('.unread-badge')?.textContent).toBe('1');
+  });
   it('preserves full-history callers with no separate total', async () => {
     await mount({ messages: [], moves: ['e4', 'e5'] });
     expect(root.querySelectorAll('.tab-count')[1].textContent).toBe('2');

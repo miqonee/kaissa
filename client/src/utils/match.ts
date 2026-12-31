@@ -67,7 +67,7 @@ export function ratingLabel(
           ? "Archive · former common rating"
           : "Архив · прежний общий рейтинг";
 }
-export function endReason(game: GameSummary, locale = "ru"): string {
+export function endReason(game: Pick<GameSummary, 'mode' | 'reason' | 'endBoardIndex'>, locale = "ru"): string {
   const en = locale === "en";
   const reasons: Record<string, string> = en
     ? {

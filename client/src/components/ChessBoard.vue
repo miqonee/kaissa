@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue';
 import { Chessground } from '@lichess-org/chessground';
 import '../styles/chessboard.css';
 import type { Api as CgApi, Color as CgColor, Key } from 'chessground-types';
@@ -58,6 +58,7 @@ const animConfig = computed(() => {
 });
 
 const el = ref<HTMLElement | null>(null);
+const slots = useSlots();
 let cg: CgApi | null = null;
 
 // ---------- утилиты по FEN ----------
@@ -149,6 +150,9 @@ function config() {
   return {
     fen: props.fen,
     orientation: props.orientation as CgColor,
+    // Chessground rounds each square down to whole device pixels. Give
+    // overlays the exact rendered bounds instead of the wrapper's size.
+    addDimensionsCssVarsTo: slots.overlay ? el.value?.parentElement : undefined,
     coordinates: props.coordinates,
     turnColor: (props.fen.split(' ')[1] === 'b' ? 'black' : 'white') as CgColor,
     lastMove: lastMoveKeys(),
@@ -346,6 +350,7 @@ defineExpose({ cancelPremove, dragPocketPiece, resetView });
 <template>
   <div class="board-wrap" :class="{ mini: mini }" role="region" aria-label="Шахматная доска" @mousedown.capture="refreshBounds" @touchstart.capture.passive="refreshBounds" @contextmenu.prevent="onRightClick">
     <div ref="el" class="cg-wrap-item"></div>
+    <slot name="overlay" />
   </div>
 </template>
 

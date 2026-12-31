@@ -36,7 +36,7 @@ export const en: TranslationSchema = {
     tableCodePlaceholder: 'ROOM CODE',
     joinTable: 'Join',
     liveHeading: 'Now Playing',
-    liveCount: 'matches',
+    liveCount: count => `${count} ${count === 1 ? 'match' : 'matches'}`,
     noLiveGames: 'no active games',
     spectateHint: 'Watch game',
     openTablesHeading: 'Open Tables',

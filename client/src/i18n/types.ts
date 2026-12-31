@@ -35,7 +35,7 @@ export interface TranslationSchema {
     tableCodePlaceholder: string;
     joinTable: string;
     liveHeading: string;
-    liveCount: string;
+    liveCount: (count: number) => string;
     noLiveGames: string;
     spectateHint: string;
     openTablesHeading: string;

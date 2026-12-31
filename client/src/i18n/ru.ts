@@ -2,6 +2,8 @@
 import site from '../content/site.json';
 import type { TranslationSchema } from './types';
 
+const gameForms = new Intl.PluralRules('ru');
+
 export const ru: TranslationSchema = {
   bughouse: {
     board: 'Доска', yourBoard: 'Ваша доска', partnerBoard: 'Доска напарника', yourPocket: 'Ваш карман', opponentPocket: 'Карман соперника',
@@ -36,7 +38,10 @@ export const ru: TranslationSchema = {
     tableCodePlaceholder: 'КОД СТОЛА',
     joinTable: 'Войти',
     liveHeading: 'Сейчас в игре',
-    liveCount: 'партий',
+    liveCount: count => {
+      const form = gameForms.select(count);
+      return `${count} ${form === 'one' ? 'партия' : form === 'few' ? 'партии' : 'партий'}`;
+    },
     noLiveGames: 'нет активных',
     spectateHint: 'Смотреть партию',
     openTablesHeading: 'Открытые столы',

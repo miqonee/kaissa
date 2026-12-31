@@ -6,6 +6,8 @@ import { createRouter, createMemoryHistory } from 'vue-router';
 import type { GameMode, LiveGameInfo } from 'shared';
 import HomeLiveGames from '../src/components/HomeLiveGames.vue';
 import { useHomeFeed } from '../src/composables/useHomeFeed';
+import { useI18n } from '../src/stores/i18n';
+import { ru } from '../src/i18n/ru';
 
 const listeners = vi.hoisted(() => new Map<string, (data: unknown) => void>());
 vi.mock('../src/api/socket', () => ({
@@ -34,6 +36,29 @@ function mount(games: LiveGameInfo[], feed = ref(games)) {
 beforeEach(() => { localStorage.clear(); root = document.createElement('div'); document.body.appendChild(root); });
 afterEach(() => { app?.unmount(); root.remove(); });
 describe('live game previews', () => {
+  it('uses the correct Russian noun for teens and compound counts', () => {
+    expect([4, 5, 11, 12, 14, 21, 22, 111].map(ru.home.liveCount)).toEqual([
+      '4 партии', '5 партий', '11 партий', '12 партий', '14 партий', '21 партия', '22 партии', '111 партий',
+    ]);
+  });
+  it('updates the live count when the language or feed changes and hides it for an empty list', async () => {
+    const feed = ref([game('team')]);
+    mount([], feed);
+    const badge = () => root.querySelector('.panel-head .badge')?.textContent;
+    expect(badge()).toBe('1 партия');
+    useI18n().setLocale('en', false);
+    await nextTick();
+    expect(badge()).toBe('1 match');
+    feed.value.push(game('double', 2));
+    await nextTick();
+    expect(badge()).toBe('2 matches');
+    useI18n().setLocale('ru', false);
+    await nextTick();
+    expect(badge()).toBe('2 партии');
+    feed.value = [];
+    await nextTick();
+    expect(badge()).toBeUndefined();
+  });
   it('counts and displays only player games while a mixed table is live, even with a late demo update', async () => {
     const demo = { ...game('team', -1), isDemo: true };
     demo.players.forEach(p => { p.isBot = true; });
@@ -45,7 +70,7 @@ describe('live game previews', () => {
     feed.value = [mixed, { ...demo, moveNumber: 5 }];
     await nextTick();
     expect(root.querySelector('.live-list.single-game .live-boards.two')).not.toBeNull();
-    expect(root.querySelector('.panel-head .badge')?.textContent).toMatch(/^1 /);
+    expect(root.querySelector('.panel-head .badge')?.textContent).toBe('1 партия');
     feed.value = [demo, mixed, game('double', 12)];
     await nextTick();
     expect(root.querySelectorAll('article.live-game')).toHaveLength(2);

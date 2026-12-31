@@ -56,7 +56,7 @@ function botDisplayName(p: LiveGameInfo['players'][number]): string {
         <div class="panel">
           <div class="panel-head">
             <h2 id="live-games-heading">{{ i18n.t.home.liveHeading }}</h2>
-            <span class="badge on" v-if="sortedLiveGames.length">{{ sortedLiveGames.length }} {{ i18n.t.home.liveCount }}</span>
+            <span class="badge on" v-if="sortedLiveGames.length">{{ i18n.t.home.liveCount(sortedLiveGames.length) }}</span>
             <span class="hint" v-else>{{ !liveLoaded ? (i18n.locale === 'en' ? 'Connecting…' : 'Подключаемся…') : i18n.t.home.noLiveGames }}</span>
           </div>
 

@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { PIECES } from 'shared';
-import { guideForPiece } from 'shared/figures';
+import { bronzeGoal, guideForPiece } from 'shared/figures';
 import { labels, pieceInfo, type Piece } from '../collection/catalog';
 import { useCollection } from '../collection/store';
 import { useI18n } from '../stores/i18n';
@@ -86,7 +86,7 @@ onMounted(() => {
         <p>{{ copy.intro }}</p>
       </div>
       <button class="primary" @click="series">
-        <AppIcon name="play" :size="14" />{{ en ? 'All five animations' : 'Все пять анимаций' }}
+        <AppIcon name="play" :size="14" />{{ en ? 'Watch award ceremonies' : 'Смотреть награждения' }}
       </button>
     </header>
     <div class="filters" role="group" :aria-label="en ? 'Rarity' : 'Редкость'">
@@ -104,19 +104,27 @@ onMounted(() => {
         @click="open(a.id)"
       >
         <img :src="a.thumb" alt="" width="180" height="180" loading="lazy" />
-        <strong>{{ a.name }}</strong
-        ><span><i :style="{ background: colors[a.tier] }" />{{ a.rarity }}</span>
+        <span class="rarity"><i :style="{ background: colors[a.tier] }" />{{ a.rarity }}</span>
+        <strong>{{ a.name }}</strong>
+        <span class="goal">{{ bronzeGoal(a) }}</span>
       </button>
     </div>
     <section class="start">
       <div>
         <h2>{{ copy.sections[0].heading }}</h2>
-        <p>{{ copy.sections[0].paragraphs[0] }}</p>
+        <p v-for="line in copy.sections[0].paragraphs" :key="line">{{ line }}</p>
       </div>
       <router-link class="button primary" :to="i18n.localizedDestination('/?action=create&mode=team')">{{
         en ? 'Create a 2v2 table' : 'Создать стол 2×2'
       }}</router-link>
     </section>
+    <details class="clash-notes">
+      <summary>{{ copy.sections[1].heading }}</summary>
+      <p v-for="line in copy.sections[1].paragraphs" :key="line">{{ line }}</p>
+      <router-link :to="i18n.localizedPage('/rules/duo-clash')">
+        {{ en ? 'Duo Clash rules' : 'Правила Duo Clash' }} →
+      </router-link>
+    </details>
     <details class="requirements">
       <summary>{{ en ? 'Requirements for all 48 levels' : 'Условия для всех 48 уровней' }}</summary>
       <div class="rule-list">
@@ -267,7 +275,15 @@ i {
 .tile strong {
   font-size: clamp(19px, 2vw, 24px);
 }
-.tile span,
+.tile .goal {
+  color: var(--ink-2);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.4;
+  text-wrap: balance;
+  max-width: 24ch;
+}
+.tile .rarity,
 small {
   display: flex;
   align-items: center;
@@ -284,11 +300,22 @@ small {
 .start h2 {
   font-size: 26px;
 }
+.clash-notes {
+  border-top: 1px solid var(--line);
+}
+.clash-notes p {
+  margin: 0 0 10px;
+}
+.clash-notes a {
+  display: inline-block;
+  margin-bottom: 18px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .requirements {
-  margin-top: 20px;
   border-block: 1px solid var(--line);
 }
-.requirements summary {
+summary {
   font-weight: 600;
   padding-block: 17px;
   cursor: pointer;
@@ -472,8 +499,12 @@ small {
   .tile img {
     width: 85%;
   }
-  .tile span {
+  .tile .rarity {
     font-size: 12px;
+  }
+  .tile .goal {
+    font-size: 13px;
+    padding-inline: 5px;
   }
   dialog {
     max-width: 430px;
@@ -508,7 +539,21 @@ small {
     margin-top: 10px;
   }
 }
+@media (max-width: 460px) {
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+  }
+  .filters button {
+    min-height: 40px;
+    padding-inline: 3px;
+  }
+}
 @media (max-width: 360px) {
+  .filters button {
+    font-size: 12px;
+    gap: 4px;
+  }
   .spec {
     padding: 12px;
   }

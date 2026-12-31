@@ -108,6 +108,8 @@ assert(!xml.includes("/login</loc>"));
 assert(!xml.includes("/players/Guest_"));
 assert(xml.includes("/rules/crazyhouse</loc>"));
 assert(xml.includes("/rules/multiplayer</loc>"));
+assert(xml.includes("/achievements</loc>"));
+assert(xml.includes("/achievements?lang=en</loc>"));
 assert(xml.includes("/rules/duo-clash</loc>"));
 assert(xml.includes("/rules/duo-clash?lang=en</loc>"));
 assert(xml.includes("/rules/double</loc>"));

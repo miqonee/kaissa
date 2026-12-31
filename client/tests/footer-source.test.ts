@@ -33,6 +33,8 @@ it('keeps every mode link in the closed footer and localizes the destinations wi
       expect(links.every(a => !!a.textContent?.trim() && !a.relList.contains('nofollow'))).toBe(true);
       expect(root.querySelector(`nav > a[href="/about${suffix}"]`)).not.toBeNull();
 
+      const achievements = root.querySelector(`nav > a[href="/achievements${suffix}"]`);
+      expect(achievements?.textContent?.trim()).toBe(locale === 'ru' ? 'Достижения' : 'Achievements');
       disclosure.querySelector('summary')!.click();
       expect(disclosure.open).toBe(true);
       disclosure.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

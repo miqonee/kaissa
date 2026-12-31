@@ -74,15 +74,43 @@
       "title": "Шахматные достижения и 16 коллекционных фигурок | DuoChess",
       "description": "Узнайте, как открыть 16 фигурок DuoChess. Условия получения, бронза, серебро и золото, примеры из командных шахмат и задач по багхаусу.",
       "heading": "Шахматные достижения",
-      "intro": "16 фигурок, у каждой три уровня. Выбери фигурку, чтобы узнать условия, рассмотреть её со всех сторон и посмотреть награждение.",
-      "sections": [{"heading":"Как сохранить первую фигурку","paragraphs":["Сделай свой ход и заверши партию. Побеждать необязательно. Зарегистрируйся в том же браузере, чтобы сохранить фигурку и историю игр."]}]
+      "intro": "Собери 16 фигурок. На карточке указана цель для бронзы. Открой фигурку, чтобы рассмотреть её в 3D и узнать условия для серебра и золота.",
+      "sections": [
+        {
+          "heading": "Как получить первую фигурку",
+          "paragraphs": [
+            "Сделай хотя бы один ход и заверши партию с людьми или ботами. Даже при ничьей или поражении откроется бронзовая фигурка «Путь пешки». Если партия закончилась сдачей до десятого полухода, она не засчитывается.",
+            "Играешь как гость? Зарегистрируйся в том же браузере, чтобы сохранить фигурку и историю партий."
+          ]
+        },
+        {
+          "heading": "Как учитывается Duo Clash?",
+          "paragraphs": [
+            "Две дуэли, финал и решающая партия 2×2 вместе считаются одним матчем. В зачёт идут твои собственные ходы. Если напарник — человек, матч приближает тебя к фигурке «Рука об руку». Для «Семи досок» побеждать в Duo Clash не нужно."
+          ]
+        }
+      ]
     },
     "en": {
       "title": "Chess achievements and 16 collectible pieces | DuoChess",
       "description": "Explore all 16 DuoChess achievements. Learn how to earn bronze, silver and gold pieces, try a bughouse puzzle and play team chess.",
       "heading": "Chess achievements",
-      "intro": "16 pieces, each with three levels. Choose one to see how to earn it, rotate the model and watch the award.",
-      "sections": [{"heading":"Keep your first piece","paragraphs":["Make a move and finish a game. You don't have to win. Register in the same browser to keep your piece and your game history."]}]
+      "intro": "Collect 16 pieces. Each card shows the bronze goal. Choose a piece to rotate it in 3D and see how to earn silver and gold.",
+      "sections": [
+        {
+          "heading": "How to earn your first piece",
+          "paragraphs": [
+            "Make at least one move and finish a game against people or bots. A draw or loss also earns the bronze Pawn’s journey. Games that end in resignation before the tenth ply do not count.",
+            "Playing as a guest? Sign up in the same browser to keep your piece and your game history."
+          ]
+        },
+        {
+          "heading": "How does Duo Clash count?",
+          "paragraphs": [
+            "The two duels, the final and the 2v2 decider count as one match. Only your own moves count towards your move total. With a human teammate, the match also counts towards Side by side. Seven boards does not require a Duo Clash win."
+          ]
+        }
+      ]
     }
   },
   "/rules/duo": {

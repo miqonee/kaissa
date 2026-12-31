@@ -123,6 +123,10 @@ for (const [route, variants] of [...Object.entries(content), ["/rules/crazyhouse
       assert(!link.relList.contains("nofollow"), `${file}: nofollow on ${href}`);
     }
     if (route === "/achievements") {
+      for (const part of variants[locale].sections) {
+        assert(appContent.includes(escape(part.heading)), file);
+        for (const line of part.paragraphs) assert(appContent.includes(escape(line)), file);
+      }
       const pieces = fragment.querySelectorAll('section[id^="piece-"]');
       assert.equal(pieces.length, 16, file);
       for (let id=1; id<=16; id++) {

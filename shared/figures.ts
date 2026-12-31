@@ -19,7 +19,7 @@ const ru = [
   [
     'Рука об руку',
     'Командные партии',
-    'Играй в паре с другим человеком в режимах «Одна доска 2×2», «Двойные шахматы», «Багхаус» или Crazyhouse 2×2. Можно менять напарников.',
+    'Играй в паре с другим человеком в режимах «Одна доска 2×2», «Двойные шахматы», «Багхаус», Crazyhouse 2×2 или Duo Clash. Можно менять напарников.',
   ],
   [
     'Верный дуэт',
@@ -74,7 +74,7 @@ const ru = [
   [
     'Семь досок',
     'Режимы',
-    'Выиграй у других игроков хотя бы раз в каждом из семи режимов. Для серебра нужно по 5 побед в каждом, для золота — по 15.',
+    'Победи других игроков во всех семи режимах с рейтингом. Для бронзы нужна одна победа в каждом, для серебра — по 5, для золота — по 15. Duo Clash не требуется.',
   ],
   [
     'Хранитель коллекции',
@@ -94,7 +94,7 @@ const en = [
     'Wins',
     'Win solo or as a team, including in training. For free-for-all games, finish first.',
   ],
-  ['Side by side', 'Team games', 'Play Duo, Double Chess, Bughouse or team Crazyhouse with a human partner.'],
+  ['Side by side', 'Team games', 'Play Duo, Double Chess, Bughouse, team Crazyhouse or Duo Clash with a human partner.'],
   [
     'Loyal duo',
     'Wins with a partner',
@@ -144,7 +144,7 @@ const en = [
   [
     'Seven boards',
     'Modes',
-    'Beat other players in each of the seven modes. Silver takes five wins per mode and gold takes fifteen.',
+    'Beat other players in all seven modes that support ratings. Bronze takes one win per mode, silver takes five and gold takes fifteen. Duo Clash is optional.',
   ],
   [
     'Collection keeper',
@@ -198,6 +198,30 @@ export function pieceInfo(level: FigureLevel | PieceProgress, english: boolean) 
   };
 }
 export type Piece = ReturnType<typeof pieceInfo>;
+
+/** Short bronze goals for the public catalogue. Keep quantities tied to the grant rules. */
+export function bronzeGoal(piece: Piece) {
+  const n = piece.goals[0];
+  const text = (ru: string, en: string) => piece.english ? en : ru;
+  switch (piece.key) {
+    case 'games': return text('Заверши первую партию', 'Finish your first game');
+    case 'moves': return text(`Сделай ${n} ходов`, `Make ${n} moves`);
+    case 'wins': return text('Выиграй первую партию', 'Win your first game');
+    case 'teamGames': return text(`Сыграй ${n} партий в паре`, `Play ${n} games with a partner`);
+    case 'pairWins': return text(`Выиграй ${n} раза в одной паре`, `Win ${n} times with the same partner`);
+    case 'promotions': return text('Преврати пешку', 'Promote a pawn');
+    case 'speedWins': return text(`Победи ${n} раза на коротком контроле`, `Win ${n} games at a fast time control`);
+    case 'winStreak': return text(`Победи ${n} раза подряд`, `Win ${n} games in a row`);
+    case 'knightPasses': return text(`Передай напарнику ${n} коней`, `Pass ${n} knights to your partner`);
+    case 'rematchWins': return text(`Выиграй ${n} реванша`, `Win ${n} rematches`);
+    case 'arenaWins': return text('Займи первое место в игре на троих или четверых', 'Win a 3- or 4-player free-for-all');
+    case 'weekStreak': return text(`Играй ${n} недели подряд`, `Play ${n} weeks in a row`);
+    case 'upsets': return text(`Победи фаворита ${n} раза`, `Win ${n} games as the underdog`);
+    case 'dropMates': return text('Поставь мат фигурой из кармана', 'Give checkmate with a drop');
+    case 'modeWins': return text('Победи в семи режимах', 'Win in seven modes');
+    case 'complete': return text('Собери остальные 15 фигурок', 'Collect the other 15 pieces');
+  }
+}
 
 export function guideForPiece(id: number) {
   if (id === 9 || id === 14) return '/rules/bughouse';

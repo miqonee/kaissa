@@ -154,4 +154,10 @@ details[open] .chevron { transform:rotate(180deg); }
   .footer-bottom-nav { justify-content:space-between; gap:4px; }
   .rules-links { left:0; right:auto; }
 }
+@media (max-width:359px) {
+  .footer-bottom-nav { font-size:12px; }
+  .footer-bottom-nav > a { white-space:nowrap; }
+  summary { gap:3px; }
+  summary > :first-child { display:none; }
+}
 </style>

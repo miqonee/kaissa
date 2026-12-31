@@ -7,6 +7,11 @@ const content = JSON.parse(
     "utf8",
   ),
 );
+// Crazyhouse is prerendered from its own file on the same public routes.
+content["/rules/crazyhouse"] = JSON.parse(
+  readFileSync(new URL("../src/content/crazyhouse.json", import.meta.url), "utf8"),
+);
+const modeRoutes = Object.keys(content).filter(path => /^\/(rules|play)\//.test(path));
 const escape = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -102,6 +107,13 @@ for (const [route, variants] of Object.entries(content))
       assert(html.includes(`hreflang="${lang}" href="https://duochess.ru${route}"`), `${file}: ${lang} alternate`);
     }
     const fragment = JSDOM.fragment(appContent);
+    // Every rules or play page must remain directly reachable without JavaScript.
+    for (const destination of modeRoutes) {
+      const href = destination + (locale === "en" ? "?lang=en" : "");
+      const link = fragment.querySelector(`nav a[href="${href}"]`);
+      assert(link?.textContent.trim(), `${file}: missing descriptive link to ${href}`);
+      assert(!link.relList.contains("nofollow"), `${file}: nofollow on ${href}`);
+    }
     const repositorySelector = 'a[href="https://github.com/miqonee/kaissa"]';
     const sourceLink = fragment.querySelector(`nav ${repositorySelector}`);
     assert(sourceLink, `${file}: crawlable source link without JS`);

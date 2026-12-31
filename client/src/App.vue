@@ -101,9 +101,6 @@ const connLabel = computed(() => {
           :aria-current="route.path === '/' ? 'page' : undefined">
           <BrandMark />
           <span class="brand-name">{{ i18n.t.nav.brand }}</span>
-          <span v-if="conn.online != null" class="online-count" :title="i18n.locale === 'en' ? 'Players online' : 'Игроков онлайн'">
-            {{ conn.online }} <span>{{ i18n.locale === 'en' ? 'online' : 'онлайн' }}</span>
-          </span>
         </router-link>
 
         <nav :aria-label="i18n.locale === 'en' ? 'Main navigation' : 'Основная навигация'">

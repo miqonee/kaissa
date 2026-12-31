@@ -5,9 +5,11 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { expect, it } from 'vitest';
 import { GAME_MODES, modeRulesPath } from 'shared';
 import AppFooter from '../src/components/AppFooter.vue';
+import { useAuthStore } from '../src/stores/auth';
+import { useConnectionStore } from '../src/stores/connection';
 import { useI18nStore } from '../src/stores/i18n';
 
-it('keeps every mode link in the closed footer and localizes the destinations without a reload', async () => {
+async function mountFooter() {
   const pinia = createPinia();
   const router = createRouter({
     history: createMemoryHistory(),
@@ -17,6 +19,44 @@ it('keeps every mode link in the closed footer and localizes the destinations wi
   const root = document.createElement('div');
   const app = createApp(AppFooter).use(pinia).use(router);
   app.mount(root);
+  return { app, pinia, root };
+}
+
+it('shows live presence beside the copyright and keeps the public description before sign-in', async () => {
+  const { app, pinia, root } = await mountFooter();
+  try {
+    const connection = useConnectionStore(pinia);
+    const count = () => root.querySelector('.footer-left .online-count')?.textContent?.trim();
+    expect(count()).toBeUndefined();
+    connection.set('connected');
+    connection.online = 0;
+    await nextTick();
+    expect(count()).toBe('0 онлайн');
+    expect(root.textContent).toContain('Шахматы на двоих онлайн');
+    expect(root.querySelector('.footer-desc')?.textContent).toBeTruthy();
+
+    useAuthStore(pinia).user = {
+      id: 1, username: 'Alice', rating: 1200, wins: 0, losses: 0, draws: 0, createdAt: '', isAdmin: false,
+    };
+    connection.online = 34;
+    await nextTick();
+    expect(count()).toBe('34 онлайн');
+    expect(root.textContent).not.toContain('Шахматы на двоих онлайн');
+    useI18nStore(pinia).setLocale('en', false);
+    await nextTick();
+    expect(count()).toBe('34 online');
+
+    connection.set('reconnecting');
+    await nextTick();
+    expect(count()).toBeUndefined();
+    expect(root.textContent).toContain('Team Chess Online');
+  } finally {
+    app.unmount();
+  }
+});
+
+it('keeps every mode link in the closed footer and localizes the destinations without a reload', async () => {
+  const { app, pinia, root } = await mountFooter();
   try {
     for (const [locale, full] of [
       ['ru', 'Исходный код на GitHub'],

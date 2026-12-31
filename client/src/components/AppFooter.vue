@@ -4,9 +4,11 @@ import site from '../content/site.json';
 import AppIcon from './AppIcon.vue';
 import BrandMark from './BrandMark.vue';
 import { useAuthStore } from '../stores/auth';
+import { useConnectionStore } from '../stores/connection';
 import { useI18n } from '../stores/i18n';
 
 const auth = useAuthStore();
+const connection = useConnectionStore();
 const i18n = useI18n();
 const rules = ref<HTMLDetailsElement>();
 
@@ -41,7 +43,13 @@ onBeforeUnmount(() => {
           </router-link>
           <span class="footer-copy">© 2026{{ auth.user ? ' ' + i18n.t.nav.brand : '' }}</span>
           <span class="footer-sep" aria-hidden="true">·</span>
-          <span>{{ i18n.locale === 'ru' ? 'Шахматы на двоих онлайн' : 'Team Chess Online' }}</span>
+          <span v-if="connection.online != null" class="online-count"
+            :title="i18n.locale === 'en' ? 'Players online on DuoChess' : 'Игроков онлайн на DuoChess'">
+            {{ connection.online }} {{ i18n.locale === 'en' ? 'online' : 'онлайн' }}
+          </span>
+          <span v-if="!auth.user || connection.online == null" class="footer-tagline">
+            {{ i18n.locale === 'ru' ? 'Шахматы на двоих онлайн' : 'Team Chess Online' }}
+          </span>
         </div>
         <p v-if="!auth.user" class="footer-desc">{{ i18n.t.footer.brandDesc }}</p>
       </div>
@@ -106,8 +114,10 @@ onBeforeUnmount(() => {
 .footer-brand { color:var(--ink); font:700 16px var(--font-display); gap:5px; }
 .footer-copy { white-space:nowrap; font-weight:500; }
 .footer-sep { color:var(--line-3); }
+.online-count { white-space:nowrap; font-size:12px; font-variant-numeric:tabular-nums; }
+.online-count + .footer-tagline { flex-basis:100%; }
 @media (max-width:359px) {
-  .footer-brand ~ .footer-sep { display:none; }
+  .footer-brand ~ .footer-sep:has(+ .footer-tagline) { display:none; }
 }
 .footer-desc { margin:4px 0 0; color:var(--ink-3); line-height:1.45; }
 .footer-bottom-nav { position:relative; flex-shrink:0; gap:var(--gap-m); font-weight:500; }

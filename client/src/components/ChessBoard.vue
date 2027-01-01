@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import AssistLayer from './AssistLayer.vue';
+import type { Assist } from '../composables/useAssist';
 import { Chessground } from '@lichess-org/chessground';
 import '../styles/chessboard.css';
 import type { Api as CgApi, Color as CgColor, Key } from 'chessground-types';
@@ -10,6 +12,7 @@ import { useSettingsStore } from '../stores/settings';
 const props = withDefaults(
   defineProps<{
     fen: string;
+    assist?: Assist;
     orientation?: 'white' | 'black';
     /** цвет, которым разрешено двигать (null — только просмотр) */
     movableColor?: 'white' | 'black' | null;
@@ -58,7 +61,7 @@ const animConfig = computed(() => {
 });
 
 const el = ref<HTMLElement | null>(null);
-const slots = useSlots();
+
 let cg: CgApi | null = null;
 
 // ---------- утилиты по FEN ----------
@@ -152,7 +155,7 @@ function config() {
     orientation: props.orientation as CgColor,
     // Chessground rounds each square down to whole device pixels. Give
     // overlays the exact rendered bounds instead of the wrapper's size.
-    addDimensionsCssVarsTo: slots.overlay ? el.value?.parentElement : undefined,
+    addDimensionsCssVarsTo: props.assist ? el.value?.parentElement : undefined,
     coordinates: props.coordinates,
     turnColor: (props.fen.split(' ')[1] === 'b' ? 'black' : 'white') as CgColor,
     lastMove: lastMoveKeys(),
@@ -350,7 +353,11 @@ defineExpose({ cancelPremove, dragPocketPiece, resetView });
 <template>
   <div class="board-wrap" :class="{ mini: mini }" role="region" aria-label="Шахматная доска" @mousedown.capture="refreshBounds" @touchstart.capture.passive="refreshBounds" @contextmenu.prevent="onRightClick">
     <div ref="el" class="cg-wrap-item"></div>
-    <slot name="overlay" />
+    <svg v-if="assist" class="assist-plane" viewBox="0 0 8 8">
+      <g :transform="orientation === 'black' ? 'rotate(180 4 4)' : undefined">
+        <AssistLayer :assist="assist" @right-click="onRightClick" />
+      </g>
+    </svg>
   </div>
 </template>
 
@@ -363,6 +370,11 @@ defineExpose({ cancelPremove, dragPocketPiece, resetView });
   contain: layout;
 }
 
+.assist-plane {
+  position:absolute; pointer-events:none; z-index:12;
+  width:var(---cg-width,100%); height:var(---cg-height,100%);
+  top:0; left:0;
+}
 .cg-wrap-item {
   width: 100%;
   aspect-ratio: 1;

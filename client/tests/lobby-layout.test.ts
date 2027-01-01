@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GAME_MODES } from 'shared';
+import { GAME_MODES, lobbyCapacity } from 'shared';
 import { createApp, h, nextTick, type App } from 'vue';
 import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -42,17 +42,25 @@ describe('lobby layout and controls', () => {
     expect(root.querySelector('.lobby-primary .start-section')).not.toBeNull();
     expect(root.querySelector('.lobby-primary .players-panel')).not.toBeNull();
   });
-  it('separates opt-in Double Assist from automatic Duo Clash and ordinary team chess', async () => {
+  it('offers team Assist on partnered tables only, with Duo Clash initially enabled', async () => {
     const toggle = () => root.querySelector<HTMLButtonElement>('.assist-switch');
     expect(toggle()?.getAttribute('aria-checked')).toBe('false');
     toggle()!.click();
     expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-assist', value: true }, expect.any(Function));
     await setState(lobby({ assist: true }));
     expect(toggle()?.getAttribute('aria-checked')).toBe('true');
-    await setState(lobby({ mode: 'team' }));
-    expect(toggle()).toBeNull();
-    await setState(lobby({ mode: 'duo-clash' }));
-    expect(toggle()).toBeNull();
+    for (const mode of ['team', 'bughouse', 'crazyhouse-team'] as const) {
+      await setState(lobby({ mode }));
+      expect(toggle()?.getAttribute('aria-checked')).toBe('false');
+    }
+    for (const mode of ['crazyhouse','three-player','four-player'] as const) {
+      await setState(lobby({ mode, players:lobby().players.slice(0, lobbyCapacity(mode)) }));
+      expect(toggle()).toBeNull();
+    }
+    await setState(lobby({ mode:'duo-clash' }));
+    expect(toggle()?.getAttribute('aria-checked')).toBe('true');
+    await setState(lobby({ mode:'duo-clash', assist:false }));
+    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
     expect(root.querySelector('.mode-rules')?.getAttribute('href')).toBe('/rules/duo-clash');
   });
   it('shows the setup switch for all modes and applies changes from the server only', async () => {

@@ -30,6 +30,28 @@ beforeEach(() => {
 });
 afterEach(() => { app?.unmount(); root.remove(); vi.restoreAllMocks(); vi.useRealTimers(); });
 describe('quick-play board previews', () => {
+  it('lets the first player set Assist, preserves an explicit opt-out and respects occupied tables', async () => {
+    const { state, mode, play } = mount();
+    const toggle = () => root.querySelector<HTMLButtonElement>('.assist-switch');
+    const start = () => root.querySelector<HTMLButtonElement>('.quick-action')!.click();
+    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
+    toggle()!.click(); await settle(); start();
+    expect(play).toHaveBeenLastCalledWith(state.lobby, true);
+    for (const name of ['four-player', 'three-player', 'crazyhouse'] as const) {
+      mode.value = state.lobby.mode = name; await settle();
+      expect(toggle()).toBeNull();
+    }
+    mode.value = state.lobby.mode = 'duo-clash'; await settle();
+    expect(toggle()?.getAttribute('aria-checked')).toBe('true');
+    toggle()!.click(); await settle(); start();
+    expect(play).toHaveBeenLastCalledWith(state.lobby, false);
+    state.lobby.players = [{ userId: 7, username: 'Host', host: true, ready: true, online: true, rating: 1200 }];
+    state.lobby.assist = true; await settle();
+    expect(toggle()?.disabled).toBe(true);
+    expect(toggle()?.getAttribute('aria-checked')).toBe('true');
+    state.lobby.assist = false; await settle();
+    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
+  });
   it('previews all modes on delayed mouse hover without selecting or playing', async () => {
     const { mode, play } = mount();
     expect(popup()).toBeNull();

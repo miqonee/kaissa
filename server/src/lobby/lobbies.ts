@@ -14,7 +14,7 @@ import type {
   MyTableSnapshot,
   RematchProgress,
 } from 'shared';
-import { GAME_MODES, isMultiplayer, isFreeForAll, lobbyCapacity, defaultTimeControl, modeLabel, eloToLevel, supportsShuffledStart } from 'shared';
+import { supportsTeamAssist, teamAssistEnabled, GAME_MODES, isMultiplayer, isFreeForAll, lobbyCapacity, defaultTimeControl, modeLabel, eloToLevel, supportsShuffledStart } from 'shared';
 import { recordGuestRematch } from '../collection/guest.js';
 import { loadPlayerRatings } from '../ratings/service.js';
 import { isNewcomer, newcomerOpponentRating } from './newcomer.js';
@@ -86,7 +86,7 @@ export class Lobby {
     this.code = data.code;
     this.name = data.name;
     this.mode = data.mode;
-    this.assist = data.mode === 'double' && data.assist === true;
+    this.assist = teamAssistEnabled(data.mode, data.assist);
     this.startLayout = data.startLayout ?? 'standard';
     this.timeControl = false && isMultiplayer(data.mode) && data.timeControl.kind === 'none'
       ? defaultTimeControl(data.mode)
@@ -126,7 +126,7 @@ export class Lobby {
       analyticsPublic: this.analyticsPublic,
       name: this.name,
       mode: this.mode,
-      ...(this.assist ? { assist: true } : {}),
+      ...(supportsTeamAssist(this.mode) ? { assist: this.assist } : {}),
       ...(this.startLayout === 'shuffled' ? { startLayout: this.startLayout } : {}),
       timeControl: this.timeControl,
       players,
@@ -856,7 +856,7 @@ export class LobbiesManager {
 
   setAssist(lobbyId: string, uid: number, enabled: boolean): void {
     const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.mode !== 'double' || lobby.started || !lobby.members.get(uid)?.host
+    if (!lobby || !supportsTeamAssist(lobby.mode) || lobby.started || lobby.launching || !lobby.members.get(uid)?.host
       || typeof enabled !== 'boolean' || lobby.assist === enabled) return;
     lobby.assist = enabled;
     if (!lobby.isQuick) {
@@ -899,7 +899,7 @@ export class LobbiesManager {
     lobby.clearCountdown();
     if (wasAuto) { lobby.isAuto = false; lobby.quickStart = true; }
     lobby.mode = mode;
-    lobby.assist = false;
+    lobby.assist = teamAssistEnabled(lobby.mode);
     if (lobby.isQuick || !lobby.name) lobby.name = modeLabel(mode);
     lobby.timeControl = defaultTimeControl(mode);
     lobby.rematchTeams = null;
@@ -1022,7 +1022,7 @@ export class LobbiesManager {
       if (humans.length === 0) {
         if (lobby.quickStart) { this.closeLobby(lobbyId, 'Стол закрыт: все игроки ушли'); return; }
         lobby.clearCountdown();
-        lobby.assist = false;
+        lobby.assist = teamAssistEnabled(lobby.mode);
         lobby.createdAt = Date.now();
         lobby.staleWarned = false;
       } else {
@@ -1249,7 +1249,7 @@ export class LobbiesManager {
     lobby.launching = true;
     try { gameId = await this.games!.createGame({
       analyticsPublic: lobby.analyticsPublic,
-      ...(lobby.assist ? { assist: true } : {}),
+      assist: lobby.assist,
       mode: lobby.mode,
       startLayout: lobby.startLayout,
       timeControl: lobby.timeControl,

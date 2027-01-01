@@ -95,6 +95,6 @@ lobbyRouter.post('/:id/join', requireAuth, asyncRoute(async (req, res) => {
   const r = lobbies.join(lobby, { uid: user.id, username: user.username, rating: user.modeRatings.find(r => r.mode === lobby.mode)?.rating ?? 1200, isGuest: user.isGuest }, typeof req.body?.replace === 'string' ? req.body.replace : undefined);
   if (!r.ok) return void res.status(r.code === 'forbidden' ? 403 : 409).json(r);
   // A lobby can open in a new document. Apply the host's quick-play choice on admission.
-  if (lobby.isQuick && req.body?.assist === true) lobbies.setAssist(lobby.id, user.id, true);
+  if (lobby.isQuick && typeof req.body?.assist === 'boolean') lobbies.setAssist(lobby.id, user.id, req.body.assist);
   res.json({ joined: true });
 }));

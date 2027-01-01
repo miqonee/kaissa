@@ -53,6 +53,49 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('Team drawings', () => {
+  const update = { gameId:99, board:0, ply:0, arrows:[{ from:'e2', to:'e4', color:'green' as const }] };
+  async function match(mode:'team'|'crazyhouse-team'|'crazyhouse'|'bughouse'|'double'|'three-player'|'four-player'|'duo-clash', assist?:boolean) {
+    const m = new GamesManager();
+    const seats = ['three-player','four-player','double'].includes(mode)
+      ? [1,3,2,4].slice(0, mode === 'three-player' ? 3 : 4).map(n => player(n)) : undefined;
+    const id = await m.createGame({mode, assist, timeControl:{kind:'none',baseMin:0,incSec:0},
+      team1:seats ? [] : mode === 'crazyhouse' ? [player(1)] : [player(1),player(2)],
+      team2:seats ? [] : mode === 'crazyhouse' ? [player(3)] : [player(3),player(4)], seats});
+    return { m, id, state:() => m.toGameState(m.getActive(id)!) };
+  }
+  it.each(['team','crazyhouse-team','bughouse','double'] as const)('limits %s drawings to the current pair and position', async mode => {
+    const { m,id,state } = await match(mode,true);
+    expect(state().assist).toBe(true);
+    m.assist(1, { ...update, ply:1 });
+    m.assist(1, { ...update, board:3 });
+    m.assist(77, update);
+    if (mode!=='double') m.assist(1, { ...update, arrows:[{from:'i2',to:'i3',color:'blue'}] });
+    expect(m.assistState(id,2)).toEqual([]);
+    m.assist(1,update);
+    expect(m.assistState(id,2)).toEqual([{ ...update, fromId:1 }]);
+    expect(m.assistState(id,3)).toEqual([]);
+    expect(m.assistState(id,77)).toEqual([]);
+    expect(JSON.stringify(state())).not.toContain('arrows');
+    if (mode === 'double') return;
+    if (mode === 'bughouse') {
+      m.assist(1,{...update, board:1});
+      expect(m.assistState(id,2)).toHaveLength(2);
+    }
+    expect(await m.applyMove(id,1,{boardIndex:0,from:'e2',to:'e4'})).toEqual({ok:true});
+    m.assist(1,update);
+    expect(m.assistState(id,2).map(d => d.board)).toEqual(mode==='bughouse' ? [1] : []);
+    if (mode === 'bughouse') expect(state().boardPlies).toEqual([1,0]);
+  });
+  it.each(['team','crazyhouse-team','bughouse','double','crazyhouse','three-player','four-player','duo-clash'] as const)('rejects unsolicited sharing in %s', async mode => {
+    const { m,id,state } = await match(mode,
+      mode==='duo-clash' ? false : ['crazyhouse','three-player','four-player'].includes(mode) ? true : undefined);
+    expect(state().assist).not.toBe(true);
+    m.assist(1,update);
+    expect(m.assistState(id,1)).toEqual([]);
+  });
+});
+
 describe('GamesManager multiplayer FFA modes', () => {
   it('enforces seat turn order, rejects out-of-turn moves, and continues after one player resigns', async () => {
     const m = new GamesManager();

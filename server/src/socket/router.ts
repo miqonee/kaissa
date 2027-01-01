@@ -353,12 +353,12 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       cb?.({ ok: true });
     }));
 
-    let lastAssist = 0;
+    const lastAssist = new Map<number, number>();
     socket.on('game:assist', data => {
-      if (!ctx || Date.now() - lastAssist < 25 || !Array.isArray(data?.arrows) || data.arrows.length > 32) return;
+      if (!ctx || Date.now() - (lastAssist.get(data?.board) ?? 0) < 25 || !Array.isArray(data?.arrows) || data.arrows.length > 32) return;
       const parsed = assistSchema.safeParse(data);
       if (!parsed.success || !socket.rooms.has(gamesManager.gameRoom(parsed.data.gameId))) return;
-      lastAssist = Date.now();
+      lastAssist.set(parsed.data.board, Date.now());
       gamesManager.assist(ctx.uid, parsed.data);
     });
 

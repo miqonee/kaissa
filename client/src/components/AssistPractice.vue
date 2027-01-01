@@ -43,7 +43,7 @@ function keydown(e: KeyboardEvent) {
   <div class="practice">
     <OpeningBoard tabindex="0" role="group" :aria-label="en ? 'Practice board. Use arrow keys and Enter to pick two squares.' : 'Учебная доска. Выберите две клетки стрелками и клавишей Enter.'"
       @keydown="keydown">
-      <AssistLayer :assist="assist" :files="8" draw />
+      <AssistLayer :assist="assist" practice />
       <rect class="cursor" :x="x+.05" :y="y+.05" width=".9" height=".9" fill="none" stroke="white" stroke-width=".08" pointer-events="none" />
     </OpeningBoard>
     <AssistPalette :assist="assist" />

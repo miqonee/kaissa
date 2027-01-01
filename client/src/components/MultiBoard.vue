@@ -2,12 +2,15 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { MPiece, MultiMode, MultiSnapshot, PieceType } from 'shared';
 import { getTopology, MultiChess, SEAT_COLORS } from 'shared';
+import AssistLayer from './AssistLayer.vue';
+import type { Assist } from '../composables/useAssist';
 import PawnPromotionDialog from './PawnPromotionDialog.vue';
 import MultiDragPiece from './MultiDragPiece.vue';
 
 const props = withDefaults(
   defineProps<{
     mode: MultiMode;
+    assist?: Assist;
     locale?: 'ru' | 'en';
     snapshot?: MultiSnapshot | null;
     fen?: string | null;
@@ -206,6 +209,13 @@ function findCellAtPoint(pt: [number, number]): string | null {
   return null;
 }
 
+// The overlay shares the cells' coordinate system, including the seat rotation.
+const arrowGeometry = computed(() => {
+  const centers = new Map(topology.value.cells.map(cell => [cell.id, cell.center]));
+  return { width:viewWidth.value, height:viewHeight.value, unit:props.mode === 'three-player' ? 50 : 60,
+    home:centers.has('e4') ? 'e4' : topology.value.cells[0].id, cellAt:findCellAtPoint, center:(key:string) => centers.get(key) };
+});
+
 function onCellClick(cellId: string): void {
   if (props.mini || !props.myTurn || promotionMove.value) return;
   if (selectedFrom.value && activeDests.value.has(cellId)) {
@@ -299,7 +309,7 @@ defineExpose({ resetView });
       ref="svgRef"
       class="multi-board-svg"
       :viewBox="`${boardFrame.x} ${boardFrame.y} ${boardFrame.width} ${boardFrame.height}`"
-      role="img"
+      :role="assist ? 'group' : 'img'"
       :aria-label="mode === 'double' ? 'Double Chess 16×8' : mode === 'four-player' ? '4-Player Cross Chessboard' : '3-Player Hexagonal Chessboard'"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
@@ -387,9 +397,7 @@ defineExpose({ resetView });
           </template>
         </g>
 
-        <g v-if="mode === 'double' && !mini && $slots.overlay" transform="translate(24 24) scale(60)">
-          <slot name="overlay" />
-        </g>
+        <AssistLayer v-if="assist && !mini" :assist="assist" :geometry="arrowGeometry" />
         <!-- Only this small component reacts to pointer coordinates. -->
         <MultiDragPiece v-if="dragState" ref="dragPieceRef"
           :href="pieceHref(dragState.piece)" :size="cellSize(dragState.from)"

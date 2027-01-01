@@ -11,13 +11,12 @@ import ClockDisplay from './ClockDisplay.vue';
 import AppIcon from './AppIcon.vue';
 import ChessBoard from './ChessBoard.vue';
 import PawnPromotionDialog from './PawnPromotionDialog.vue';
-import AssistLayer from './AssistLayer.vue';
-import AssistPalette from './AssistPalette.vue';
+import AssistControls from './AssistControls.vue';
 
 const props = defineProps<{
   board: ClashBoard; players: GameParticipantInfo[]; uid: number; partner?: number;
   elapsed: () => number; cursor?: number; active: boolean; focusOnly: boolean; compact: boolean;
-  assist?: Assist; helper: boolean; title: string; busy: boolean; replay: boolean;
+  assist?: Assist; title: string; busy: boolean; replay: boolean;
 }>();
 const emit = defineEmits<{
   focusBoard: [];
@@ -107,22 +106,12 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
     <div class="chess">
       <ChessBoard ref="boardRef" :fen="position.fen" :orientation="side === 'w' ? 'white' : 'black'"
         :movable-color="canMove ? (side === 'w' ? 'white' : 'black') : null" :dests="dests" coordinates
-        :mini="compact" :clock-remaining-ms="animationClock" :last-move="position.last" :check-square="checkSquare" @move="requestMove">
-        <template #overlay>
-          <svg v-if="assist && !focusOnly" class="assist-plane" viewBox="0 0 8 8">
-            <g :transform="side === 'b' ? 'rotate(180 4 4)' : undefined">
-              <AssistLayer :assist="assist" :draw="helper" :files="8" />
-            </g>
-          </svg>
-        </template>
-      </ChessBoard>
+        :mini="compact" :clock-remaining-ms="animationClock" :last-move="position.last" :check-square="checkSquare" @move="requestMove"
+        :assist="!focusOnly ? assist : undefined" />
       <div v-if="board.outcome && !replay" class="finish"><strong>{{ result }}</strong></div>
     </div>
     <button v-if="focusOnly" class="select-board" :aria-label="(en ? 'Open ' : 'Открыть ') + title" @click="emit('focusBoard')" />
-    <div v-if="assist && helper && !focusOnly" class="tools">
-      <AssistPalette :assist="assist" />
-      <small>{{ en ? 'Only your partner sees these arrows' : 'Стрелки видны только напарнику' }}</small>
-    </div>
+    <AssistControls v-if="assist && !focusOnly" class="tools" :assist="assist" />
     <div v-if="replay" class="replay-controls">
       <button :disabled="!ply" :aria-label="en ? 'Starting position' : 'Начальная позиция'" @click="emit('review', 0)"><AppIcon name="skip-back" /></button>
       <button :disabled="!ply" :aria-label="en ? 'Previous move' : 'Предыдущий ход'" @click="emit('review', ply - 1)"><AppIcon name="chevron-left" /></button>
@@ -158,9 +147,9 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
 .side time :deep(.low) { color:var(--bad); }
 .side time { margin-left:auto; font:600 19px var(--font-mono); }
 .chess { position:relative; align-self:center; grid-row:3; border-radius:6px; overflow:hidden; isolation:isolate; }
-.assist-plane,.finish,.select-board { position:absolute; inset:0; width:100%; height:100%; z-index:20; pointer-events:none; }
-.chess :deep(cg-container),.assist-plane { inset:auto; left:calc((100% - var(---cg-width,100%)) / 2); top:calc((100% - var(---cg-height,100%)) / 2); }
-.assist-plane { width:var(---cg-width,100%); height:var(---cg-height,100%); }
+.finish,.select-board { position:absolute; inset:0; width:100%; height:100%; z-index:20; pointer-events:none; }
+.chess :deep(cg-container),.chess :deep(.assist-plane) { inset:auto; left:calc((100% - var(---cg-width,100%)) / 2); top:calc((100% - var(---cg-height,100%)) / 2); }
+
 .finish { display:grid; place-items:center; background:#100e0a55; }
 .finish strong { padding:12px 20px; font:600 19px var(--font-display); color:var(--ink); background:var(--surface); border-radius:10px; }
 .tools { container-type:inline-size; margin-top:3px; text-align:center; grid-row:5; }

@@ -28,6 +28,9 @@ import {
   playQueenLossSound,
   playGameEndSound,
 } from '../audio/sounds';
+import AssistControls from '../components/AssistControls.vue';
+import AssistPen from '../components/AssistPen.vue';
+import { useAssist } from '../composables/useAssist';
 import ChessBoard from '../components/ChessBoard.vue';
 import ClockDisplay from '../components/ClockDisplay.vue';
 import { animationClockRange } from '../game/clockDisplay';
@@ -127,6 +130,16 @@ const isParticipant = computed(() => state.value?.participants.some((p) => p.use
 const myParticipant = computed(() => state.value?.participants.find((p) => p.userId === myId.value) ?? null);
 
 const isPlaying = computed(() => isParticipant.value && state.value?.status === 'active');
+const canDraw = computed(() => isPlaying.value && !!myParticipant.value && !myParticipant.value.isBot && !state.value?.savingResult);
+function boardAssist(board: 0 | 1) {
+  return useAssist(gameId, () => {
+    const st = state.value, me = myParticipant.value;
+    if (!st || !me || !canDraw.value || !st.fens[board]) return;
+    const partner = st.assist ? st.participants.find(p => p.team === me.team && p.userId !== me.userId) : undefined;
+    return { uid:me.userId, partner:partner?.userId, board, ply:st.boardPlies?.[board] ?? st.moveNumber };
+  });
+}
+const arrows = [boardAssist(0), boardAssist(1)] as const;
 const showMobileTeamTurn = computed(() => {
   const player = myParticipant.value;
   return compactLayout.value && state.value?.mode === 'team' && isPlaying.value &&
@@ -977,11 +990,13 @@ function resultHeadline(): string {
             <span v-if="mobileTeamPremove" class="mobile-team-premove">
               <AppIcon name="bolt" :size="12" />{{ i18n.t.game.mobileTeamTurn.premove }}
             </span>
+            <AssistPen v-if="canDraw" :assist="arrows[0]" />
           </div>
           <!-- Сама доска -->
           <div class="board-frame">
             <ChessBoard
               :ref="el => setBughouseBoard(0, el)"
+              :assist="canDraw ? arrows[0] : undefined"
               :drop-piece="myTurnOn(0) ? selectedDrop : null"
               :drop-dests="myTurnOn(0) && selectedDrop ? state.legalDrops?.[0]?.[selectedDrop] ?? [] : []"
               @drop="onDrop(0, $event)" @cancel-drop="selectedDrop = null"
@@ -1117,7 +1132,8 @@ function resultHeadline(): string {
           <PocketBar v-if="pocketOfBoard(bc.index, otherColor(viewedColor(bc.index)))"
             :pocket="pocketOfBoard(bc.index, otherColor(viewedColor(bc.index)))!" :color="otherColor(viewedColor(bc.index))" :interactive="false" :selected="null" :label="i18n.t.bughouse.opponentPocket" />
           <div class="board-frame">
-            <ChessBoard :ref="(el) => setBughouseBoard(bc.index, el)" :fen="fenOf(bc.index)" :orientation="orientationOf(bc.index)"
+            <ChessBoard :ref="(el) => setBughouseBoard(bc.index, el)"
+              :assist="canDraw ? arrows[bc.index] : undefined" :fen="fenOf(bc.index)" :orientation="orientationOf(bc.index)"
               :movable-color="movableOn(bc.index)" :can-premove="canPremoveOn(bc.index)" :dests="destsByBoard[bc.index]"
               :check-square="checkByBoard[bc.index]" :last-move="lastMoveOf(bc.index)"
               :drop-piece="myTurnOn(bc.index) ? selectedDrop : null"
@@ -1166,6 +1182,8 @@ function resultHeadline(): string {
               <strong v-if="state.timeControl.kind === 'clock'" class="mono"><ClockDisplay :read="() => clockMs(bc.index, viewedColor(bc.index))" /></strong>
             </div>
           </div>
+          <AssistControls v-if="canDraw && (!compactLayout || bc.index === myBoard || partnerExpanded)"
+            :assist="arrows[bc.index]" />
         </div>
       </section>
 
@@ -1246,6 +1264,8 @@ function resultHeadline(): string {
           </div>
         </div>
 
+        <AssistControls v-if="canDraw && state.mode !== 'bughouse'" :assist="arrows[0]" sidebar
+          :external-pen="showMobileTeamTurn" />
         <MatchChat
           v-if="isPlaying && !drawerChat && state.mode !== 'bughouse'"
           ref="chatPanel"
@@ -2639,6 +2659,16 @@ function resultHeadline(): string {
 .game-layout { align-items: stretch; }
 .boards-container { min-width: 0; }
 .game-sidebar { height: auto; min-height: 0; contain: size; overflow: clip; }
+.game-sidebar > .arrow-controls { flex:none; }
+.mobile-team-turn .pen { margin-left:auto; }
+.bughouse-board-col > .arrow-controls { width:min(100%,var(--board-size,500px)); margin-inline:auto; grid-column:1/-1; }
+@media (max-width:1024px) {
+  .game-sidebar > .arrow-controls { grid-row:3; max-width:540px; width:100%; margin-inline:auto; }
+  /* The fixed chat launcher would cover Undo and Clear on short screens. */
+  .game-page:not(.bughouse):has(.arrow-controls) > .game-tools {
+    position:static; order:1; align-self:flex-end; flex-direction:row; align-items:center;
+  }
+}
 .game-sidebar > .game-topbar, .game-sidebar > .queue-panel { flex: none; }
 .game-sidebar > .opening-panel { flex: 1; min-height: 0; overflow-y: auto; }
 .game-page .team-board-wrapper { width: min(100%, var(--board-size, 600px)); max-width: none; margin-inline: auto; container-type: inline-size; }
@@ -2745,7 +2775,7 @@ function resultHeadline(): string {
   .bughouse-board-col { grid-template-rows: 24px 36px auto 36px; }
   .bughouse-board-col > .board-top-info { grid-column: 1 / -1; grid-row: 1; width: 100%; }
   .bughouse-board-col > .bughouse-seat { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-  .bughouse-board-col > .bughouse-seat:last-child { grid-row: 4; }
+  .bughouse-board-col > .board-frame ~ .bughouse-seat { grid-row: 4; }
   .bughouse-board-col > .board-frame { grid-column: 2; grid-row: 3; }
   .bughouse-board-col > .pocket { grid-column: 1; grid-row: 3; align-self: center; width: 100%; }
   .bughouse-board-col > .board-frame ~ .pocket { grid-column: 3; }

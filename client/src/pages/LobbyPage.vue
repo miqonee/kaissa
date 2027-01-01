@@ -7,7 +7,7 @@ import { tableError, withTableAdmission } from '../composables/tableAdmission';
 import AssistSwitch from '../components/AssistSwitch.vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Ack, ChatMessage, LobbyControl, LobbySummary, LobbyViewTicket, StartLayout, TimeControl } from 'shared';
-import { GAME_MODES, supportsShuffledStart, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
+import { GAME_MODES, supportsTeamAssist, teamAssistEnabled, supportsShuffledStart, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
 import { getSocket, onSocketResync, nextLobbyView } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
@@ -499,9 +499,12 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
                 :key="mode" :value="mode" :disabled="modeUnavailable(mode)">{{ modeLabel(mode) }}</option>
             </select>
           </SelectField>
-          <AssistSwitch v-if="lobby.mode === 'double'" :model-value="!!lobby.assist" :disabled="!isHost || modeBusy"
+          <AssistSwitch v-if="supportsTeamAssist(lobby.mode)" :model-value="teamAssistEnabled(lobby.mode, lobby.assist)" :disabled="!isHost || modeBusy"
             @update:model-value="control({ type: 'set-assist', value: $event })" />
-          <small v-if="lobby.mode === 'duo-clash'" class="dim">{{ i18n.locale === 'en' ? 'Unrated · Assist after a loss or draw' : 'Без рейтинга · Assist после поражения или ничьей' }}</small>
+          <small v-if="lobby.mode === 'duo-clash'" class="dim">
+            {{ i18n.locale === 'en' ? 'Unrated' : 'Без рейтинга' }}
+            <template v-if="lobby.assist !== false">{{ i18n.locale === 'en' ? ' · Assist after a loss or draw' : ' · Assist после поражения или ничьей' }}</template>
+          </small>
           <div class="lobby-shuffle">
             <ShuffledStartSwitch :model-value="lobby.startLayout === 'shuffled'" :disabled="shuffleDisabled"
               details-id="lobby-shuffle-details" @update:model-value="changeStartLayout" />

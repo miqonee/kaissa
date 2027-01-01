@@ -6,6 +6,9 @@ import githubPaths from './github-paths.json';
  * из других компонентов (из <script setup> экспорт запрещён).
  */
 export type IconName =
+  | 'lock'
+  | 'users'
+  | 'undo'
   | 'user'
   | 'github'
   | 'sun'
@@ -55,6 +58,9 @@ export const FILLED_ICONS: ReadonlySet<IconName> = new Set<IconName>([
 
 /** Геометрия иконок в системе координат 24×24 */
 export const ICON_PATHS: Record<IconName, string[]> = {
+  lock: ['M7 10V7a5 5 0 0 1 10 0v3M12 15v2', 'M7 10h10q3 0 3 3v6q0 3-3 3H7q-3 0-3-3v-6q0-3 3-3Z'],
+  users: ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3.2a4 4 0 0 1 0 7.6M18 14a5 5 0 0 1 4 5v2'],
+  undo: ['M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2'],
   user: ['M20 21v-2a7 7 0 0 0-14 0v2', 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
   github: githubPaths,
   sun: [

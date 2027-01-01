@@ -41,7 +41,7 @@ import { CrazyhouseGame } from 'shared/crazyhouse';
 import { chooseCrazyhouseMove } from '../ai/crazyhouse.js';
 import { randomShuffledRank } from './shuffled.js';
 import { DuoClash } from './duoClash.js';
-import { currentBoards, clashAssistBoard, type AssistUpdate } from 'shared';
+import { teamAssistEnabled, currentBoards, clashAssistBoard, type AssistUpdate } from 'shared';
 import { TeamGame } from './teamGame.js';
 import { clockOnMove, clockSnapshot, initClock, type ClockState } from './clock.js';
 import {
@@ -119,7 +119,8 @@ interface ActiveParticipant {
 
 interface ActiveGame {
   assist?: boolean;
-  drawings?: Map<number, AssistUpdate>;
+  boardPlies?: [number, number];
+  drawings?: Map<string, AssistUpdate & { fromId: number }>;
   analyticsPublic?: boolean;
   ratingKind: RatingKind;
   startLayout: StartLayout;
@@ -486,7 +487,8 @@ export class GamesManager {
         : undefined;
 
       const game: ActiveGame = {
-        assist: opts.mode === 'duo-clash' || (opts.mode === 'double' && opts.assist === true),
+        assist: teamAssistEnabled(opts.mode, opts.assist),
+        boardPlies: opts.mode === 'bughouse' ? [0, 0] : undefined,
         ratingKind: kind,
         startLayout,
         shuffledRank,
@@ -805,6 +807,7 @@ export class GamesManager {
     }
 
     captureGeographyStart(g, uid, p.isBot, country, now);
+    if (g.boardPlies) g.boardPlies[data.boardIndex]++;
     g.boardsStarted[data.boardIndex] = true;
 
     if (g.pacing) {
@@ -910,7 +913,7 @@ export class GamesManager {
       await this.finish(g, result, reason, board);
     }
     if (g.drawings) {
-      for (const [uid, data] of g.drawings) if (!this.assistPartner(g, uid, data)) g.drawings.delete(uid);
+      for (const [key, data] of g.drawings) if (!this.assistPartner(g, data.fromId, data)) g.drawings.delete(key);
     }
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
     if (g.status === 'active' && !g.pendingFinish) {
@@ -1234,10 +1237,14 @@ export class GamesManager {
     const partner = g.participants.find(p => p.team === player.team && p.uid !== uid);
     if (!partner) return;
     if (g.mode === 'double' && data.board === 0 && data.ply === g.ply) return partner;
-    if (g.engine instanceof DuoClash) {
+    if (!data.arrows.every(a => /^[a-h][1-8]$/.test(a.from) && /^[a-h][1-8]$/.test(a.to))) return;
+    if (g.mode === 'team' || g.mode === 'crazyhouse-team') {
+      if (data.board === 0 && data.ply === g.ply) return partner;
+    } else if (g.mode === 'bughouse') {
+      if ((data.board === 0 || data.board === 1) && g.boardPlies?.[data.board] === data.ply) return partner;
+    } else if (g.engine instanceof DuoClash) {
       const board = clashAssistBoard(g.engine.snapshot(), uid, partner.uid);
-      if (board && board.id === data.board && board.moves.length === data.ply &&
-          data.arrows.every(a => /^[a-h]/.test(a.from) && /^[a-h]/.test(a.to))) return partner;
+      if (board && board.id === data.board && board.moves.length === data.ply) return partner;
     }
   }
 
@@ -1247,7 +1254,7 @@ export class GamesManager {
     const partner = this.assistPartner(g, uid, data);
     if (!partner) return;
     g.drawings ??= new Map();
-    g.drawings.set(uid, data);
+    g.drawings.set(`${uid}:${data.board}`, { ...data, fromId: uid });
     for (const id of [partner.uid, uid]) {
       presence.emitToUser(id, 'game:assist', { ...data, fromId: uid });
     }
@@ -1257,7 +1264,8 @@ export class GamesManager {
   assistState(gameId: number, uid: number) {
     const g = this.games.get(gameId);
     if (!g?.drawings) return [];
-    return [...g.drawings].flatMap(([fromId, data]) => {
+    return [...g.drawings.values()].flatMap(data => {
+      const { fromId } = data;
       const partner = this.assistPartner(g, fromId, data);
       return partner && (partner.uid === uid || fromId === uid) ? [{ ...data, fromId }] : [];
     });
@@ -1355,7 +1363,7 @@ export class GamesManager {
         ratingKind: g.ratingKind, savingResult: Boolean(g.pendingFinish), endBoardIndex: g.endBoardIndex,
         status: g.status, result: g.result, reason: g.reason, timeControl: g.timeControl,
         participants: g.participants.map(toParticipantInfo), moveNumber: g.ply, startedAt: g.startedAt,
-        chat: g.chat.slice(-50), clash, assist: running && clash.stage !== 'team-final', pockets: null,
+        chat: g.chat.slice(-50), clash, assist: !!g.assist && running && clash.stage !== 'team-final', pockets: null,
         fens: boards.map(b => b.fen), turns: boards.map(b => b.turn),
         clocks: boards.map(b => b.clocks ?? [0, 0]), clocksActive: boards.map(b => running ? b.active : null),
         turnUserIds: boards.map(b => running ? b.mover ?? 0 : 0),
@@ -1480,6 +1488,8 @@ export class GamesManager {
       timeControl: g.timeControl,
       participants: g.participants.map(toParticipantInfo),
       fens,
+      ...(g.boardPlies ? { boardPlies: [...g.boardPlies] as [number, number] } : {}),
+      ...(g.assist ? { assist: true } : {}),
       pockets,
       moveNumber: g.ply,
       moves,

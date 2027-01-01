@@ -42,14 +42,14 @@ const active = computed(() => ready.value && state.value.status === 'active' && 
 const clash = computed(() => state.value.clash!);
 const tables = computed(() => currentBoards(clash.value));
 const mine = computed(() => tables.value.find(b => boardColor(b, uid.value) && !b.outcome));
-const helper = computed(() => partner.value && clashAssistBoard(clash.value, uid.value, partner.value.userId));
+const helper = computed(() => state.value.assist && partner.value && clashAssistBoard(clash.value, uid.value, partner.value.userId));
 const assistPos = computed(() => {
   const b = helper.value || mine.value;
-  if (state.value.assist && active.value && partner.value && b) {
-    return { board:b.id, ply:b.moves.length, partner:partner.value.userId, uid:uid.value };
-  }
+  if (!active.value || !me.value || !b) return;
+  return { board:b.id, ply:b.moves.length, partner:state.value.assist ? partner.value?.userId : undefined,
+    uid:uid.value, receiveOnly:!helper.value };
 });
-const assist = useAssist(gameId, () => assistPos.value, true);
+const assist = useAssist(gameId, () => assistPos.value);
 const narrow = ref(window.innerWidth <= 740);
 const overview = ref(false);
 const selected = ref<number>();
@@ -210,7 +210,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="clash-game" :class="{ 'has-tools': helper && active }">
+  <div class="clash-game" :class="{ 'has-tools': !!assistPos }">
     <header class="panel clash-header">
       <div class="mode">
         <router-link to="/" :aria-label="en ? 'Lobby' : 'К столам'"><AppIcon name="arrow-left" :size="18" /></router-link>
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
         :uid="uid" :partner="partner?.userId" :elapsed="elapsed" :active="active"
         :compact="narrow && pair && !overview && focused.id !== b.id"
         :focus-only="narrow && pair && (overview || focused.id !== b.id) && !b.outcome"
-        :assist="assistPos?.board === b.id ? assist : undefined" :helper="helper?.id === b.id"
+        :assist="assistPos?.board === b.id ? assist : undefined"
         :busy="busy" :replay="finished" :cursor="reviewPly" @review="review"
         @focus-board="focus(b.id)" @move="(from, to, promo) => move(b,from,to,promo)" />
     </div>

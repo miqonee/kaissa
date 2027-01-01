@@ -6,7 +6,7 @@ import { useAssist, type Assist } from '../src/composables/useAssist';
 
 const wire = vi.hoisted(() => ({ connected:true, on:vi.fn(), emit:vi.fn(), off:vi.fn() }));
 vi.mock('../src/api/socket', () => ({ getSocket: () => wire }));
-const position = ref({ uid:1, partner:2, board:1, ply:3 });
+const position = ref<{uid:number;partner?:number;board:number;ply:number;receiveOnly?:boolean} | undefined>({ uid:1, partner:2, board:1, ply:3 });
 const arrow: AssistArrow = { from:'a1', to:'b3', color:'green' };
 let app: App;
 let palette: Assist;
@@ -49,13 +49,66 @@ describe('Private arrows', () => {
     receive(data);
     expect(palette.state.received).toEqual([arrow]);
     palette.commit(arrow);
-    position.value = { ...position.value, board:2, ply:0 };
+    position.value = { ...position.value!, board:2, ply:0 };
     vi.advanceTimersByTime(100);
     expect(wire.emit).not.toHaveBeenCalled();
     expect(palette.state.received).toEqual([]);
     expect(palette.state.arrows).toEqual([]);
     expect(palette.state.history).toEqual([]);
   });
+  it('keeps local drafts off the wire when switching, clearing, undoing or receiving an echo', () => {
+    const local: AssistArrow = { from:'b1', to:'c3', color:'red' };
+    palette.choose(true);
+    palette.commit(local);
+    palette.choose(false);
+    vi.advanceTimersByTime(60);
+    expect(wire.emit).not.toHaveBeenCalled();
+    palette.commit(arrow);
+    palette.choose(true);
+    palette.commit({ ...local, color:'blue' });
+    vi.advanceTimersByTime(60);
+    expect(wire.emit).toHaveBeenCalledTimes(1);
+    expect(wire.emit.mock.calls[0][1].arrows).toEqual([arrow]);
+    receive({ fromId:1, gameId:4, board:1, ply:3, arrows:[arrow] });
+    palette.undo();
+    expect(palette.state.personal).toEqual([local]);
+    palette.clear();
+    vi.advanceTimersByTime(60);
+    expect(wire.emit.mock.calls[1][1].arrows).toEqual([]);
+    palette.undo();
+    vi.advanceTimersByTime(60);
+    expect(wire.emit.mock.calls[2][1].arrows).toEqual([arrow]);
+    expect(palette.state.personal).toEqual([local]);
+    position.value!.ply++;
+    expect(palette.state.personal).toEqual([]);
+    expect(palette.state.history).toEqual([]);
+    expect(palette.state.personalOnly).toBe(true);
+  });
+
+  it('keeps personal drawings local on solo boards and on a finalist’s board', () => {
+    for (const pos of [{uid:1,board:0,ply:3}, {uid:1,board:2,ply:3,partner:2,receiveOnly:true}]) {
+      position.value = pos;
+      palette.choose(false);
+      palette.commit(arrow);
+      expect(palette.state.personal).toEqual([arrow]);
+      expect(palette.state.arrows).toEqual([]);
+      palette.clear();palette.undo();
+      vi.advanceTimersByTime(60);
+      expect(wire.emit).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps the private recipient selected when a reconnect temporarily removes the board', () => {
+    palette.choose(true);
+    const previous = position.value;
+    position.value = undefined;
+    position.value = previous;
+    palette.commit(arrow);
+    vi.advanceTimersByTime(60);
+    expect(palette.state.personalOnly).toBe(true);
+    expect(wire.emit).not.toHaveBeenCalled();
+  });
+
   it('never sends a tutorial gesture', () => {
     palette.preview();
     expect(palette.state.demo).toBe(true);

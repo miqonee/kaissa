@@ -40,8 +40,7 @@ import {
   playGameEndSound,
   playMoveSound,
 } from '../audio/sounds';
-import AssistLayer from '../components/AssistLayer.vue';
-import AssistPalette from '../components/AssistPalette.vue';
+import AssistControls from '../components/AssistControls.vue';
 import { useAssist } from '../composables/useAssist';
 import MultiBoard from '../components/MultiBoard.vue';
 import ChatWidget from '../components/ChatWidget.vue';
@@ -96,9 +95,10 @@ const multiMode = computed<MultiMode>(() =>
 const isDouble = computed(() => multiMode.value === 'double');
 const assistPos = computed(() => {
   const st = state.value, me = myParticipant.value;
-  if (!st?.assist || st.mode !== 'double' || !me || st.status !== 'active') return;
-  const partner = st.participants.find(p => p.team === me.team && p.userId !== me.userId);
-  if (partner) return { uid: me.userId, partner: partner.userId, board: 0, ply: st.moveNumber };
+  if (!st || !me || me.isBot || st.status !== 'active' || st.savingResult) return;
+  const partner = st.assist && st.mode === 'double'
+    ? st.participants.find(p => p.team === me.team && p.userId !== me.userId) : undefined;
+  return { uid: me.userId, partner: partner?.userId, board: 0, ply: st.moveNumber };
 });
 const assist = useAssist(gameId, () => assistPos.value, false);
 const isDoubleSpectator = computed(() => isDouble.value && !isParticipant.value);
@@ -717,10 +717,9 @@ onBeforeUnmount(() => {
           :dests="dests"
           :last-move="lastMove"
           :checked-king-squares="checkedKingSquares"
+          :assist="assistPos ? assist : undefined"
           @move="onBoardMove"
-        >
-          <template v-if="assistPos" #overlay><AssistLayer :assist="assist" :files="16" draw /></template>
-        </MultiBoard>
+        />
       </div>
     </main>
 
@@ -741,7 +740,7 @@ onBeforeUnmount(() => {
 
     <div class="game-tools">
       <GameViewers v-if="state.status === 'active'" :game-id="gameId" :inline="isDouble" />
-      <AssistPalette v-if="assistPos" :assist="assist" toggle />
+      <AssistControls v-if="assistPos" :assist="assist" />
       <ChatWidget
         ref="chatWidgetRef"
         :messages="chat"
@@ -1026,6 +1025,14 @@ onBeforeUnmount(() => {
 }
 
 
+/* Leave the bottom rank and the drawing controls inside the viewport. */
+@media (min-width: 769px) {
+  .multi-game-page:not(.double-game):has(.arrow-controls) .board-stage {
+    width: min(100vw - 280px, max(480px, 100dvh - 190px));
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
 @media (max-width: 768px) {
   .board-stage {
     flex-direction: column;
@@ -1100,8 +1107,19 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .game-tools { display: contents; }
+.game-tools > .arrow-controls { align-self:center; justify-self:center; width:fit-content; max-width:100%; }
+.game-tools > .arrow-controls.mobile { width:min(100%,420px); }
+@media (max-width:768px) {
+  .multi-game-page:not(.double-game) .game-tools:has(.arrow-controls) {
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .multi-game-page:not(.double-game) .game-tools:has(.arrow-controls) :deep(.chat-widget-root) {
+    position:static; align-self:flex-end;
+  }
+}
+.double-game .game-tools > .arrow-controls { min-width:min(100%,280px); }
 .double-game .game-tools { display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; gap: 6px; flex: none; }
-.double-game .game-tools :deep(.palette) { grid-column: 2; }
+.double-game .game-tools :deep(.arrow-controls) { grid-column: 2; }
 .double-game .game-tools :deep(.chat-widget-root) { grid-column: 3; justify-self: end; position: static; }
 .double-game .game-tools :deep(.chat-fab) { padding: 6px 12px; box-shadow: none; }
 .double-turn-mobile, .landscape-chat, .landscape-rules { display: none; }
@@ -1110,7 +1128,7 @@ onBeforeUnmount(() => {
   .double-game .multi-topbar { padding:5px 8px; }
   .double-game .topbar-left { gap:5px; }
   .double-game .topbar-left > .badge.on { display:none; }
-  .double-game .game-tools :deep(.palette) { grid-column: 1 / -1; grid-row: 1; }
+  .double-game .game-tools :deep(.arrow-controls) { grid-column: 1 / -1; grid-row: 1; }
   .double-game .game-tools :deep(.viewers) { grid-column: 1; }
   .double-game .game-tools :deep(.chat-fab) { min-height: 34px; }
 }
@@ -1171,7 +1189,7 @@ onBeforeUnmount(() => {
   .double .seat-actions summary { min-width: 26px; min-height: 28px; }
   .double .seat-actions-menu { max-width: 180px; }
   .double .pos-bottom-left .seat-actions-menu { left: 0; right: auto; }
-  .double-game .game-tools :deep(.palette) { padding-block: 1px; }
+  .double-game .game-tools :deep(.arrow-controls) { padding-block: 1px; }
   .double-game .game-tools :deep(.viewers) { grid-column: 1; }
   .double-game .game-tools :deep(.chat-widget-root) { display: contents; }
   .double-game :deep(.chat-fab) { display: none; }

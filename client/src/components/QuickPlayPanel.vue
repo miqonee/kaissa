@@ -4,6 +4,8 @@ import {
   GAME_MODES,
   defaultTimeControl,
   isCrazyhouse,
+  supportsTeamAssist,
+  teamAssistEnabled,
   type GameMode,
   type LobbySummary,
 } from "shared";
@@ -82,8 +84,11 @@ const modes = computed(() => ({
     rule: "/rules/multiplayer",
   },
 }));
-const assist = ref(false);
-watch(() => props.modelValue, () => { assist.value = false; });
+const assist = ref(teamAssistEnabled(props.modelValue));
+const occupied = computed(() => !!props.lobby?.players?.some(p => !p.isBot));
+watch([() => props.modelValue, occupied, () => props.lobby?.assist], ([mode, joined, value]) => {
+  assist.value = teamAssistEnabled(mode, joined ? value : undefined);
+}, { immediate: true });
 const selected = computed(() => modes.value[props.modelValue]);
 const houseLabel = computed(() => props.modelValue === 'crazyhouse-team' ? '2×2' : '1×1');
 const houseTitle = computed(() => en.value ? 'Choose a Crazyhouse format' : 'Выбрать формат Crazyhouse');
@@ -297,7 +302,7 @@ function selectMode(event: Event): void {
       <button
         ref="playButton" class="primary quick-action"
         :disabled="busy || loading || !lobby || !!error || pendingHouse"
-        @click="lobby && emit('play', lobby, modelValue === 'double' && assist)"
+        @click="lobby && emit('play', lobby, supportsTeamAssist(modelValue) && assist)"
         :aria-label="
           en
             ? `Play ${selected.name}, ${clockLabel}`
@@ -321,7 +326,7 @@ function selectMode(event: Event): void {
         }}</span>
       </button>
     </div>
-    <AssistSwitch v-if="modelValue === 'double'" v-model="assist" :disabled="busy" />
+    <AssistSwitch v-if="supportsTeamAssist(modelValue)" v-model="assist" :disabled="busy || occupied" />
     <Teleport to="body">
       <section v-if="previewMode" :id="previewId" ref="previewPanel" class="quick-mode-preview"
         :tabindex="pendingHouse ? -1 : undefined"

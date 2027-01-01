@@ -81,7 +81,7 @@ function openCreateModal(layout: StartLayout = 'standard'): void {
   void router.push({ query: { mode: quickMode.value, ...(layout === 'shuffled' ? { layout } : {}), ...(i18n.locale === 'en' ? { lang: 'en' } : {}) }, path: setupPath });
 }
 
-async function enterLobby(l: LobbySummary, assist = false): Promise<void> {
+async function enterLobby(l: LobbySummary, assist?: boolean): Promise<void> {
   if (joinBusy.value) return;
   joinBusy.value = true;
   const from = router.currentRoute.value.fullPath;
@@ -93,13 +93,13 @@ async function enterLobby(l: LobbySummary, assist = false): Promise<void> {
     const playerId = auth.user?.id;
     if (!playerId) return;
     const client = accountApi(playerId);
-    const r = await withTableAdmission(i18n.locale === 'en', replace => client.post<{ joined: true }>('/api/lobbies/' + l.id + '/join', { replace, ...(assist ? { assist: true } : {}) }), () => current() && auth.user?.id === playerId);
+    const r = await withTableAdmission(i18n.locale === 'en', replace => client.post<{ joined: true }>('/api/lobbies/' + l.id + '/join', { replace, ...(assist !== undefined ? { assist } : {}) }), () => current() && auth.user?.id === playerId);
     if (r && current() && auth.user?.id === playerId) await router.push(i18n.localizedPage('/lobby/' + l.id));
   } catch(e) { if (current()) showToast(tableError(e, i18n.locale === 'en')); }
   finally { joinBusy.value = false; }
 }
 
-function playQuick(lobby: LobbySummary, assist = false) { trackGoal('quick_play_clicked', { mode: lobby.mode }); void enterLobby(lobby, assist); }
+function playQuick(lobby: LobbySummary, assist?: boolean) { trackGoal('quick_play_clicked', { mode: lobby.mode }); void enterLobby(lobby, assist); }
 
 function handleCtaAction(action: unknown): void {
   if (!mounted) return;

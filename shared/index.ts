@@ -31,6 +31,11 @@ export const SEAT_COLORS: Record<MultiMode, readonly MultiColor[]> = {
   double: ['yellow', 'green', 'red', 'blue'],
 };
 
+export const supportsTeamAssist = (mode: GameMode): boolean =>
+  mode === 'team' || mode === 'bughouse' || mode === 'crazyhouse-team' || mode === 'double' || mode === 'duo-clash';
+export const teamAssistEnabled = (mode: GameMode, requested?: boolean): boolean =>
+  supportsTeamAssist(mode) && (requested ?? mode === 'duo-clash');
+
 export const isCrazyhouse = (mode: GameMode): boolean => mode === 'crazyhouse' || mode === 'crazyhouse-team';
 export const isMultiplayer = (mode: GameMode): mode is MultiMode => mode === 'four-player' || mode === 'three-player' || mode === 'double';
 export const isFreeForAll = (mode: GameMode): boolean => mode === 'four-player' || mode === 'three-player';
@@ -508,6 +513,8 @@ export interface ChatMessage {
 // ---------- Игровое состояние (полная синхронизация) ----------
 
 export interface GameState {
+  /** Independent position revisions on Bughouse's two boards. */
+  boardPlies?: [number, number];
   assist?: boolean;
   clash?: import('./clash.js').ClashState;
   /** True only for a server-confirmed public game, never inferred from its URL. */
@@ -713,14 +720,14 @@ export const MODE_INFO: ModeInfo[] = [
     shortEn: 'Two duels. If the teams split the wins, the winners play a final.',
     rules: [
       'Две команды по два игрока играют на отдельных досках одновременно. Взятые фигуры остаются вне игры.',
-      'Две победы или победа и ничья приносят победу в матче. После поражения или ничьей можно помогать напарнику стрелками.',
+      'Две победы или победа и ничья приносят победу в матче. Если включён Assist, после поражения или ничьей можно помогать напарнику стрелками.',
       'Если победы разделились, победители играют новую партию 1×1 с тем же контролем времени.',
       'После двух ничьих или ничьей в финале все четверо играют классический 2×2 на одной доске. Напарники ходят по очереди, Assist выключен. Цвета определяет жребий.',
       'В 2×2 у каждой команды 5 минут без добавления. Если эта партия заканчивается вничью, весь матч завершается вничью.',
     ],
     rulesEn: [
       'Teams of two play simultaneous games on separate boards. Captured pieces stay out of play.',
-      'Two wins or a win and a draw clinch the match. After a loss or draw, help your partner with private arrows.',
+      'Two wins or a win and a draw clinch the match. With Assist enabled, you can send your partner arrows after a loss or draw.',
       'After one win each, the winners play a fresh head-to-head final with the same time control.',
       'After two draws or a drawn final, all four players play classic 2×2 on one board. Partners alternate moves with Assist off. Colours are random.',
       'Each team gets five minutes with no increment. A draw in the 2×2 game means the match is drawn.',

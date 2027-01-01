@@ -94,7 +94,7 @@ const connLabel = computed(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'game-viewport': route.name === 'game' }">
     <header class="topbar ym-disable-clickmap">
       <div class="topbar-inner">
         <router-link :to="i18n.localizedPage('/')" class="brand" :aria-label="i18n.locale === 'en' ? 'DuoChess, home' : 'DuoChess, на главную'"
@@ -151,12 +151,11 @@ const connLabel = computed(() => {
       <router-view :key="$route.fullPath" />
     </main>
 
-    <AppFooter />
-
     <div v-if="toast.toastText.value" class="toast ym-disable-clickmap" role="status">
       <span>{{ toast.toastText.value }}</span>
     </div>
   </div>
+  <AppFooter v-if="route.matched.length" />
 </template>
 
 <style>

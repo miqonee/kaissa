@@ -5,6 +5,7 @@ export function useGameLayout() {
   const gameRoot = ref<HTMLElement | null>(null);
   const boardsRoot = ref<HTMLElement | null>(null);
   const compactLayout = ref(false);
+  const viewersInHeader = ref(false);
   let observer: ResizeObserver | undefined;
   let animationFrame = 0;
   let media: MediaQueryList | undefined;
@@ -15,7 +16,13 @@ export function useGameLayout() {
     if (!root) return;
     const columns = [...root.querySelectorAll<HTMLElement>('[data-board-column]')];
     // Scrolling to the partner board or opening chat must not grow the board.
-    const top = (columns[0]?.getBoundingClientRect().top ?? 0) + window.scrollY;
+    const first = columns[0]?.getBoundingClientRect();
+    const top = (first?.top ?? 0) + window.scrollY;
+    // The badge needs 88px beside the player bar. Moving it into the header
+    // can wrap a row and shrink the board, so allow that extra space on return.
+    const leftMargin = first?.left ?? 0;
+    if (leftMargin < 88) viewersInHeader.value = true;
+    else if (leftMargin >= 108) viewersInHeader.value = false;
     const layout = gameRoot.value?.querySelector<HTMLElement>('.game-layout');
     const gap = layout ? parseFloat(getComputedStyle(layout).rowGap) || 0 : 0;
     const safeBottom = gameRoot.value ? parseFloat(getComputedStyle(gameRoot.value).paddingBottom) || 0 : 0;
@@ -35,6 +42,12 @@ export function useGameLayout() {
       if (document.activeElement?.tagName === 'INPUT') continue;
       const bottomSpace = bughouse ? 12 + safeBottom : drawer ? 38 + gap + 12 + safeBottom : 12;
       let availableHeight = (viewport?.height ?? window.innerHeight) - Math.max(0, top) - chrome - bottomSpace;
+      // Center the board and sidebar together. A height-only limit lets the
+      // grid grow again when the viewport gets wider or taller.
+      if (layout && !drawer && gameRoot.value?.classList.contains('team')) {
+        const limit = `${Math.max(120, Math.floor(availableHeight))}px`;
+        if (layout.style.getPropertyValue('--board-height-limit') !== limit) layout.style.setProperty('--board-height-limit', limit);
+      }
       const sideSpace = parseFloat(getComputedStyle(column).getPropertyValue('--board-side-space')) || 0;
       let availableWidth = column.classList.contains('team-board-wrapper') ? root.clientWidth : column.clientWidth;
       if (bughouse) {
@@ -111,5 +124,5 @@ export function useGameLayout() {
     window.removeEventListener('resize', schedule);
     window.visualViewport?.removeEventListener('resize', schedule);
   });
-  return { gameRoot, boardsRoot, compactLayout };
+  return { gameRoot, boardsRoot, compactLayout, viewersInHeader };
 }

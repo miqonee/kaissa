@@ -422,6 +422,7 @@ export type ClientToServerEvents = {
 
   // Подписки
   'game:watch': (gameId: number) => void;
+  'game:viewer-names': (gameId: number, reply: (names: string[] | null) => void) => void;
   'game:leave': (gameId: number) => void;
   'live:subscribe': () => void;
   'lobby-list:subscribe': () => void;

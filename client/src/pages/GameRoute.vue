@@ -10,7 +10,6 @@ import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import { SITE_NAME, usePageSeo } from '../composables/useSeo';
 import ArchivedGuestResult from '../components/ArchivedGuestResult.vue';
-import GameViewers from '../components/GameViewers.vue';
 import ClashGamePage from './ClashGamePage.vue';
 import GamePage from './GamePage.vue';
 import MultiGamePage from './MultiGamePage.vue';
@@ -160,7 +159,6 @@ onBeforeUnmount(() => {
     <p role="status">{{ failed ? (i18n.locale === 'en' ? 'Could not load your result.' : 'Не удалось загрузить ваши итоги.') : (i18n.locale === 'en' ? 'Loading match…' : 'Загружаем партию…') }}</p>
     <button v-if="failed" @click="loadMode">{{ i18n.locale === 'en' ? 'Try again' : 'Попробовать ещё раз' }}</button>
   </div>
-  <GameViewers v-if="initialState?.status === 'active' && detectedMode !== 'duo-clash' && detectedMode !== 'double'" :game-id="initialState.gameId" />
 </template>
 
 <style scoped>

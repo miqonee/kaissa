@@ -42,6 +42,7 @@ import { trackPublicGameGoal } from '../utils/analytics';
 import MaterialBalance from '../components/MaterialBalance.vue';
 import MatchChat from '../components/MatchChat.vue';
 import ChatWidget from '../components/ChatWidget.vue';
+import GameViewers from '../components/GameViewers.vue';
 import { useSettingsStore } from '../stores/settings';
 import { vibrateMove } from '../utils/haptics';
 import { useGameLayout } from '../composables/useGameLayout';
@@ -51,7 +52,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const i18n = useI18n();
 const settings = useSettingsStore();
-const { gameRoot, boardsRoot, compactLayout } = useGameLayout();
+const { gameRoot, boardsRoot, compactLayout, viewersInHeader } = useGameLayout();
 const socket = getSocket();
 const connection = useConnectionStore();
 const archiveLogin = computed(() => ({ path: '/login', query: { redirect: '/history', ...(auth.user?.isGuest ? { claim: '1' } : {}) } }));
@@ -1180,6 +1181,7 @@ function resultHeadline(): string {
           {{ modeLabel(state.mode, i18n.locale) }}
         </h1>
         <span class="badge mono">{{ timeControlLabel(state.timeControl) }}</span>
+        <GameViewers v-if="state.status === 'active'" :game-id="gameId" :inline="viewersInHeader" />
         <span class="badge">{{ ratingLabel(state, i18n.locale) }}</span>
         <span v-if="state.savingResult" class="badge" role="status">{{ i18n.locale === 'en' ? 'Saving result…' : 'Сохраняем результат…' }}</span>
         <span v-if="state.status === 'active'" class="badge on">{{ i18n.locale === 'en' ? 'Live' : 'В игре' }}</span>
@@ -1555,12 +1557,6 @@ function resultHeadline(): string {
   width: 100%;
 }
 
-.game-page.team {
-  max-width: 1080px;
-  margin: 0 auto;
-  width: 100%;
-}
-
 :global(main.page:has(.game-page.bughouse)) {
   max-width: 1760px;
   padding-left: 14px;
@@ -1659,7 +1655,8 @@ function resultHeadline(): string {
 
 .game-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, var(--board-height-limit, 1fr)) 300px;
+  justify-content: center;
   gap: var(--section-gap);
   align-items: start;
   width: 100%;
@@ -2884,8 +2881,6 @@ function resultHeadline(): string {
 .game-page.bughouse .game-notes-content p { font-size: 12px; margin: 3px 0; }
 .game-page.bughouse .game-notes-content .first-move-banner { padding: 6px; margin-bottom: 6px; }
 :global(.app-shell:has(.game-page.bughouse) main.page) { flex: 0; padding-bottom: 6px; }
-:global(.app-shell:has(.game-page.bughouse) .app-footer) { margin-top: 0; }
-:global(.app-shell:has(.game-page.bughouse) .footer-bottom) { padding-block: 6px; }
 @media (max-width: 1024px) {
   .game-page.bughouse .game-tools .game-notes > summary { width: 32px; height: 32px; padding: 0; font-size: 0; display: grid; place-items: center; }
   .game-page.bughouse .game-tools .game-notes > summary::after { content: '?'; font-size: 15px; font-weight: 700; }

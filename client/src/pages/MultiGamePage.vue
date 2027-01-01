@@ -740,7 +740,7 @@ onBeforeUnmount(() => {
     </section>
 
     <div class="game-tools">
-      <GameViewers v-if="isDouble && state.status === 'active'" :game-id="gameId" inline />
+      <GameViewers v-if="state.status === 'active'" :game-id="gameId" :inline="isDouble" />
       <AssistPalette v-if="assistPos" :assist="assist" toggle />
       <ChatWidget
         ref="chatWidgetRef"

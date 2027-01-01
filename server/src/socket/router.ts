@@ -546,6 +546,21 @@ export function registerSocketHandlers(io: Server<ClientToServerEvents, ServerTo
       }
     }));
 
+    // Keep presence broadcasts count-only. Only the open match can request names.
+    socket.on('game:viewer-names', (id, reply) => {
+      if (typeof reply !== 'function') return;
+      if (!detail || !Number.isSafeInteger(id) || !socket.rooms.has(gamesManager.gameRoom(id))
+        || gamesManager.getActive(id)?.status !== 'active') return reply(null);
+
+      const names = new Map<number, string>();
+      for (const [socketId, uid] of audiences.get(id) ?? []) {
+        if (typeof uid !== 'number') continue;
+        const viewer = io.sockets.sockets.get(socketId)?.data.auth;
+        if (viewer && !viewer.isGuest) names.set(uid, viewer.username);
+      }
+      reply([...names.values()]);
+    });
+
     socket.on('game:leave', (gameId: number) => {
       const id = Number(gameId);
       socket.leave(gamesManager.gameRoom(id));

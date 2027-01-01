@@ -18,7 +18,7 @@ const event = (socket, name, predicate = () => true) => new Promise((resolve, re
   socket.on(name, receive);
 });
 async function connect(user) {
-  const socket = io(base, { autoConnect: false, transports: ['websocket'], extraHeaders: { Cookie: cookie(user) }, reconnection: false });
+  const socket = io(base, { autoConnect: false, transports: ['websocket'], extraHeaders: user ? { Cookie: cookie(user) } : {}, reconnection: false });
   sockets.push(socket);
   const ready = event(socket, 'connect'); socket.connect(); await ready;
   return socket;
@@ -65,6 +65,9 @@ try {
     await ready;
   }
   const viewer = clients[4];
+  const names = socket => ack(socket, 'game:viewer-names', gameId);
+  assert.deepEqual(await names(clients[0]), []);
+  assert.equal(await names(viewer), null, 'Names are private to the match room');
   const count = event(clients[0], 'game:viewers', v => v.count === 1);
   viewer.emit('game:watch', gameId);
   assert.deepEqual(await count, { gameId, count:1 });
@@ -76,7 +79,22 @@ try {
   const duplicate = event(tab, 'game:viewers');
   tab.emit('game:watch', gameId);
   assert.equal((await duplicate).count, 1);
+  assert.deepEqual(await names(clients[0]), [users[4].username]);
   tab.disconnect();
+
+  const guest = await connect(await db.user.create({ data: { username: prefix + '_guest', isGuest: true } }));
+  const anonymous = await connect();
+  const three = event(viewer, 'game:viewers', v => v.count === 3);
+  guest.emit('game:watch', gameId);
+  anonymous.emit('game:watch', gameId);
+  await three;
+  assert.deepEqual(await names(viewer), [users[4].username], 'No guest identifiers or socket IDs');
+  const one = event(viewer, 'game:viewers', v => v.count === 1);
+  guest.disconnect();
+  anonymous.emit('game:leave', gameId);
+  await one;
+  assert.equal(await names(anonymous), null);
+  anonymous.disconnect();
 
   const chat = event(clients[0], 'game:chat', m => m.text === 'Spectator');
   viewer.emit('game:chat', gameId, 'Spectator');
@@ -139,6 +157,7 @@ try {
   assert.equal(state.status, 'finished');
   assert.equal(state.result, '1/2-1/2');
   assert.equal((await ended).result, '1/2-1/2');
+  assert.equal(await names(viewer), null, 'No viewer list after the match');
   const archive = await api('/api/games/' + gameId, users[0]);
   assert.equal(archive.body.game.result, '1/2-1/2');
   assert.deepEqual(archive.body.clash, state.clash);

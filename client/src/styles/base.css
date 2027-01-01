@@ -194,12 +194,32 @@ hr {
 /* ---------------- Каркас ---------------- */
 
 .app-shell {
-  min-height: 100vh;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   background-image: radial-gradient(var(--bg-pattern) 1px, transparent 1px);
   background-size: 22px 22px;
   background-position: -11px -11px;
+}
+
+/* A match fills at least the visible screen before the footer starts. */
+.game-viewport {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Leave the edges free for the spectator count and chat on wide screens. */
+@media (min-width: 1025px) {
+  .game-viewport + .app-footer .footer-bottom-inner {
+    max-width: min(var(--site-width), 100vw - 280px);
+  }
+}
+
+@media (max-width: 1024px) {
+  .game-viewport + .app-footer {
+    position: relative;
+    z-index: 61; /* Keep links clear of the floating chat button. */
+  }
 }
 
 main.page {
@@ -369,7 +389,7 @@ main.page:has(.multi-game-page.double-game) { max-width: 1680px; }
 
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 1100px) {
   .app-shell:has(.double-game) { min-height: 100dvh; height: 100dvh; overflow: hidden; }
-  .app-shell:has(.double-game) > .topbar, .app-shell:has(.double-game) > .app-footer { display: none; }
+  .app-shell:has(.double-game) > .topbar { display: none; }
   main.page:has(.double-game) { height: 100dvh; min-height: 0; padding: 4px 8px; overflow: hidden; }
   main.page:has(.double-spectator) { overflow-y: auto; }
 }

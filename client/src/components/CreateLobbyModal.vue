@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { isFreeForAll, modeLabel, supportsShuffledStart, supportsTeamAssist, teamAssistEnabled, type GameMode, type TeamMode, type TimeControl, type StartLayout } from 'shared';
+import { isFreeForAll, modeLabel, supportsShuffledStart, type GameMode, type TeamMode, type TimeControl, type StartLayout } from 'shared';
 import { useI18n } from '../stores/i18n';
 import { useDialog } from '../composables/useDialog';
 import AppIcon from './AppIcon.vue';
-import AssistSwitch from './AssistSwitch.vue';
 import ModePicker from './ModePicker.vue';
 
 const i18n = useI18n();
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'create', payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode: TeamMode; startLayout?: StartLayout; assist?: boolean }): void;
+  (e: 'create', payload: { name: string; mode: GameMode; timeControl: TimeControl; private: boolean; teamMode: TeamMode; startLayout?: StartLayout }): void;
 }>();
 
 const props = defineProps<{
@@ -24,10 +23,9 @@ const props = defineProps<{
 const dialog = ref<HTMLElement | null>(null);
 useDialog(dialog, () => { if (!props.busy) emit('close'); });
 
-const assist = ref(teamAssistEnabled(props.initialMode ?? 'bughouse'));
 const selectedMode = ref<GameMode>(props.initialMode ?? 'bughouse');
 const shuffled = ref(props.initialLayout === 'shuffled' && supportsShuffledStart(selectedMode.value));
-watch(selectedMode, mode => { assist.value = teamAssistEnabled(mode); if (!supportsShuffledStart(mode)) shuffled.value = false; });
+watch(selectedMode, mode => { if (!supportsShuffledStart(mode)) shuffled.value = false; });
 const lobbyName = ref('');
 const isPrivate = ref(false);
 const selectedTeamMode = ref<TeamMode>('auto');
@@ -63,7 +61,6 @@ function submit() {
   emit('create', {
     name,
     mode: selectedMode.value,
-    ...(supportsTeamAssist(selectedMode.value) ? { assist: assist.value } : {}),
     timeControl: tc,
     private: isPrivate.value,
     teamMode: selectedTeamMode.value,
@@ -98,7 +95,6 @@ function submit() {
         <div class="form-row">
           <label class="field-label">{{ i18n.t.createModal.modeLabel }}</label>
           <ModePicker v-model="selectedMode" :disabled="busy" />
-          <AssistSwitch v-if="supportsTeamAssist(selectedMode)" v-model="assist" :disabled="busy" />
         </div>
 
         <p v-if="shuffled" class="dim setup-preset">{{ i18n.locale === 'en'

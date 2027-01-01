@@ -4,14 +4,11 @@ import {
   GAME_MODES,
   defaultTimeControl,
   isCrazyhouse,
-  supportsTeamAssist,
-  teamAssistEnabled,
   type GameMode,
   type LobbySummary,
 } from "shared";
 import { useI18n } from "../stores/i18n";
 import AppIcon from "./AppIcon.vue";
-import AssistSwitch from './AssistSwitch.vue';
 import ModeBoardPreview from "./ModeBoardPreview.vue";
 import SelectField from "./SelectField.vue";
 import CrazyhouseChoices from './CrazyhouseChoices.vue';
@@ -25,7 +22,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   (event: "update:modelValue", value: GameMode): void;
-  (event: "play", lobby: LobbySummary, assist?: boolean): void;
+  (event: "play", lobby: LobbySummary): void;
   (event: "retry"): void;
 }>();
 const i18n = useI18n();
@@ -84,11 +81,6 @@ const modes = computed(() => ({
     rule: "/rules/multiplayer",
   },
 }));
-const assist = ref(teamAssistEnabled(props.modelValue));
-const occupied = computed(() => !!props.lobby?.players?.some(p => !p.isBot));
-watch([() => props.modelValue, occupied, () => props.lobby?.assist], ([mode, joined, value]) => {
-  assist.value = teamAssistEnabled(mode, joined ? value : undefined);
-}, { immediate: true });
 const selected = computed(() => modes.value[props.modelValue]);
 const houseLabel = computed(() => props.modelValue === 'crazyhouse-team' ? '2×2' : '1×1');
 const houseTitle = computed(() => en.value ? 'Choose a Crazyhouse format' : 'Выбрать формат Crazyhouse');
@@ -302,7 +294,7 @@ function selectMode(event: Event): void {
       <button
         ref="playButton" class="primary quick-action"
         :disabled="busy || loading || !lobby || !!error || pendingHouse"
-        @click="lobby && emit('play', lobby, supportsTeamAssist(modelValue) && assist)"
+        @click="lobby && emit('play', lobby)"
         :aria-label="
           en
             ? `Play ${selected.name}, ${clockLabel}`
@@ -326,7 +318,6 @@ function selectMode(event: Event): void {
         }}</span>
       </button>
     </div>
-    <AssistSwitch v-if="supportsTeamAssist(modelValue)" v-model="assist" :disabled="busy || occupied" />
     <Teleport to="body">
       <section v-if="previewMode" :id="previewId" ref="previewPanel" class="quick-mode-preview"
         :tabindex="pendingHouse ? -1 : undefined"

@@ -534,7 +534,7 @@
           "id": "assist",
           "heading": "Как помогать через Assist",
           "paragraphs": [
-            "В Duo Clash Assist включён по умолчанию. Создатель стола может отключить его до начала матча. Если вы проиграли или сыграли вничью, а напарник ещё играет, вы можете показать ему идею стрелками. Ход выбирает напарник.",
+            "В Duo Clash Assist включён по умолчанию. Создатель стола может отключить его в лобби до начала матча. Если вы проиграли или сыграли вничью, а напарник ещё играет, вы можете показать ему идею стрелками. Ход выбирает напарник.",
             "Пока обе дуэли идут, подсказывать нельзя. Если вы выиграли первым, дождитесь результата на второй доске. В финале 1×1 каждый из проигравших помогает своему финалисту.",
             "Выберите «Себе» для личных пунктирных стрелок или «Напарнику» для сплошных. Выбор влияет только на новые стрелки. После любого хода на этой доске они исчезают и в повтор не попадают."
           ]
@@ -645,7 +645,7 @@
           "id": "assist",
           "heading": "Helping with Assist",
           "paragraphs": [
-            "Assist is on by default in Duo Clash. The host can turn it off before the match. If you lose or draw while your partner is still playing, you can draw arrows to suggest a plan. Your partner chooses the move.",
+            "Assist is on by default in Duo Clash. The host can turn it off in the lobby before the match. If you lose or draw while your partner is still playing, you can draw arrows to suggest a plan. Your partner chooses the move.",
             "Assist stays off while both duels are in progress. If you win your duel first, wait for the other result. In the 1v1 final, each eliminated player can help their own finalist.",
             "Choose “Only me” for private dashed arrows or “Partner” for solid arrows shared with your teammate. Switching affects only new arrows. They disappear after either side moves on that board and stay out of the replay."
           ]
@@ -725,7 +725,7 @@
         {
           "heading": "Стрелки Assist для напарника",
           "paragraphs": [
-            "Личные стрелки доступны всегда. Чтобы показывать идеи напарнику, включите Assist до матча. В «Двойных» он по умолчанию выключен. В партии выберите «Себе» или «Напарнику». На компьютере проведите стрелку правой кнопкой мыши. На телефоне нажмите «Стрелки», выберите цвет и проведите пальцем или коснитесь двух клеток. Нажмите «Готово», чтобы снова ходить. Стрелки исчезают после хода."
+            "Личные стрелки доступны всегда. В «Двойных» Assist по умолчанию выключен. Хозяин стола может включить его в лобби до начала матча, чтобы напарники могли обмениваться подсказками. В партии выберите «Себе» или «Напарнику». На компьютере проведите стрелку правой кнопкой мыши. На телефоне нажмите «Стрелки», выберите цвет и проведите пальцем или коснитесь двух клеток. Нажмите «Готово», чтобы снова ходить. Стрелки исчезают после хода."
           ]
         },
         {
@@ -771,7 +771,7 @@
         {
           "heading": "Assist arrows for your partner",
           "paragraphs": [
-            "Private arrows are always available. To share ideas, enable Assist before the match. It is off by default in Double Chess. Choose “Only me” or “Partner” during the game. Hold the right mouse button and drag. On a phone, tap Arrows, choose a colour, then drag or tap two squares. Tap Done to move pieces again. Arrows disappear after the next move."
+            "Private arrows are always available. Assist is off by default in Double Chess. The host can enable it in the lobby before the match so partners can share ideas. Choose “Only me” or “Partner” during the game. Hold the right mouse button and drag. On a phone, tap Arrows, choose a colour, then drag or tap two squares. Tap Done to move pieces again. Arrows disappear after the next move."
           ]
         },
         {

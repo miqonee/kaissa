@@ -97,6 +97,17 @@ describe('compact mode selection and on-demand board previews', () => {
     expect(mode.value).toBe('double');
     expect(root.querySelector('.mode-popup')).toBeNull();
   });
+  it.each(['team', 'double', 'bughouse', 'crazyhouse-team', 'duo-clash'] as const)(
+    'creates a %s table without showing or overriding the lobby Assist setting', async initialMode => {
+      const onCreate = vi.fn();
+      app = createApp({ render: () => h(CreateLobbyModal, { initialMode, onCreate }) });
+      app.use(createPinia()).use(router()).mount(root); await settle();
+      expect(root.querySelector('.assist-switch')).toBeNull();
+      root.querySelector<HTMLButtonElement>('.modal-foot .primary')!.click();
+      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ mode: initialMode }));
+      expect(onCreate.mock.calls[0][0]).not.toHaveProperty('assist');
+    },
+  );
   it('submits modal settings without changing the homepage selection', async () => {
     const homeMode = ref<GameMode>('team');
     let created: { mode: GameMode; timeControl: { kind: string } } | undefined;

@@ -179,6 +179,38 @@ textarea::placeholder {
   color: var(--ink-3);
 }
 
+.select-chevron {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.25;
+  color: var(--ink-2);
+  pointer-events: none;
+  transition: color var(--t-fast), transform var(--t-fast);
+}
+
+.select-chevron--compact {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+
+select:enabled:is(:hover, :focus) + .select-chevron,
+button:enabled:is(:hover, :focus-visible) > .select-chevron,
+summary:is(:hover, :focus-visible) > .select-chevron {
+  color: var(--accent);
+}
+
+select:is(:open) + .select-chevron,
+button[aria-expanded='true'] > .select-chevron,
+details[open] > summary > .select-chevron {
+  color: var(--accent);
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select-chevron { transition: none; }
+}
+
 .form-row > input,
 .form-row > select,
 .modal-foot > button,

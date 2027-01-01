@@ -21,7 +21,7 @@ const t = (ru: string, en: string) => i18n.locale === 'en' ? en : ru;
       <span class="me-name">{{ user.username }}</span>
       <span v-if="user.isGuest" class="profile-label">{{ t('Гость', 'Guest') }}</span>
       <span class="conn-indicator" :class="connection" role="status" :aria-label="connectionLabel"><span class="conn-dot" /></span>
-      <AppIcon name="chevron-down" :size="11" />
+      <AppIcon class="select-chevron select-chevron--compact" name="chevron-down" />
     </template>
     <template #default="{ close }">
       <div class="account-actions">

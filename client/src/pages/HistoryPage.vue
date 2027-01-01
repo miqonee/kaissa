@@ -6,6 +6,8 @@ import { api, ApiError } from '../api/rest';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import { usePageSeo } from '../composables/useSeo';
+import AppIcon from '../components/AppIcon.vue';
+import SelectField from '../components/SelectField.vue';
 import MatchCard from '../components/MatchCard.vue';
 import GameReplayModal from '../components/GameReplayModal.vue';
 
@@ -125,17 +127,90 @@ onBeforeUnmount(() => { ++version; });
         <div class="filters">
           <label>{{ txt('Участник', 'Participant') }}<input v-model="draft.player" type="search" maxlength="30" :placeholder="txt('Ник участника', 'Username')" @input="draft.playerId = ''" /></label>
           <label>{{ txt('ID партии', 'Match ID') }}<input v-model.trim="draft.gameId" type="text" inputmode="numeric" maxlength="10" placeholder="155" /></label>
-          <label>{{ txt('Режим', 'Mode') }}<select v-model="draft.mode"><option value="">{{ txt('Все режимы', 'All modes') }}</option><option v-for="mode in GAME_MODES" :key="mode" :value="mode">{{ modeLabel(mode, i18n.locale) }}</option></select></label>
-          <label>{{ txt('Статус', 'Status') }}<select v-model="draft.status"><option value="">{{ txt('Любой', 'Any') }}</option><option value="active">{{ txt('Идёт игра', 'In progress') }}</option><option value="finished">{{ txt('Завершена', 'Finished') }}</option><option value="abandoned">{{ txt('Прервана', 'Abandoned') }}</option></select></label>
+          <label>
+            {{ txt('Режим', 'Mode') }}
+            <SelectField>
+              <select v-model="draft.mode">
+                <option value="">{{ txt('Все режимы', 'All modes') }}</option>
+                <option v-for="mode in GAME_MODES" :key="mode" :value="mode">{{ modeLabel(mode, i18n.locale) }}</option>
+              </select>
+            </SelectField>
+          </label>
+          <label>
+            {{ txt('Статус', 'Status') }}
+            <SelectField>
+              <select v-model="draft.status">
+                <option value="">{{ txt('Любой', 'Any') }}</option>
+                <option value="active">{{ txt('Идёт игра', 'In progress') }}</option>
+                <option value="finished">{{ txt('Завершена', 'Finished') }}</option>
+                <option value="abandoned">{{ txt('Прервана', 'Abandoned') }}</option>
+              </select>
+            </SelectField>
+          </label>
         </div>
         <details :open="moreFilters" @toggle="moreFilters = ($event.target as HTMLDetailsElement).open">
-          <summary>{{ txt('Дополнительные фильтры', 'More filters') }}</summary>
+          <summary>
+            {{ txt('Дополнительные фильтры', 'More filters') }}
+            <AppIcon class="select-chevron" name="chevron-down" />
+          </summary>
           <div class="filters">
-            <label>{{ txt('Участники', 'Composition') }}<select v-model="draft.opponents"><option value="">{{ txt('Любой состав', 'Any composition') }}</option><option value="all-human">{{ txt('Только люди', 'Humans only') }}</option><option value="with-bots">{{ txt('Есть бот', 'Includes a bot') }}</option><option v-if="draft.opponents === 'humans'" value="humans">{{ txt('Люди в обеих командах', 'Humans on both teams') }}</option><option v-if="draft.opponents === 'bots'" value="bots">{{ txt('Против команды ботов', 'Against a bot team') }}</option></select></label>
-            <label>{{ txt('Расстановка', 'Starting setup') }}<select v-model="draft.layout"><option value="">{{ txt('Любая', 'Any') }}</option><option value="standard">{{ txt('Обычная', 'Standard') }}</option><option value="shuffled">{{ txt('Случайная', 'Shuffled') }}</option></select></label>
-            <label>{{ txt('Тип партии', 'Rating type') }}<select v-model="draft.kind"><option value="">{{ txt('Все', 'All') }}</option><option value="rated">{{ txt('Рейтинговые', 'Rated') }}</option><option value="training">{{ txt('Тренировочные', 'Training') }}</option></select></label>
-            <label>{{ txt('Результат', 'Outcome') }}<select v-model="draft.result"><option value="">{{ txt('Любой', 'Any') }}</option><template v-if="draft.tab === 'mine'"><option value="win">{{ txt('Победа', 'Win') }}</option><option value="loss">{{ txt('Поражение', 'Loss') }}</option></template><option value="draw">{{ txt('Ничья', 'Draw') }}</option><option v-if="draft.result === 'abandoned'" value="abandoned">{{ txt('Прервана', 'Abandoned') }}</option></select></label>
-            <label>{{ txt('Контроль времени', 'Time control') }}<select v-model="draft.clock"><option value="">{{ txt('Любой', 'Any') }}</option><option value="timed">{{ txt('С часами', 'Timed') }}</option><option value="untimed">{{ txt('Без часов', 'Untimed') }}</option><option v-for="clock in clockChoices" :key="clock" :value="clock">{{ clock }}</option></select></label>
+            <label>
+              {{ txt('Участники', 'Composition') }}
+              <SelectField>
+                <select v-model="draft.opponents">
+                  <option value="">{{ txt('Любой состав', 'Any composition') }}</option>
+                  <option value="all-human">{{ txt('Только люди', 'Humans only') }}</option>
+                  <option value="with-bots">{{ txt('Есть бот', 'Includes a bot') }}</option>
+                  <option v-if="draft.opponents === 'humans'" value="humans">{{ txt('Люди в обеих командах', 'Humans on both teams') }}</option>
+                  <option v-if="draft.opponents === 'bots'" value="bots">{{ txt('Против команды ботов', 'Against a bot team') }}</option>
+                </select>
+              </SelectField>
+            </label>
+            <label>
+              {{ txt('Расстановка', 'Starting setup') }}
+              <SelectField>
+                <select v-model="draft.layout">
+                  <option value="">{{ txt('Любая', 'Any') }}</option>
+                  <option value="standard">{{ txt('Обычная', 'Standard') }}</option>
+                  <option value="shuffled">{{ txt('Случайная', 'Shuffled') }}</option>
+                </select>
+              </SelectField>
+            </label>
+            <label>
+              {{ txt('Тип партии', 'Rating type') }}
+              <SelectField>
+                <select v-model="draft.kind">
+                  <option value="">{{ txt('Все', 'All') }}</option>
+                  <option value="rated">{{ txt('Рейтинговые', 'Rated') }}</option>
+                  <option value="training">{{ txt('Тренировочные', 'Training') }}</option>
+                </select>
+              </SelectField>
+            </label>
+            <label>
+              {{ txt('Результат', 'Outcome') }}
+              <SelectField>
+                <select v-model="draft.result">
+                  <option value="">{{ txt('Любой', 'Any') }}</option>
+                  <template v-if="draft.tab === 'mine'">
+                    <option value="win">{{ txt('Победа', 'Win') }}</option>
+                    <option value="loss">{{ txt('Поражение', 'Loss') }}</option>
+                  </template>
+                  <option value="draw">{{ txt('Ничья', 'Draw') }}</option>
+                  <option v-if="draft.result === 'abandoned'" value="abandoned">{{ txt('Прервана', 'Abandoned') }}</option>
+                </select>
+              </SelectField>
+            </label>
+            <label>
+              {{ txt('Контроль времени', 'Time control') }}
+              <SelectField>
+                <select v-model="draft.clock">
+                  <option value="">{{ txt('Любой', 'Any') }}</option>
+                  <option value="timed">{{ txt('С часами', 'Timed') }}</option>
+                  <option value="untimed">{{ txt('Без часов', 'Untimed') }}</option>
+                  <option v-for="clock in clockChoices" :key="clock" :value="clock">{{ clock }}</option>
+                </select>
+              </SelectField>
+            </label>
             <label>{{ txt('Начата с (UTC)', 'Started from (UTC)') }}<input v-model="draft.from" type="date" /></label>
             <label>{{ txt('Начата по (UTC)', 'Started through (UTC)') }}<input v-model="draft.to" type="date" /></label>
           </div>
@@ -202,7 +277,16 @@ h1 {
 }
 .match-list:empty { padding: 0; }
 .history-controls details { margin-top: var(--gap-s); }
-.history-controls summary { cursor: pointer; color: var(--ink-2); padding: 6px 0; }
+.history-controls summary {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xxs);
+  list-style: none;
+  cursor: pointer;
+  color: var(--ink-2);
+  padding: 6px 0;
+}
+.history-controls summary::-webkit-details-marker { display: none; }
 .history-controls details .filters { margin-top: var(--gap-xs); }
 .filter-actions { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-top: var(--gap-m); }
 .history-controls button { min-height: var(--control-size); }

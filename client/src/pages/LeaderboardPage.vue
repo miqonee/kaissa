@@ -6,6 +6,7 @@ import { usePageSeo } from "../composables/useSeo";
 import { useI18n } from "../stores/i18n";
 
 import SortableHeader from '../components/SortableHeader.vue';
+import SelectField from '../components/SelectField.vue';
 import LeaderboardPager from '../components/LeaderboardPager.vue';
 
 const i18n = useI18n();
@@ -97,15 +98,19 @@ watch(mode, () => {
       <button v-for="m in GAME_MODES.filter(mode => mode !== 'duo-clash')" :key="m" :aria-pressed="mode === m" :class="{ primary: mode === m }" @click="mode = m">{{ modeLabel(m, i18n.locale) }}</button>
     </div>
     <div class="mobile-filters">
-      <select v-model="mode" :aria-label="en ? 'Game mode' : 'Режим игры'">
-        <option value="all">{{ en ? 'All games' : 'Все игры' }}</option>
-        <option v-for="m in GAME_MODES" :key="m" :value="m">{{ modeLabel(m, i18n.locale) }}</option>
-      </select>
-      <select v-model="compactSort" :aria-label="en ? 'Sort by' : 'Сортировка'">
-        <option v-for="col in columns" :key="col.key" :value="col.key">
-          {{ col.key === 'rank' ? (en ? 'Rank' : 'Место') : col.label }}
-        </option>
-      </select>
+      <SelectField>
+        <select v-model="mode" :aria-label="en ? 'Game mode' : 'Режим игры'">
+          <option value="all">{{ en ? 'All games' : 'Все игры' }}</option>
+          <option v-for="m in GAME_MODES" :key="m" :value="m">{{ modeLabel(m, i18n.locale) }}</option>
+        </select>
+      </SelectField>
+      <SelectField>
+        <select v-model="compactSort" :aria-label="en ? 'Sort by' : 'Сортировка'">
+          <option v-for="col in columns" :key="col.key" :value="col.key">
+            {{ col.key === 'rank' ? (en ? 'Rank' : 'Место') : col.label }}
+          </option>
+        </select>
+      </SelectField>
       <button type="button" @click="sortBy(sortKey)"
         :aria-label="direction === 'ascending' ? (en ? 'Sort descending' : 'По убыванию') : (en ? 'Sort ascending' : 'По возрастанию')">
         {{ direction === 'ascending' ? '↑' : '↓' }}
@@ -199,7 +204,7 @@ td:nth-child(2) { text-align: left; overflow-wrap: anywhere; min-width: 140px; }
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr) 44px;
     gap: var(--gap-xs);
   }
-  .mobile-filters select { min-width: 0; padding-inline: 6px; min-height: 44px; font-size: 13px; }
+  .mobile-filters select { padding-inline-start: 10px; min-height: 44px; font-size: 13px; }
   .mobile-filters button { height: 44px; padding: 0; justify-content: center; font-size: 19px; }
   .rating-rules p { font-size: 13px; }
   .compact { display: inline; text-decoration: none; }
@@ -227,10 +232,12 @@ td:nth-child(2) { text-align: left; overflow-wrap: anywhere; min-width: 140px; }
   .draws { grid-column: 3; color: var(--ink-2); }
   .losses { grid-column: 4; color: var(--bad); text-align: left; }
 }
+@media (max-width: 449px) {
+  .mobile-filters { grid-template-columns: minmax(0, 1fr) 44px; }
+  .mobile-filters > :first-child { grid-column: 1 / -1; }
+}
 @media (max-width: 389px) {
   tbody tr { column-gap: 6px; grid-template-columns: 1.65em auto auto 1fr auto auto; }
   .games { min-width: 5.2em; }
-  .mobile-filters { grid-template-columns: minmax(0, 1fr) 44px; }
-  .mobile-filters select:first-child { grid-column: 1 / -1; }
 }
 </style>

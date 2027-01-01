@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="mode-picker" @keydown.esc="onEscape" @keydown="onNavigate" @focusout="onFocusOut" @pointerleave="scheduleHide">
     <button ref="trigger" type="button" class="mode-trigger" :disabled="disabled" aria-haspopup="dialog" :aria-expanded="open" :aria-controls="`${id}-modes`" :aria-label="`${en ? 'Game mode' : 'Режим игры'}: ${selected.name}`" @click="open ? close(true) : showMenu()" @keydown.down.prevent="!open && showMenu('first')" @keydown.up.prevent="!open && showMenu('last')" @pointerenter="onTriggerEnter" @focus="showSelectedPreview" @blur="suppressFocusPreview = false">
-      <span>{{ selected.name }}</span><AppIcon :name="open ? 'chevron-up' : 'chevron-down'" :size="16" />
+      <span>{{ selected.name }}</span><AppIcon class="select-chevron" name="chevron-down" />
     </button>
     <div v-if="open || hoverPreview" :id="`${id}-modes`" ref="popup" class="mode-popup" tabindex="-1" :class="{ 'preview-only': !open, 'mobile-preview': mobilePreview }" :style="popupStyle" :role="open ? 'dialog' : undefined" :aria-label="en ? 'Game modes and board preview' : 'Режимы игры и предпросмотр доски'" @pointerenter="clearTimers" @pointerleave="scheduleHide">
       <div v-if="open" class="mode-menu-head">
@@ -222,9 +222,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .mode-picker { min-width: 0; width: 100%; }
-.mode-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-s); width: 100%; height: var(--control-size); padding: 0 var(--gap-s); background: var(--surface-inset); border-color: var(--line-2); text-align: left; }
+.mode-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-xs); width: 100%; height: var(--control-size); padding: 0 10px 0 var(--gap-s); background: var(--surface-inset); border-color: var(--line-2); text-align: left; }
 .mode-trigger > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.mode-trigger > svg { flex: none; color: var(--ink-2); }
 .mode-popup { position: fixed; z-index: 1200; display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: var(--r-m); background: var(--surface); box-shadow: var(--shadow-l); }
 .mode-menu-head { display: flex; align-items: center; gap: var(--gap-xs); padding: var(--gap-xs); border-bottom: 1px solid var(--line); flex: none; }
 .mode-menu-head input { width: 100%; min-width: 0; font-size: 13px; height: 36px; }

@@ -23,6 +23,7 @@ import {
   timeControlLabel,
 } from 'shared';
 import ClockDisplay from '../components/ClockDisplay.vue';
+import SelectField from '../components/SelectField.vue';
 import { useVisualClockTicker } from '../composables/useVisualClockTicker';
 import { useInitialBoardScroll } from '../composables/useInitialBoardScroll';
 import { applyEndUpdate } from '../game/sync';
@@ -571,11 +572,13 @@ onBeforeUnmount(() => {
         <MyTableGameHost />
         <label v-if="!isParticipant" class="spectator-view">
           <span>{{ i18n.locale === 'en' ? 'View from' : 'Вид со стороны' }}</span>
-          <select v-model.number="spectatorSeat">
-            <option v-for="card in seatCards" :key="card.seat" :value="card.seat">
-              {{ colorName(card.color) }}{{ card.participant ? ` · ${displayName(card.participant)}` : '' }}
-            </option>
-          </select>
+          <SelectField class="spectator-seat">
+            <select v-model.number="spectatorSeat">
+              <option v-for="card in seatCards" :key="card.seat" :value="card.seat">
+                {{ colorName(card.color) }}{{ card.participant ? ` · ${displayName(card.participant)}` : '' }}
+              </option>
+            </select>
+          </SelectField>
         </label>
         <router-link v-if="isDouble" class="landscape-rules button small ghost" to="/rules/double" target="_blank" :aria-label="i18n.locale === 'en' ? 'Double Chess rules' : 'Правила Двойных шахмат'"><AppIcon name="book-open" :size="17" /></router-link>
         <button v-if="isDouble" type="button" class="landscape-chat small" :aria-label="i18n.locale === 'en' ? 'Open chat' : 'Открыть чат'" @click="chatWidgetRef?.toggleOpen()"><AppIcon name="message-square" :size="17" /></button>
@@ -1062,7 +1065,7 @@ onBeforeUnmount(() => {
 .double .seat-clock { font-size: 24px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .double .seat-status-tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .spectator-view { display: flex; gap: 6px; align-items: center; font-size: 12px; min-width: 0; }
-.spectator-view select { max-width: 200px; min-width: 0; }
+.spectator-seat { max-width: 200px; }
 /* .panel clips overflow globally. The menu must escape its player card. */
 .board-stage.double .seat-card { overflow: visible; }
 .board-stage.double .seat-card:has(.seat-actions[open]) { z-index: 30; }
@@ -1080,7 +1083,7 @@ onBeforeUnmount(() => {
 .double .seat-clock { color: var(--ink); }
 .team-label { margin-left: auto; font-size: 11px; color: var(--ink-2); }
 @media (max-width: 640px) { .double-turn-guide { font-size: 11px; } .board-stage.double { gap: 8px; } .board-stage.double .seat-card { padding: 8px; } }
-.double-spectator .spectator-view select { min-height: 34px; padding: 5px 9px; border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--surface-inset); color: var(--ink); }
+.double-spectator .spectator-view select { min-height: 34px; padding-block: 5px; padding-inline-start: 9px; }
 .double-spectator .spectator-view select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .spectator-moves { width: 100%; max-width: 1500px; margin-inline: auto; padding: 12px 14px; }
 .spectator-moves-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }

@@ -151,7 +151,7 @@ describe('lobby layout and controls', () => {
     const select = root.querySelector<HTMLSelectElement>('#lobby-mode')!;
     expect(root.querySelector('label[for="lobby-mode"]')?.textContent).toContain('Режим игры');
     expect([...select.options].map(o => o.value)).toEqual([...GAME_MODES]);
-    expect(root.querySelector('.mode-chevron')?.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('#lobby-mode + svg.select-chevron')?.getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelector('.mode-rules')?.getAttribute('href')).toBe('/rules/double');
   });
   it('disables only Crazyhouse 1×1 while more than two people hold seats', async () => {

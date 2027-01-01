@@ -48,7 +48,7 @@ async function act(type: 'leave' | 'ready', close: (focus?: boolean) => void) {
         <i v-for="n in capacity" :key="n" :class="{ open: lobby && n > players.length }" />
       </span>
       <span class="my-table-label" aria-hidden="true">{{ label }}</span>
-      <AppIcon class="my-table-chevron" name="chevron-down" :size="12" aria-hidden="true" />
+      <AppIcon class="select-chevron select-chevron--compact" name="chevron-down" />
     </template>
     <template v-if="lobby" #preview>
       <p class="table-status">{{ status }} · {{ players.length }}/{{ capacity }}</p>
@@ -104,7 +104,7 @@ async function act(type: 'leave' | 'ready', close: (focus?: boolean) => void) {
 .table-dots i {width:5px;height:5px;background:currentColor;border:1px solid transparent;border-radius:50%;}
 .table-dots i.open {background:none;border-color:var(--ink-3);}
 @media (max-width:640px), (orientation:landscape) and (max-height:600px) {
-  .my-table-label,.my-table-chevron {display:none;}
+  .my-table-label,.select-chevron {display:none;}
   .table-dots.neutral {display:grid;grid-template-columns:repeat(2,5px);gap:3px;}
 }
 </style>

@@ -12,6 +12,7 @@ import { getSocket, onSocketResync, nextLobbyView } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import AppIcon from '../components/AppIcon.vue';
+import SelectField from '../components/SelectField.vue';
 import ModeBoardPreview from '../components/ModeBoardPreview.vue';
 import ShuffledStartSwitch from '../components/ShuffledStartSwitch.vue';
 import BotHoverCard from '../components/BotHoverCard.vue';
@@ -492,13 +493,12 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
               {{ i18n.locale === 'en' ? 'Rules' : 'Правила' }}
             </router-link>
           </div>
-          <div class="mode-select-wrap" :class="{ disabled: !isHost || modeBusy }">
+          <SelectField>
             <select id="lobby-mode" :value="lobby.mode" :disabled="!isHost || !!lobby.rematchOf || modeBusy || shuffleBusy" @change="changeMode">
               <option v-for="mode in (lobby.startLayout === 'shuffled' ? GAME_MODES.filter(supportsShuffledStart) : GAME_MODES)"
                 :key="mode" :value="mode" :disabled="modeUnavailable(mode)">{{ modeLabel(mode) }}</option>
             </select>
-            <AppIcon class="mode-chevron" name="chevron-down" :size="16" aria-hidden="true" />
-          </div>
+          </SelectField>
           <AssistSwitch v-if="lobby.mode === 'double'" :model-value="!!lobby.assist" :disabled="!isHost || modeBusy"
             @update:model-value="control({ type: 'set-assist', value: $event })" />
           <small v-if="lobby.mode === 'duo-clash'" class="dim">{{ i18n.locale === 'en' ? 'Unrated · Assist after a loss or draw' : 'Без рейтинга · Assist после поражения или ничьей' }}</small>
@@ -1316,12 +1316,10 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .mode-rules:hover { color: var(--accent); text-decoration: underline; }
 .lobby-shuffle { display: grid; gap: var(--gap-xxs); margin-top: var(--gap-xs); }
 .lobby-shuffle small { font-size: 11.5px; line-height: 1.4; }
-.mode-select-wrap { position: relative; min-width: 0; }
-.mode-select-wrap select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; min-height: var(--control-size); padding: var(--gap-xs) 40px var(--gap-xs) var(--gap-s); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-inset); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-overflow: ellipsis; }
-.mode-select-wrap select:hover:not(:disabled) { border-color: var(--line-2); background: var(--surface-2); }
-.mode-select-wrap select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mode-select-wrap.disabled select { cursor: default; opacity: .65; }
-.mode-chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
+.mode-panel select { min-height: var(--control-size); border-color: var(--line); font-weight: 600; }
+.mode-panel select:hover:enabled { border-color: var(--line-2); background: var(--surface-2); }
+.mode-panel select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mode-panel select:disabled { opacity: .65; }
 .time-control-panel.is-readonly { flex-direction: row; align-items: center; justify-content: space-between; min-height: 60px; }
 .current-time-control { display: inline-flex; align-items: center; min-height: var(--control-small); padding: var(--gap-xxs) var(--gap-xs); border-radius: var(--r-s); border: 1px solid var(--line); background: var(--surface-inset); color: var(--ink); font-size: 13px; }
 .start-section { border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); }

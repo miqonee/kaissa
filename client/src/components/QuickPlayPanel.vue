@@ -11,6 +11,7 @@ import { useI18n } from "../stores/i18n";
 import AppIcon from "./AppIcon.vue";
 import AssistSwitch from './AssistSwitch.vue';
 import ModeBoardPreview from "./ModeBoardPreview.vue";
+import SelectField from "./SelectField.vue";
 import CrazyhouseChoices from './CrazyhouseChoices.vue';
 import { MODE_CHOICES, modeChoice } from '../utils/modeChoices';
 const props = defineProps<{
@@ -261,7 +262,7 @@ function selectMode(event: Event): void {
             @pointerenter="enterMode($event, mode)" @pointerleave="leavePreview"
             @click="openHouse" @keydown.down.prevent="openHouse">
             Crazyhouse<span v-if="isCrazyhouse(modelValue)">{{ houseLabel }}</span>
-            <AppIcon :name="housePreview ? 'chevron-up' : 'chevron-down'" :size="13" />
+            <AppIcon class="select-chevron select-chevron--compact" name="chevron-down" />
           </button>
           <label v-else class="mode-choice" :class="{ selected: modelValue === mode }"
             @pointerenter="enterMode($event, mode)" @pointerleave="leavePreview">
@@ -274,20 +275,24 @@ function selectMode(event: Event): void {
       </fieldset>
       <span v-for="mode in GAME_MODES" :id="`${previewId}-${mode}-description`" :key="mode" class="sr-only">{{ modes[mode].detail }}</span>
       <div class="compact-mode-controls">
-      <select
-        class="mode-select"
-        :value="pendingHouse ? 'crazyhouse' : modeChoice(modelValue)"
-        :disabled="busy"
-        :aria-label="en ? 'Game format' : 'Формат игры'"
-        @change="selectMode"
-      ><option v-for="mode in MODE_CHOICES" :key="mode" :value="mode">{{ mode === 'crazyhouse' ? 'Crazyhouse' : modes[mode].name }}</option></select>
-      <button ref="previewButton" type="button" class="ghost quick-preview-trigger" :disabled="busy"
-        :aria-label="isCrazyhouse(modelValue) ? houseTitle + ', ' + houseLabel : `${en ? 'Preview board' : 'Посмотреть доску'}: ${selected.name}`"
-        aria-haspopup="dialog" :aria-expanded="previewPinned" :aria-controls="previewPinned ? previewId : undefined"
-        @click="togglePreview">
-        <template v-if="isCrazyhouse(modelValue)">{{ houseLabel }} <AppIcon name="chevron-down" :size="13" /></template>
-        <AppIcon v-else name="eye" :size="18" />
-      </button>
+        <SelectField>
+          <select
+            class="mode-select"
+            :value="pendingHouse ? 'crazyhouse' : modeChoice(modelValue)"
+            :disabled="busy"
+            :aria-label="en ? 'Game format' : 'Формат игры'"
+            @change="selectMode"
+          >
+            <option v-for="mode in MODE_CHOICES" :key="mode" :value="mode">{{ mode === 'crazyhouse' ? 'Crazyhouse' : modes[mode].name }}</option>
+          </select>
+        </SelectField>
+        <button ref="previewButton" type="button" class="ghost quick-preview-trigger" :disabled="busy"
+          :aria-label="isCrazyhouse(modelValue) ? houseTitle + ', ' + houseLabel : `${en ? 'Preview board' : 'Посмотреть доску'}: ${selected.name}`"
+          aria-haspopup="dialog" :aria-expanded="previewPinned" :aria-controls="previewPinned ? previewId : undefined"
+          @click="togglePreview">
+          <template v-if="isCrazyhouse(modelValue)">{{ houseLabel }} <AppIcon class="select-chevron select-chevron--compact" name="chevron-down" /></template>
+          <AppIcon v-else name="eye" :size="18" />
+        </button>
       </div>
       <button
         ref="playButton" class="primary quick-action"
@@ -406,7 +411,6 @@ function selectMode(event: Event): void {
 .mode-choice:hover:not(.selected) { background: var(--surface-hover); color: var(--ink); }
 .mode-choice input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; }
 .house-trigger { background: transparent; gap: 5px; font-weight: inherit; }
-.house-trigger svg { color: var(--ink-2); }
 .house-preview .quick-preview-heading { margin-bottom: 10px; }
 .house-preview:focus { outline: none; }
 .house-preview .quick-preview-close { margin: -8px -8px -8px 0; }
@@ -425,7 +429,7 @@ function selectMode(event: Event): void {
 .quick-mode-preview > p { margin: 6px 0 12px; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
 .quick-preview-close { width: 44px; height: 44px; padding: 0; flex: none; justify-content: center; }
 .quick-preview-trigger:focus-visible, .quick-preview-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mode-select { display: none; }
+.mode-select { height: var(--control-size); padding-block: 0; padding-inline-start: 10px; }
 .quick-action {
   height: var(--control-size);
   min-height: var(--control-size);
@@ -447,28 +451,16 @@ function selectMode(event: Event): void {
 @media (max-width: 1100px), (hover: none), (pointer: coarse) {
   .compact-mode-controls { display: flex; }
   .mode-options { display: none; }
-  .mode-select { display: block; width: 100%; min-width: 0; height: var(--control-size); padding: 0 10px; border-radius: var(--r-s); font-size: 14px; }
 }
 @media (max-width: 640px) {
   .quick-play { padding: 12px; }
-  .mode-options { display: none; }
-  .mode-select {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    height: var(--control-size);
-    padding: 0 10px;
-    border-radius: var(--r-s);
-    font-size: 14px;
-  }
   .quick-action { min-width: 112px; padding: 0 10px; }
+}
+@media (max-width: 389px) {
+  /* Leave room for both the mode and the Crazyhouse format on narrow phones. */
+  .quick-row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (pointer: coarse) {
   .quick-rules { height: var(--control-size); }
-}
-@media (max-width: 364px) {
-  .has-format { column-gap: 6px; }
-  .has-format .mode-select { padding-inline: 5px; font-size: 13px; }
-  .has-format .quick-action { min-width: 0; padding-inline: 7px; gap: 5px; }
 }
 </style>

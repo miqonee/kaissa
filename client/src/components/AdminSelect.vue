@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
       @blur="close"
     >
       <span :title="selectedLabel">{{ selectedLabel }}</span>
-      <AppIcon name="chevron-down" size="15" />
+      <AppIcon class="select-chevron" name="chevron-down" />
     </button>
     <Teleport to="body">
       <ul
@@ -244,7 +244,7 @@ button.admin-select__trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--gap-xs);
   min-width: 0;
   min-height: 40px;
   padding: 8px 10px 8px 12px;
@@ -260,14 +260,9 @@ button.admin-select__trigger {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.admin-select__trigger svg { color: var(--ink-2); }
 button.admin-select__trigger:hover,
 button.admin-select__trigger[aria-expanded="true"] {
   border-color: var(--accent);
-}
-button.admin-select__trigger[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-  color: var(--accent);
 }
 button.admin-select__trigger:focus-visible {
   outline: 2px solid var(--accent);

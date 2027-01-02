@@ -6,7 +6,7 @@ import AppIcon from './AppIcon.vue';
 import AssistPen from './AssistPen.vue';
 import { useI18n } from '../stores/i18n';
 
-const props = defineProps<{ assist:Assist; externalPen?:boolean; sidebar?:boolean }>();
+const props = defineProps<{ assist:Assist; externalPen?:boolean; sidebar?:boolean; toolsOnly?:boolean }>();
 const s = props.assist.state;
 const i18n = useI18n();
 const en = computed(() => i18n.locale === 'en');
@@ -32,14 +32,14 @@ const hint = computed(() => en.value
 
 <template>
   <div v-if="!mobile || s.pen || !externalPen" class="arrow-controls"
-    :class="{ sidebar, mobile, expanded:s.pen, panel:!mobile || s.pen }">
+    :class="{ sidebar, mobile, expanded:s.pen, panel:!mobile || s.pen, 'tools-only':toolsOnly }">
     <AssistPen v-if="mobile && !externalPen" :assist="assist" />
     <template v-if="!mobile || s.pen">
       <div v-if="!mobile" class="heading" :title="hint">
         <AppIcon name="assist" :size="18" />
         {{ en ? 'Arrows' : 'Стрелки' }} <kbd>{{ en ? 'RMB' : 'ПКМ' }}</kbd>
       </div>
-      <div v-if="s.canShare" class="recipient" :class="{ local:s.personalOnly }" role="group" :aria-label="en ? 'Who sees new arrows' : 'Кто видит новые стрелки'">
+      <div v-if="!toolsOnly && s.canShare" class="recipient" :class="{ local:s.personalOnly }" role="group" :aria-label="en ? 'Who sees new arrows' : 'Кто видит новые стрелки'">
         <button type="button" class="self" :aria-pressed="s.personalOnly" @click="assist.choose(true)"
           :title="en ? 'Dashed arrows are only visible to you' : 'Пунктирные стрелки видны только вам'">
           <AppIcon name="lock" :size="14" />{{ en ? 'Only me' : 'Себе' }}
@@ -49,7 +49,7 @@ const hint = computed(() => en.value
           <AppIcon name="users" :size="16" />{{ en ? 'Partner' : 'Напарнику' }}
         </button>
       </div>
-      <span v-else class="private"><AppIcon name="lock" :size="13" />{{ en ? 'Only me' : 'Только мне' }}</span>
+      <span v-else-if="!toolsOnly" class="private"><AppIcon name="lock" :size="13" />{{ en ? 'Only me' : 'Только мне' }}</span>
       <div v-if="mobile" class="swatches" role="group" :aria-label="en ? 'Arrow colour' : 'Цвет стрелки'">
         <button v-for="(hex, key) in colors" :key="key" class="swatch" type="button" :style="{ '--hue':hex }"
           :aria-pressed="s.color === key" :aria-label="colorNames[key]" @click="s.color = key">
@@ -119,6 +119,7 @@ kbd {
 .mobile:not(:has(.pen)) .recipient { grid-column:1/-1; }
 .mobile .swatches { grid-area:2/1; }
 .mobile .actions { grid-area:2/2; }
+.mobile.tools-only .swatches, .mobile.tools-only .actions { grid-row:1; }
 .mobile .actions button,.mobile .swatches button { width:44px; min-height:44px; padding:0; }
 .mobile .swatches button { min-width:0; }
 .mobile .recipient button { min-height:38px; padding-inline:4px; }

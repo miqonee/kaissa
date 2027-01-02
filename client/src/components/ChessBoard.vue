@@ -153,9 +153,9 @@ function config() {
   return {
     fen: props.fen,
     orientation: props.orientation as CgColor,
-    // Chessground rounds each square down to whole device pixels. Give
-    // overlays the exact rendered bounds instead of the wrapper's size.
-    addDimensionsCssVarsTo: props.assist ? el.value?.parentElement : undefined,
+    // Chessground rounds each square down to whole device pixels. Both boards
+    // need the same bounds even before the partner can draw.
+    addDimensionsCssVarsTo: el.value?.parentElement,
     coordinates: props.coordinates,
     turnColor: (props.fen.split(' ')[1] === 'b' ? 'black' : 'white') as CgColor,
     lastMove: lastMoveKeys(),

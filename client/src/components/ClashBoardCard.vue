@@ -12,6 +12,8 @@ import AppIcon from './AppIcon.vue';
 import ChessBoard from './ChessBoard.vue';
 import PawnPromotionDialog from './PawnPromotionDialog.vue';
 import AssistControls from './AssistControls.vue';
+import AssistPen from './AssistPen.vue';
+import MaterialBalance from './MaterialBalance.vue';
 
 const props = defineProps<{
   board: ClashBoard; players: GameParticipantInfo[]; uid: number; partner?: number;
@@ -60,6 +62,9 @@ const checkSquare = computed(() => {
   return chess.board().flat().find(p => p?.type === 'k' && p.color === chess.turn())?.square ?? null;
 });
 const result = computed(() => clashResult(props.board, player(props.uid)?.team, en.value));
+const targetHint = computed(() => en.value
+  ? 'Switch who sees your next arrows. Draw with the right mouse button.'
+  : 'Сменить получателя следующих стрелок. Рисуйте правой кнопкой мыши.');
 const reason = computed(() => endReason({ mode:'duo-clash', reason:props.board.reason }, i18n.locale));
 function remaining(color: 'w' | 'b') {
   const b = props.board;
@@ -85,22 +90,42 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
 
 <template>
   <article class="table" :class="{ compact, completed: board.outcome && !replay, preview:focusOnly, mine:turn,
+    playing: !!boardColor(board, uid) && !board.outcome && !replay,
     collapsed:compact && board.outcome && (!partner || boardColor(board, uid)) }">
-    <div class="table-head">
+    <div class="table-head" :class="{ drawing: assist?.state.pen }">
       <strong>{{ title }}</strong>
       <span v-if="board.outcome" class="outcome">{{ result }}<template v-if="reason"> · {{ reason }}</template></span>
       <span v-else-if="replay">{{ reason || (en ? 'Interrupted' : 'Прервана') }}</span>
-      <span v-else-if="turn" class="your-turn" role="status">{{ en ? 'Your turn' : 'Ваш ход' }}</span>
-      <span v-else-if="board.mover === partner">{{ en ? 'Partner’s turn' : 'Ход напарника' }}</span>
-      <span v-else>{{ en ? 'Turn' : 'Ход' }} {{ player(board.mover ?? 0)?.username }}</span>
+      <span v-else-if="turn" class="badge on your-turn" role="status">{{ en ? 'Your turn' : 'Ваш ход' }}</span>
+      <span v-else-if="board.mover === partner" class="badge">{{ en ? 'Partner’s turn' : 'Ход напарника' }}</span>
+      <span v-else class="badge">{{ en ? 'Turn' : 'Ход' }} {{ player(board.mover ?? 0)?.username }}</span>
+      <template v-if="assist && !focusOnly">
+        <button v-if="assist.state.canShare" type="button" class="recipient-toggle"
+          :class="{ shared: !assist.state.personalOnly }" :title="targetHint"
+          :aria-label="en ? 'Share new arrows with partner' : 'Показывать новые стрелки напарнику'"
+          :aria-pressed="!assist.state.personalOnly"
+          @click="assist.choose(!assist.state.personalOnly)">
+          <AppIcon :name="assist.state.personalOnly ? 'lock' : 'users'" :size="14" />
+          {{ assist.state.personalOnly ? (en ? 'Only me' : 'Себе') : (en ? 'Partner' : 'Напарнику') }}
+        </button>
+        <div v-if="assist.state.history.length || assist.state.arrows.length || assist.state.personal.length" class="edit-arrows">
+          <button type="button" :disabled="!assist.state.history.length" :aria-label="en ? 'Undo' : 'Отменить'"
+            :title="en ? 'Undo' : 'Отменить'" @click="assist.undo"><AppIcon name="undo" :size="14" /></button>
+          <button type="button" :disabled="!assist.state.arrows.length && !assist.state.personal.length"
+            :aria-label="en ? 'Clear my arrows' : 'Очистить мои стрелки'" :title="en ? 'Clear my arrows' : 'Очистить мои стрелки'"
+            @click="assist.clear"><AppIcon name="trash" :size="14" /></button>
+        </div>
+        <AssistPen :assist="assist" />
+      </template>
     </div>
     <div v-for="(c,i) in rows" :key="c" class="side" :class="{ moving: board.turn === c && !board.outcome, bottom:i === 1 }">
       <i :class="c" />
       <span v-for="id in (c === 'w' ? board.white : board.black)" :key="id" class="player" :class="{ current:board.id === 3 && id === board.mover }">
-        <b>{{ player(id)?.username }}</b>
+        <b :title="player(id)?.username">{{ player(id)?.username }}</b>
         <small v-if="id === uid">{{ en ? 'You' : 'Вы' }}</small>
         <small v-else-if="id === partner" class="partner">{{ en ? 'Partner' : 'Напарник' }}</small>
       </span>
+      <MaterialBalance v-if="!compact && !focusOnly" :fen="fen" :color="c" />
       <time v-if="atEnd"><ClockDisplay v-if="board.clocks" :read="() => remaining(c)" :warn-low="active && !board.outcome" /><span v-else>∞</span></time>
     </div>
     <div class="chess">
@@ -111,7 +136,7 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
       <div v-if="board.outcome && !replay" class="finish"><strong>{{ result }}</strong></div>
     </div>
     <button v-if="focusOnly" class="select-board" :aria-label="(en ? 'Open ' : 'Открыть ') + title" @click="emit('focusBoard')" />
-    <AssistControls v-if="assist && !focusOnly" class="tools" :assist="assist" />
+    <AssistControls v-if="assist?.state.pen && !focusOnly" class="tools" :assist="assist" external-pen tools-only />
     <div v-if="replay" class="replay-controls">
       <button :disabled="!ply" :aria-label="en ? 'Starting position' : 'Начальная позиция'" @click="emit('review', 0)"><AppIcon name="skip-back" /></button>
       <button :disabled="!ply" :aria-label="en ? 'Previous move' : 'Предыдущий ход'" @click="emit('review', ply - 1)"><AppIcon name="chevron-left" /></button>
@@ -124,28 +149,56 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
 </template>
 
 <style scoped>
-.table { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:5px; width:100%; min-width:0; align-self:center; }
+.table { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:4px; width:100%; min-width:0; align-self:start; }
 .table-head, .side { display:flex; align-items:center; gap:8px; min-width:0; }
-.table-head { grid-row:1; justify-content:space-between; padding-inline:2px; }
-.table-head { min-height:24px; }
-.table-head strong { white-space:nowrap; }
-.table-head span { font-size:12px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.table-head .your-turn,.player.current { color:var(--ok); font-weight:700; }
-.table-head .your-turn { display:inline-flex; align-items:center; gap:5px; background:var(--ok-soft); border-radius:var(--r-s); padding-inline:8px; line-height:22px; }
-.your-turn::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.table-head { grid-row:1; min-height:26px; padding-inline:4px; container:board-heading / inline-size; }
+.table-head strong { white-space:nowrap; margin-right:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.table-head span { font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.table-head span:not(.on) { color:var(--ink-2); }
+.table-head .badge { display:block; line-height:16px; }
+.player.current { color:var(--ok); font-weight:700; }
+.edit-arrows { display:flex; flex:none; }
+.recipient-toggle, .edit-arrows button {
+  min-height:24px; padding:3px 6px; background:none; color:var(--ink-2); border:none;
+  box-shadow:none; gap:5px; white-space:nowrap; font-size:12px;
+}
+.recipient-toggle { flex:none; color:var(--accent); background:var(--accent-soft); }
+.recipient-toggle.shared { background:var(--ok-soft); color:var(--ok); }
+.edit-arrows button:hover:enabled { color:var(--ink); background:var(--surface-2); }
+.edit-arrows button:last-child:hover:enabled { color:var(--bad); }
+@container board-heading (max-width:415px) {
+  @media (min-width:741px) and (pointer:fine) {
+    .table-head:has(.recipient-toggle) .badge { display:none; }
+  }
+}
+@container board-heading (max-width:288px) {
+  .drawing:has(.recipient-toggle) strong { display:none; }
+  .drawing .recipient-toggle { margin-right:auto; }
+}
+@container board-heading (max-width:200px) {
+  .compact .table-head .badge { display:none; }
+}
+@media (max-width:740px), (pointer:coarse) {
+  .table-head:not(.drawing) .recipient-toggle,.edit-arrows { display:none; }
+  .drawing:has(.recipient-toggle) .badge { display:none; }
+  .drawing .recipient-toggle { min-height:30px; }
+  .table-head :deep(.pen) { min-height:30px; padding:4px 6px; font-size:12px; }
+}
 .side { min-height:30px; background:var(--surface-2); border-radius:var(--r-s); padding:4px 10px; grid-row:2; }
 .side.bottom { grid-row:4; }
-.side.moving { box-shadow:inset 3px 0 #c39e53; background:color-mix(in srgb,#c39e53 13%,var(--surface)); }
+.side.moving { box-shadow:inset 3px 0 var(--accent); background:var(--accent-soft); }
 .side i { width:10px; height:10px; border-radius:50%; flex:none; border:1px solid #969186; background:#fff; }
 .side i.b { background:#24201b; }
 .player { display:flex; align-items:center; gap:6px; min-width:0; }
 .player + .player::before { content:""; height:12px; border-left:1px solid var(--line-2); }
-.player b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.player b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
 .player small,.tools small { font-size:11px; color:var(--ink-2); }
 .mine .side.moving { box-shadow:inset 3px 0 var(--ok); background:var(--ok-soft); }
 .mine .side.moving time { color:var(--ok); }
 .side time :deep(.low) { color:var(--bad); }
-.side time { margin-left:auto; font:600 19px var(--font-mono); }
+.side :deep(.material-balance), .side time { margin-left:auto; }
+.side :deep(.material-balance) + time { margin-left:0; }
+.side time { flex:none; font:600 19px var(--font-mono); }
 .chess { position:relative; align-self:center; grid-row:3; border-radius:6px; overflow:hidden; isolation:isolate; }
 .finish,.select-board { position:absolute; inset:0; width:100%; height:100%; z-index:20; pointer-events:none; }
 .chess :deep(cg-container),.chess :deep(.assist-plane) { inset:auto; left:calc((100% - var(---cg-width,100%)) / 2); top:calc((100% - var(---cg-height,100%)) / 2); }
@@ -158,7 +211,21 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
 .replay-controls button { min-width:38px; min-height:36px; padding:6px; box-shadow:none; }
 .replay-controls { display:flex; align-items:center; justify-content:center; gap:4px; grid-row:5; }
 .replay-controls span { font-size:12px; min-width:90px; text-align:center; }
-.completed { max-width:370px; justify-self:center; border:1px solid var(--line); padding:12px; border-radius:var(--r-m); background:var(--surface); }
+@media(min-width:741px) {
+  .table.playing { border-radius:var(--r-m); background:color-mix(in srgb,var(--accent) 6%,transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent); }
+  .side { height:36px; padding-block:3px; }
+  .side time { font-size:21px; }
+  .table-head { height:26px; }
+  .completed .side :deep(.material-balance), .side:has(.player + .player) small.partner { display:none; }
+  .completed .side :deep(.material-balance) + time { margin-left:auto; }
+}
+@media(min-width:741px) and (max-height:560px) {
+  .table-head,.side { gap:4px; font-size:12px; }
+  .side { height:26px; min-height:26px; padding:2px 6px; }
+  .side time { font-size:16px; }
+  .side :deep(.material-balance), .side small { display:none; }
+  .side :deep(.material-balance) + time { margin-left:auto; }
+}
 @media(max-width:740px) {
   .compact { --mini-size:clamp(72px,13dvh,118px); order:-1; display:grid; grid-template-columns:min(30%,var(--mini-size)) minmax(0,1fr); gap:2px 10px; padding:7px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-m); }
   .compact :deep(coords) { display:none; }
@@ -168,13 +235,15 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
   .compact .side.moving time { color:var(--accent); }
   .compact .table-head strong { font-size:12px; }
   .compact .table-head .your-turn { font-size:11px; }
-  .table-head { font-size:13px; }
+  .table-head { font-size:13px; gap:4px; }
+  .side :deep(.material-balance) { display:none; }
+  .side :deep(.material-balance) + time { margin-left:auto; }
+  .table-head .badge { padding:2px 6px; }
   .side time { font-size:18px; }
   .tools small { font-size:11px; }
   .compact.completed .table-head span { text-align:right; }
   .compact .side.bottom { grid-row:3; }
   .compact time { font-size:14px; }
-  .completed.compact { max-width:none; }
   .compact .finish strong { display:none; }
   .collapsed { grid-template-columns:1fr; }
   .collapsed .chess { display:none; }

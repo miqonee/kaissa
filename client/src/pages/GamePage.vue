@@ -1206,7 +1206,7 @@ function resultHeadline(): string {
         <span v-else class="badge">{{ state.result }}</span>
         <span v-if="!isParticipant" class="badge dim">{{ i18n.locale === 'en' ? 'Spectating' : 'Режим зрителя' }}</span>
         <span v-if="state.status === 'active' && firstMoveSec !== null" class="badge first-move-chip" :class="{ urgent: firstMoveSec <= 10 }">
-          ⏱ {{ i18n.locale === 'en' ? `First move: ${firstMoveSec}s` : `Первый ход: ${firstMoveSec} с` }}
+          <AppIcon name="clock" :size="13" /> {{ i18n.locale === 'en' ? `First move: ${firstMoveSec}s` : `Первый ход: ${firstMoveSec} с` }}
         </span>
       </div>
 

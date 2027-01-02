@@ -59,7 +59,12 @@ const focused = computed(() => {
   if (finished.value) return clash.value.boards.find(b => b.id === (selected.value ?? state.value.endBoardIndex)) ?? current.at(-1)!;
   return current.find(b => b.id === selected.value && !b.outcome) ?? mine.value ?? current.find(b => !b.outcome) ?? current[0];
 });
-const visible = computed(() => finished.value ? [focused.value] : tables.value);
+const visible = computed(() => {
+  if (finished.value) return [focused.value];
+  const boards = tables.value;
+  // Keep the player's board first without changing the engine's board ids.
+  return boards.length === 2 && boardColor(boards[1], uid.value) ? [boards[1], boards[0]] : boards;
+});
 const pair = computed(() => visible.value.length === 2);
 const bothPlaying = computed(() => pair.value && tables.value.every(b => !b.outcome));
 const score = computed(() => {
@@ -122,6 +127,10 @@ function title(b: ClashBoard) {
   if (b.id === 3) return en.value ? 'Classic 2×2' : 'Классический 2×2';
   if (b.id === 2) return en.value ? 'Final 1×1' : 'Финал 1×1';
   return (en.value ? 'Board ' : 'Доска ') + (b.id+1);
+}
+function boardTitle(b: ClashBoard) {
+  if (b.id > 1 || !me.value || finished.value) return title(b);
+  return boardColor(b, uid.value) ? i18n.t.bughouse.yourBoard : i18n.t.bughouse.partnerBoard;
 }
 function focus(id?: number) {
   selected.value = id;
@@ -210,45 +219,68 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="clash-game" :class="{ 'has-tools': !!assistPos }">
-    <header class="panel clash-header">
-      <div class="mode">
-        <router-link to="/" :aria-label="en ? 'Lobby' : 'К столам'"><AppIcon name="arrow-left" :size="18" /></router-link>
-        <strong>Duo Clash</strong>
-        <span class="badge">{{ timeControlLabel(clashTimeControl(focused.id, state.timeControl)) }}</span>
-        <router-link class="rules" :to="i18n.localizedPage('/rules/duo-clash')" target="_blank" :aria-label="en ? 'Rules' : 'Правила'"><AppIcon name="book-open" /></router-link>
+  <div class="clash-game" :class="{ 'two-duels': bothPlaying, review: finished }">
+    <header class="clash-toolbar" :class="{ panel: !narrow }">
+      <div class="clash-header" :class="{ panel: narrow }">
+        <div class="mode">
+          <router-link to="/" class="back-link" :aria-label="en ? 'Back to tables' : 'К столам'">
+            <AppIcon name="arrow-left" :size="14" /><span v-if="!narrow">{{ en ? 'Tables' : 'Столы' }}</span>
+          </router-link>
+          <h1>Duo Clash</h1>
+          <span class="badge mono">{{ timeControlLabel(clashTimeControl(focused.id, state.timeControl)) }}</span>
+          <span v-if="!narrow && !finished" class="badge" :class="{ on:me }">{{ !me ? (en ? 'Spectating' : 'Зритель') : (en ? 'Live' : 'В игре') }}</span>
+          <router-link class="rules" :to="i18n.localizedPage('/rules/duo-clash')" target="_blank" :aria-label="en ? 'Rules' : 'Правила'"><AppIcon name="book-open" /></router-link>
+        </div>
+        <div v-if="!finished" class="notice">
+          <span v-if="!ready" role="status">{{ en ? 'Reconnecting…' : 'Восстанавливаем соединение…' }}</span>
+          <span v-else-if="state.savingResult" role="status">{{ en ? 'Saving result…' : 'Сохраняем результат…' }}</span>
+          <span v-else-if="message" role="alert">{{ message }}</span>
+          <button v-else-if="away && mine" class="return" :class="{ urgent: mine.mover === uid }" @click="focus()">
+            <AppIcon name="arrow-left" :size="15" />
+            {{ en ? 'My board' : 'Моя доска' }}
+            <strong v-if="mine.mover === uid">{{ en ? 'Your turn' : 'Ваш ход' }}</strong>
+          </button>
+          <span v-else-if="firstMove" class="timer" :class="{ badge: !narrow, accent: !narrow, urgent: firstMove <= 10 }">
+            <AppIcon name="clock" :size="13" />{{ en ? 'First move' : 'Первый ход' }} {{ firstMove }} {{ en ? 's' : 'с' }}
+          </span>
+          <span v-else-if="helper" role="status" class="helping">
+            <AppIcon name="arrow-right" /><strong>{{ en ? 'Helping' : 'Вы помогаете' }} {{ partner?.username }}</strong>
+          </span>
+          <span v-else-if="!bothPlaying" role="status">{{ hint }}</span>
+        </div>
+        <div class="score" :class="{ spectator:!me && clash.stage === 'duels' }">
+          <template v-if="clash.stage === 'duels'">
+            {{ me ? (en ? 'Us' : 'Мы') : (en ? 'Team 1' : 'Команда 1') }}
+            <b>{{ score }}</b>
+            {{ me ? (en ? 'Them' : 'Соперники') : (en ? 'Team 2' : 'Команда 2') }}
+          </template>
+          <template v-else>{{ en ? 'Duels' : 'Дуэли' }} <b>{{ score }}</b></template>
+        </div>
       </div>
-      <div v-if="!finished" class="notice">
-        <span v-if="!ready" role="status">{{ en ? 'Reconnecting…' : 'Восстанавливаем соединение…' }}</span>
-        <span v-else-if="state.savingResult" role="status">{{ en ? 'Saving result…' : 'Сохраняем результат…' }}</span>
-        <span v-else-if="message" role="alert">{{ message }}</span>
-        <button v-else-if="away && mine" class="return" :class="{ urgent: mine.mover === uid }" @click="focus()">
-          <AppIcon name="arrow-left" :size="15" />
-          {{ en ? 'My board' : 'Моя доска' }}
-          <strong v-if="mine.mover === uid">{{ en ? 'Your turn' : 'Ваш ход' }}</strong>
-        </button>
-        <span v-else-if="firstMove" :class="{ urgent: firstMove <= 10 }">
-          <AppIcon name="clock" :size="15" />{{ en ? 'First move in' : 'На первый ход' }} {{ firstMove }} {{ en ? 's' : 'с' }}
-        </span>
-        <span v-else-if="helper" role="status" class="helping">
-          <AppIcon name="arrow-right" /><strong>{{ en ? 'Helping' : 'Вы помогаете' }} {{ partner?.username }}</strong>
-        </span>
-        <span v-else role="status">{{ hint }}</span>
-      </div>
-      <div class="score" :class="{ spectator:!me && clash.stage === 'duels' }">
-        <template v-if="clash.stage === 'duels'">
-          {{ me ? (en ? 'Us' : 'Мы') : (en ? 'Team 1' : 'Команда 1') }}
-          <b>{{ score }}</b>
-          {{ me ? (en ? 'Them' : 'Соперники') : (en ? 'Team 2' : 'Команда 2') }}
-        </template>
-        <template v-else>{{ en ? 'Duels' : 'Дуэли' }} <b>{{ score }}</b></template>
+      <div v-if="!finished" class="clash-actions">
+        <div class="left-tools">
+          <GameViewers :game-id="gameId" :inline="narrow" />
+          <button type="button" class="ghost small sound" :title="soundLabel" :aria-label="soundLabel" @click="toggleSound">
+            <AppIcon :name="isMuted ? 'volume-x' : 'volume'" />
+          </button>
+        </div>
+        <div class="board-actions">
+          <button v-if="narrow && bothPlaying" class="small ghost boards-btn" @click="overview ? focus() : overview = true">
+            {{ overview ? (en ? 'Back' : 'Назад') : (en ? 'Both boards' : 'Обе доски') }}
+          </button>
+          <button v-if="active && mine && !away" :disabled="busy" class="small resign" :class="narrow ? 'ghost' : 'danger'"
+            :aria-label="en ? 'Resign' : 'Сдаться'" @click="resignBoard = mine.id">
+            <AppIcon v-if="narrow" name="flag" :size="18" /><span>{{ en ? 'Resign' : 'Сдаться' }}</span>
+          </button>
+        </div>
+        <ChatWidget :messages="chat" :my-user-id="uid" :moves="focused.moves" @send="socket.emit('game:chat', gameId, $event)" />
       </div>
     </header>
     <div v-if="finished" class="summary panel" :class="{ lost:winner && me && me.team !== winner, neutral:!winner }" role="status">
       <strong>{{ endTitle }}</strong>
       <router-link to="/?mode=duo-clash"><AppIcon name="rematch" :size="15" />{{ en ? 'Play again' : 'Сыграть ещё' }}</router-link>
     </div>
-    <div class="arena" :class="{ pair, overview, split:pair && !bothPlaying && !mine, review:finished }">
+    <div class="arena" :class="{ pair, overview, split:pair && !bothPlaying, review:finished }">
       <aside v-if="!pair" class="panel history">
         <h3>{{ en ? 'Match' : 'Матч' }}</h3>
         <template v-for="b in clash.boards" :key="b.id">
@@ -270,7 +302,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </aside>
-      <ClashBoardCard v-for="b in visible" :key="b.id" :board="b" :title="title(b)" :players="players"
+      <ClashBoardCard v-for="b in visible" :key="b.id" :board="b" :title="boardTitle(b)" :players="players"
         :uid="uid" :partner="partner?.userId" :elapsed="elapsed" :active="active"
         :compact="narrow && pair && !overview && focused.id !== b.id"
         :focus-only="narrow && pair && (overview || focused.id !== b.id) && !b.outcome"
@@ -278,41 +310,27 @@ onBeforeUnmount(() => {
         :busy="busy" :replay="finished" :cursor="reviewPly" @review="review"
         @focus-board="focus(b.id)" @move="(from, to, promo) => move(b,from,to,promo)" />
     </div>
-    <div v-if="!finished" class="clash-actions">
-      <div class="left-tools">
-        <GameViewers :game-id="gameId" inline />
-        <button type="button" class="ghost small sound" :title="soundLabel" :aria-label="soundLabel" @click="toggleSound">
-          <AppIcon :name="isMuted ? 'volume-x' : 'volume'" />
-        </button>
-      </div>
-      <div class="board-actions">
-        <button v-if="narrow && bothPlaying" class="small ghost boards-btn" @click="overview ? focus() : overview = true">
-          {{ overview ? (en ? 'Back' : 'Назад') : (en ? 'Both boards' : 'Обе доски') }}
-        </button>
-        <button v-if="active && mine && !away" :disabled="busy" class="small ghost resign" :aria-label="en ? 'Resign' : 'Сдаться'"
-          :title="en ? 'Resign' : 'Сдаться'" @click="resignBoard = mine.id">
-          <AppIcon name="flag" :size="18" /><span>{{ en ? 'Resign' : 'Сдаться' }}</span>
-        </button>
-      </div>
-      <ChatWidget :messages="chat" :my-user-id="uid" :moves="focused.moves" @send="socket.emit('game:chat', gameId, $event)" />
-    </div>
     <ClashResign v-if="resignBoard !== undefined && mine && active" :board="resignBoard" :title="title(mine)"
       :consequence="consequence" @close="resignBoard = undefined" @confirm="resign" />
   </div>
 </template>
 
 <style scoped>
-.clash-game { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
-.clash-header,.clash-actions { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; }
-.clash-header { grid-template-columns:1fr minmax(0,auto) 1fr; padding:6px 12px; }
+.clash-game { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-inline:auto; }
+.clash-toolbar { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:4px 8px; }
+.clash-header { display:contents; }
+.clash-actions { display:flex; align-items:center; gap:6px; }
 .mode,.score,.left-tools,.board-actions,.notice span,.summary,.summary a { display:flex; align-items:center; gap:8px; }
-.mode { white-space:nowrap; }
+.mode { white-space:nowrap; gap:6px; }
+.mode h1 { margin:0; font-size:17px; }
+.mode .back-link { gap:4px; font-size:13px; font-weight:500; color:var(--ink-3); margin-right:4px; }
 .mode a,.notice button { display:inline-flex; align-items:center; justify-content:center; min-width:30px; min-height:32px; color:var(--ink-2); }
 .mode a:hover { color:var(--accent); border:none; }
 .score { grid-column:3; justify-self:end; color:var(--ink-2); font-size:12px; white-space:nowrap; }
-.score b { color:var(--ink); font:700 19px var(--font-mono); }
+.score b { color:var(--ink); font:700 17px var(--font-mono); }
 .notice { color:var(--ink-2); text-align:center; font-size:13px; min-width:0; }
 .notice span { justify-content:center; font-variant-numeric:tabular-nums; }
+.notice .timer { display:inline-flex; gap:5px; }
 .notice [role=alert],.notice .urgent { color:var(--bad); }
 .notice .helping { color:var(--ok); }
 .helping svg { transform:rotate(-40deg); }
@@ -324,12 +342,10 @@ onBeforeUnmount(() => {
 .summary.lost strong { color:var(--bad); }
 .summary.neutral strong { color:var(--ink); }
 .summary a { color:var(--ink-2); font-size:13px; }
-.arena { width:100%; display:grid; align-items:start; justify-content:center; grid-template-columns:minmax(210px,310px) minmax(0,min(680px,max(385px,100dvh - 302px))); gap:clamp(16px,3vw,48px); }
-.arena.pair { grid-template-columns:repeat(2,minmax(0,min(590px,max(380px,100dvh - 302px)))); }
-.arena.split { grid-template-columns:minmax(220px,370px) minmax(0,min(610px,max(400px,100dvh - 362px))); }
+.arena { width:100%; display:grid; align-items:start; justify-content:center; grid-template-columns:var(--side) minmax(0,1fr); gap:12px; }
+.arena.pair:not(.split) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .arena.split :deep(.completed) { order:-1; }
-.has-tools .arena:not(.pair),.arena.review { grid-template-columns:minmax(210px,310px) minmax(0,min(620px,max(400px,100dvh - 362px))); }
-.history { display:grid; grid-template-columns:minmax(0,1fr); padding:14px; gap:8px; align-self:center; min-width:0; }
+.history { display:grid; grid-template-columns:minmax(0,1fr); padding:14px; gap:8px; min-width:0; }
 .receipt { display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; height:auto; padding:9px; gap:4px; background:var(--surface-2); }
 .receipt strong,.receipt small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .receipt:disabled,.move-log button:disabled { opacity:1; cursor:default; }
@@ -344,30 +360,78 @@ onBeforeUnmount(() => {
 .move-log button:hover:enabled { background:var(--surface-2); }
 .move-log button[aria-current] { color:var(--ok); background:var(--ok-soft); font-weight:700; }
 .board-actions { justify-content:center; }
-.clash-actions button { min-width:36px; gap:6px; color:var(--ink-2); }
+.clash-actions button { gap:6px; }
+.sound { color:var(--ink-2); min-width:32px; }
 .clash-actions .resign:hover { color:var(--bad); }
-.clash-actions :deep(.chat-widget-root) { position:static; justify-self:end; }
-.clash-actions :deep(.chat-fab) { min-height:36px; padding:6px 12px; box-shadow:none; }
-@media(max-width:850px) {
-  .clash-game { gap:8px; }
-  .clash-header { grid-template-columns:auto 1fr; gap:0 4px; padding:3px 8px; font-size:13px; }
+@media(min-width:741px) {
+  :global(main.page:has(.clash-game)) { max-width:1760px; padding:6px 14px; }
+  :global(.app-shell:has(.clash-game) .topbar-inner) { display:flex; flex-wrap:nowrap; }
+  .clash-game {
+    --side:clamp(230px,28vw,320px);
+    /* Fit the clocks and, where needed, leave room for the floating chat below them. */
+    --available:calc(100dvh - 234px);
+    --beside-chat:calc(100vw - 228px);
+    --board-width:calc(var(--beside-chat) - var(--side));
+    --fit:min(var(--available),max(var(--available) - 62px,var(--board-width)));
+    --board:clamp(300px,var(--fit),730px);
+    width:min(100%,calc(var(--board) + var(--side) + 12px));
+  }
+  .clash-game.two-duels {
+    --board-width:calc(var(--beside-chat) / 2);
+    --board:clamp(258px,var(--fit),800px);
+    width:min(100%,calc(2 * var(--board) + 12px));
+  }
+  .clash-game.review { --board:clamp(340px,100dvh - 346px,680px); }
+  .clash-actions { padding-left:8px; border-left:1px solid var(--line); }
+  .notice { font-size:12px; line-height:1.25; }
+}
+@media(min-width:741px) and (max-width:1024px) {
+  :global(.app-shell:has(.clash-game) .topbar-inner > nav) { display:none; }
+  :global(.app-shell:has(.clash-game) .topbar-inner) { justify-content:space-between; }
+  .clash-toolbar { gap:6px; }
+  .mode .badge.on, .mode .badge:not(.mono), .mode .back-link span { display:none; }
+  .mode .back-link { margin:0; }
+}
+@media(min-width:741px) and (max-height:560px) {
+  :global(.app-shell:has(.clash-game) > .topbar) { display:none; }
+  .clash-game:not(.review) {
+    --available:calc(100dvh - 154px);
+    --side:clamp(222px,var(--available),300px);
+    --board:max(190px,var(--fit));
+  }
+  .clash-toolbar { width:max(100%,min(100vw - 28px,800px)); justify-self:center; }
+  .history { padding:8px; gap:4px; }
+  .history h3,.moves { display:none; }
+  .receipt { padding:6px; }
+}
+@media(max-width:740px) {
+  .clash-toolbar { display:contents; }
+  .clash-actions { display:grid; order:1; grid-template-columns:1fr auto 1fr; gap:8px; }
+  .clash-actions button { min-width:36px; color:var(--ink-2); }
+  .clash-header { display:grid; align-items:center; grid-template-columns:auto 1fr; gap:0 4px; padding:3px 8px; font-size:13px; }
   .mode { gap:5px; }
+  .mode h1 { font-size:14px; }
+  .mode .back-link { margin:0; }
   .score { grid-column:2; font-size:11px; gap:4px; }
   .score b { font-size:15px; }
   .notice { grid-area:2/1/3/-1; font-size:12px; min-height:31px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:center; }
+  .notice:empty { display:none; }
+  /* The first move and the 0 : 0 score share a slot so neither board jumps. */
+  .notice:has(.timer) { grid-area:1/2; justify-content:end; border:none; }
+  .notice:has(.timer) + .score { display:none; }
+  .timer:not(.urgent) { color:var(--accent); }
   .notice .return { width:100%; min-height:30px; }
   .summary { font-size:13px; padding:8px 10px; }
-}
-@media(max-width:740px) {
-  .arena,.arena.pair,.arena.split,.has-tools .arena:not(.pair),.arena.review { grid-template-columns:minmax(0,500px); gap:8px; }
-  .arena.overview { grid-template-columns:minmax(0,min(100%,max(188px,50dvh - 215px))); }
+  .arena,.arena.pair:not(.split) { grid-template-columns:minmax(0,500px); gap:8px; }
+  .arena.pair.overview { grid-template-columns:minmax(0,min(100%,max(188px,50dvh - 215px))); }
   .history { grid-template-columns:repeat(2,minmax(0,1fr)); padding:0; gap:5px; border:none; background:none; box-shadow:none; }
   .history h3,.moves { display:none; }
   .receipt { font-size:12px; padding:6px; gap:3px; min-height:30px; }
   .receipt span { font-size:11px; }
   .history .receipt:nth-of-type(3):last-of-type { grid-column:1/-1; }
   .left-tools,.board-actions { gap:1px; }
-  .clash-actions :deep(.chat-fab) { position:relative; padding:7px; min-width:38px; min-height:38px; }
+  .clash-actions :deep(.chat-widget-root) { position:static; justify-self:end; }
+  .clash-actions :deep(.chat-fab) { position:relative; padding:7px; min-width:38px; min-height:38px; box-shadow:none; }
   .clash-actions :deep(.unread-badge) { position:absolute; right:-5px; top:-5px; }
   .clash-actions :deep(.fab-label) { display:none; }
   .clash-actions button.small { padding-inline:7px; }
@@ -392,6 +456,8 @@ onBeforeUnmount(() => {
 }
 @media(max-width:740px) and (max-height:740px) {
   .clash-game,.arena,.arena.pair { gap:3px; }
+  .arena.pair:not(.overview) { grid-template-columns:minmax(0,min(100%,max(240px,100dvh - 312px))); }
+  .notice:has(.helping) { display:none; }
   .clash-actions button.small,.clash-actions :deep(.chat-fab) { min-height:32px; padding-block:4px; }
   .clash-header { padding-block:0; }
   .notice { min-height:25px; }
@@ -400,10 +466,10 @@ onBeforeUnmount(() => {
   .receipt { padding:4px; min-height:27px; }
   .receipt small { display:none; }
   .summary { padding:5px 8px; }
-  .arena.overview { grid-template-columns:minmax(0,min(100%,max(148px,50dvh - 180px))); }
+  .arena.pair.overview { grid-template-columns:minmax(0,min(100%,max(148px,50dvh - 180px))); }
 }
 @media(max-width:740px) and (max-height:625px) {
-  .arena:not(.overview),.arena.review,.has-tools .arena:not(.pair) { grid-template-columns:minmax(0,min(100%,max(240px,100dvh - 312px))); }
+  .arena:not(.pair) { grid-template-columns:minmax(0,min(100%,max(240px,100dvh - 312px))); }
   .history { gap:2px; }
   .receipt { padding:3px; font-size:11px; }
   .notice { font-size:11px; }

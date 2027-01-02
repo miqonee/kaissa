@@ -564,7 +564,7 @@ onBeforeUnmount(() => {
           class="badge first-move-chip"
           :class="{ urgent: firstMoveSec <= 10 }"
         >
-          ⏱ {{ i18n.locale === 'en' ? `First move: ${firstMoveSec}s` : `Первый ход: ${firstMoveSec} с` }}
+          <AppIcon name="clock" :size="13" /> {{ i18n.locale === 'en' ? `First move: ${firstMoveSec}s` : `Первый ход: ${firstMoveSec} с` }}
         </span>
       </div>
 
@@ -1155,7 +1155,7 @@ onBeforeUnmount(() => {
   .double-game .multi-topbar { flex: none; padding: 3px 8px; min-height: 34px; gap: 6px; }
   .double-game .topbar-left, .double-game .topbar-right { min-width: 0; gap: 6px; }
   .double-game .topbar-left > .badge { display: none; }
-  .double-game .topbar-left > .first-move-chip { display: inline; }
+  .double-game .topbar-left > .first-move-chip { display: inline-flex; }
   .double-game .mode-title { font-size: 12px; }
   .double-game .topbar-right button { min-height: 28px; height: 28px; }
   .landscape-chat, .landscape-rules { display: inline-flex; }

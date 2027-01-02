@@ -6,6 +6,7 @@ import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { ClashBoard, GameState } from 'shared';
 import { useAuthStore } from '../src/stores/auth';
+import { useConnectionStore } from '../src/stores/connection';
 import { clashHint, clashMoveCue, clashResult } from '../src/game/clash';
 import ClashGamePage from '../src/pages/ClashGamePage.vue';
 
@@ -53,6 +54,48 @@ describe('Duo Clash match', () => {
   });
   afterEach(() => {
     app.unmount(); root.remove(); vi.unstubAllGlobals();
+  });
+  it('puts the player’s duel first and keeps the spectator counter outside the board grid on desktop', async () => {
+    useAuthStore().user = { id:2, username:'Player2' } as any;
+    useConnectionStore().viewers[7] = 3;
+    await nextTick();
+    const first = root.querySelector('.table')!;
+    expect(first.querySelector('.table-head strong')?.textContent).toBe('Ваша доска');
+    expect(first.querySelector('.bottom .player')?.textContent).toContain('Player2');
+    expect(root.querySelector('.arrow-controls, .recipient-toggle, .edit-arrows')).toBeNull();
+    expect(document.body.querySelector(':scope > .viewers:not(.inline) .viewer-trigger')?.textContent).toContain('3');
+    expect(root.querySelector('.chat-fab')).toBeTruthy();
+    button('.resign').click(); await nextTick();
+    button('.resign-dialog .danger').click();
+    expect(wire.emit).toHaveBeenCalledWith('game:resign',7,1);
+  });
+  it('offers the compact destination switch only when the teammate can receive arrows', async () => {
+    state.value = { ...state.value, clash:{ stage:'duels', score:[0,1],
+      boards:[board(0,{outcome:'b',reason:'timeout',mover:null}), board(1)] } };
+    await nextTick();
+    expect(root.querySelector('.arrow-controls')).toBeNull();
+    expect(root.querySelector('.completed .recipient-toggle')).toBeNull();
+    const target = button('.table:not(.completed) .recipient-toggle');
+    expect(target.getAttribute('aria-pressed')).toBe('true');
+    target.click(); await nextTick();
+    expect(target.textContent).toContain('Себе');
+    expect(target.getAttribute('aria-pressed')).toBe('false');
+    target.click(); await nextTick();
+    expect(target.textContent).toContain('Напарнику');
+    state.value = { ...state.value, assist:false };
+    await nextTick();
+    expect(root.querySelector('.recipient-toggle')).toBeNull();
+  });
+  it('keeps touch drawing tools folded until the pen is explicitly selected', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches:true }));
+    vi.stubGlobal('innerWidth',390);
+    window.dispatchEvent(new Event('resize')); await nextTick();
+    expect(root.querySelector('.arrow-controls')).toBeNull();
+    button('.table-head .pen').click(); await nextTick();
+    expect(root.querySelectorAll('.tools .swatch')).toHaveLength(4);
+    expect(root.querySelector('.tools .recipient, .tools .private')).toBeNull();
+    button('.table-head .pen').click(); await nextTick();
+    expect(root.querySelector('.arrow-controls')).toBeNull();
   });
   it('lets players return directly to a live turn without a resignation button over the other board', async () => {
     vi.stubGlobal('innerWidth',390);

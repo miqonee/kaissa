@@ -17,8 +17,8 @@ const metrics = (period: string) => ({
   activity: { period, started: period === '7' ? 5 : 52, finished: 3, abandoned: 1, active: 1,
     assistTrackingSince: '2027-01-02T10:00:00Z',
     byMode: [
-      { mode: 'team', finished: 2, assistEligible: 2, assistEnabled: 2, assistUsed: period === '7' ? 0 : 1 },
-      { mode: 'crazyhouse', finished: 1, assistEligible: 0, assistEnabled: 0, assistUsed: 0 },
+      { mode: 'team', finished: 2, assistEligible: 2, assistUsed: period === '7' ? 0 : 1 },
+      { mode: 'crazyhouse', finished: 1, assistEligible: 0, assistUsed: 0 },
     ],
     distinctHumanMovers: period === '7' ? 4 : 17, abandonedWithoutMoves: 0, abandonedWithMoves: 1, recordedMoves: 81 },
 });
@@ -47,24 +47,40 @@ beforeEach(() => {
 afterEach(() => { app?.unmount(); root.remove(); });
 
 describe('Admin operations overview', () => {
-  it('shows match shares and distinguishes missing Assist data from zero use across periods', async () => {
+  it('leads with completed games and shares, with one secondary column for actual usage', async () => {
     await mount();
     const details = root.querySelector<HTMLDetailsElement>('.mode-stats')!;
-    expect(details.open).toBe(false);
-    details.querySelector('summary')!.click();
+    expect(details.open).toBe(true);
     const label = (selector: string) => details.querySelector(selector)?.textContent?.replace(/\s/g, '');
-    expect(label('summary b')).toBe('50%');
+    expect(label('summary')).not.toContain('Assist');
+    expect([...details.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['Режим', 'Сыграно', 'Доля', 'Assist']);
     expect(details.querySelectorAll('tbody tr')).toHaveLength(8);
     expect(label('tbody th')).toBe('Однадоска2×2');
-    expect(label('td small')).toBe('66,7%');
-    expect(label('td:nth-child(3)')).toBe('100%2из2');
-    expect(label('td:last-child')).toBe('50%1из2');
+    expect(label('tbody td')).toBe('2');
+    expect(label('tbody td:nth-child(3)')).toBe('66,7%');
+    expect(label('tbody td:last-child')).toBe('50%');
+    expect(details.querySelector('tbody td:last-child')?.getAttribute('title')).toBe('1 из 2');
     expect(label('tr:nth-child(2) td:last-child')).toBe('—');
+    expect(label('tfoot td')).toBe('3');
+    expect(label('tfoot td:last-child')).toBe('50%');
     expect(details.textContent).toContain('02.01.2027');
     button('7 дней').click();
-    await vi.waitFor(() => expect(label('summary b')).toBe('0%'));
+    await vi.waitFor(() => expect(label('tbody td:last-child')).toBe('0%'));
     expect(details.open).toBe(true);
-    expect(label('td:last-child')).toBe('0%0из2');
+    details.querySelector('summary')!.click();
+    expect(details.open).toBe(false);
+    expect(label('summary .leader')).toBe('Однадоска2×266,7%');
+  });
+
+  it('keeps historical matches in the ranking without an empty Assist column', async () => {
+    const data = metrics('30');
+    data.activity.byMode[0].assistEligible = 0;
+    data.activity.byMode[0].assistUsed = 0;
+    get.mockResolvedValueOnce(data);
+    await mount();
+    expect(root.querySelectorAll('.mode-stats thead th')).toHaveLength(3);
+    expect(root.querySelector('.mode-stats')?.textContent).not.toContain('Assist');
+    expect(root.querySelector('.mode-stats tfoot td')?.textContent).toBe('3');
   });
 
   it('does not imply zero adoption when there are no finished matches', async () => {
@@ -73,7 +89,7 @@ describe('Admin operations overview', () => {
     data.activity.byMode = [];
     get.mockResolvedValueOnce(data);
     await mount();
-    expect(root.querySelector('.mode-stats summary b')?.textContent).toBe('—');
+    expect(root.querySelector('.mode-stats .leader')).toBeNull();
     expect(root.querySelector('.mode-stats p')?.textContent).toContain('нет завершённых партий');
     expect(root.querySelector('.mode-stats table')).toBeNull();
   });

@@ -1178,8 +1178,9 @@ export type AdminActivityPeriod = '7' | '30' | 'all';
 export interface AdminModeActivity {
   mode: string;
   finished: number;
+  /** Tracked matches with an opportunity to help a human teammate, regardless of the switch. */
   assistEligible: number;
-  assistEnabled: number;
+  /** Eligible matches with at least one team arrow. */
   assistUsed: number;
 }
 export interface AdminActivity {

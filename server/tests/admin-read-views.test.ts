@@ -71,7 +71,7 @@ describe('Read-only admin views', () => {
     // Stored totals can include rows whose recorded start is later than asOf.
     db.game.count.mockResolvedValue(501);
     db.gameMove.count.mockResolvedValue(3001);
-    const byMode = [{ mode: 'team', finished: 400, assistEligible: 80, assistEnabled: 60, assistUsed: 25 }];
+    const byMode = [{ mode: 'team', finished: 400, assistEligible: 80, assistUsed: 25 }];
     const since = new Date('2027-01-02T10:00:00Z');
     db.$queryRaw.mockResolvedValue([{
       started: 500n, finished: 400n, active: 10n, abandoned: 90n,

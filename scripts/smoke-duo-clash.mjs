@@ -176,8 +176,22 @@ try {
   const stored = await db.game.findUniqueOrThrow({ where:{id:gameId}, select:{assistUsage:true} });
   assert.equal(stored.assistUsage, 'used');
   const stats = await clashStats();
-  for (const key of ['finished','assistEligible','assistEnabled','assistUsed']) {
-    assert.equal(stats[key], (baseline?.[key] ?? 0) + 1, key);
+  assert.deepEqual(stats, {
+    mode: 'duo-clash',
+    finished: (baseline?.finished ?? 0) + 1,
+    assistEligible: (baseline?.assistEligible ?? 0) + 1,
+    assistUsed: (baseline?.assistUsed ?? 0) + 1,
+  });
+  // A tracked game with the switch on and no arrows only increases the denominator.
+  const unused = await db.game.create({ data: {
+    mode: 'duo-clash', status: 'finished', result: '1-0', reason: 'resign', endedAt: new Date(), assistUsage: 'enabled',
+  } });
+  try {
+    assert.deepEqual(await clashStats(), {
+      ...stats, finished: stats.finished + 1, assistEligible: stats.assistEligible + 1,
+    });
+  } finally {
+    await db.game.delete({ where: { id: unused.id } });
   }
   for (const p of archive.body.game.participants) assert.equal(p.ratingAfter, p.ratingBefore);
   const empty = event(helper,'game:viewers', v => v.count === 0);

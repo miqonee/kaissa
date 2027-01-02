@@ -45,7 +45,6 @@ export async function readActivity(period: ActivityPeriod, asOf = new Date()): P
     modes AS (
       SELECT mode, COUNT(*) AS finished,
         COUNT("assistUsage") AS "assistEligible",
-        COUNT(*) FILTER (WHERE "assistUsage" IN ('enabled', 'used')) AS "assistEnabled",
         COUNT(*) FILTER (WHERE "assistUsage" = 'used') AS "assistUsed"
       FROM cohort WHERE status = 'finished'
       GROUP BY mode

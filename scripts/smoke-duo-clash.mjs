@@ -34,6 +34,13 @@ try {
   const prefix = `dc_qa_${Date.now()}`;
   const users = await Promise.all([1, 2, 3, 4, 5].map(i => db.user.create({ data: { isAdmin: i === 1 || i === 5, username: `${prefix}_${i}` } })));
   const clients = await Promise.all(users.map(connect));
+  async function clashStats() {
+    const report = await api('/api/admin/metrics?scope=overview&period=7', users[0]);
+    assert.equal(report.status, 200);
+    assert.ok(report.body.activity.assistTrackingSince);
+    return report.body.activity.byMode.find(row => row.mode === 'duo-clash');
+  }
+  const baseline = await clashStats();
   const created = await api('/api/lobbies', users[0], { name: 'Duo Clash QA', mode: 'duo-clash',
     private: true, teamMode: 'manual', timeControl: { kind: 'clock', baseMin: 10, incSec: 0 } });
   assert.equal(created.status, 201);
@@ -164,6 +171,14 @@ try {
   assert.equal(archive.body.moves.length, 16);
   assert.equal(archive.body.clash.boards[3].outcome,'draw');
   assert.equal(JSON.stringify(archive.body).includes('arrows'),false);
+  assert.equal(JSON.stringify(archive.body).includes('assistUsage'), false);
+  assert.equal(JSON.stringify(state).includes('assistUsage'), false);
+  const stored = await db.game.findUniqueOrThrow({ where:{id:gameId}, select:{assistUsage:true} });
+  assert.equal(stored.assistUsage, 'used');
+  const stats = await clashStats();
+  for (const key of ['finished','assistEligible','assistEnabled','assistUsed']) {
+    assert.equal(stats[key], (baseline?.[key] ?? 0) + 1, key);
+  }
   for (const p of archive.body.game.participants) assert.equal(p.ratingAfter, p.ratingBefore);
   const empty = event(helper,'game:viewers', v => v.count === 0);
   viewer.emit('game:leave',gameId);

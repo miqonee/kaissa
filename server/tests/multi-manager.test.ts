@@ -72,7 +72,11 @@ describe('Team drawings', () => {
     m.assist(77, update);
     if (mode!=='double') m.assist(1, { ...update, arrows:[{from:'i2',to:'i3',color:'blue'}] });
     expect(m.assistState(id,2)).toEqual([]);
+    m.assist(1,{...update, arrows:[]});
+    expect(m.getActive(id)!.assistUsage).toBe('enabled');
     m.assist(1,update);
+    expect(m.getActive(id)!.assistUsage).toBe('used');
+    expect(state()).not.toHaveProperty('assistUsage');
     expect(m.assistState(id,2)).toEqual([{ ...update, fromId:1 }]);
     expect(m.assistState(id,3)).toEqual([]);
     expect(m.assistState(id,77)).toEqual([]);
@@ -98,17 +102,40 @@ describe('Team drawings', () => {
     expect(JSON.stringify(state())).not.toContain('arrows');
     expect(await m.applyMove(id,state().turnUserIds[0],{boardIndex:0,from:'g1',to:'f3'})).toEqual({ok:true});
     expect(m.assistState(id,2)).toEqual(other);
+    expect(m.getActive(id)!.assistUsage).toBe('used');
+  });
+  it('does not count a bot as an eligible teammate or recipient', async () => {
+    const m = new GamesManager();
+    const id = await m.createGame({mode:'team', assist:true, timeControl:{kind:'none',baseMin:0,incSec:0},
+      team1:[player(1),player(2,true)], team2:[player(3),player(4,true)]});
+    m.assist(1,update);
+    expect(m.getActive(id)!.assistUsage).toBeUndefined();
+  });
+  it('counts a disabled Clash only once a player could have helped', async () => {
+    const {m,id,state} = await match('duo-clash',false);
+    const [a] = state().clash!.boards;
+    expect(await m.applyMove(id,a.white[0],{boardIndex:0,clashBoard:0,from:'e2',to:'e4'})).toEqual({ok:true});
+    expect(m.getActive(id)!.assistUsage).toBeUndefined();
+    await m.resign(id,a.white[0],0);
+    m.assist(a.white[0],{...update, board:1});
+    expect(m.getActive(id)!.assistUsage).toBe('off');
   });
   it('keeps faded help on the partner’s board and never carries it into a Clash final', async () => {
     const {m,id,state} = await match('duo-clash',true);
     const [a,b] = state().clash!.boards;
+    expect(m.getActive(id)!.assistUsage).toBeUndefined();
     await m.resign(id,a.white[0],0);
+    expect(m.getActive(id)!.assistUsage).toBe('enabled');
+    m.assist(a.white[0],{...update, board:1});
+    m.assist(a.white[0],{...update, board:1, arrows:[]});
+    expect(m.getActive(id)!.assistUsage).toBe('used');
     m.assist(a.white[0],{...update, board:1});
     expect(await m.applyMove(id,b.white[0],{boardIndex:1,clashBoard:1,from:'e2',to:'e4'})).toEqual({ok:true});
     expect(m.assistState(id,b.black[0])[0].arrows).toEqual([{...update.arrows[0],age:1}]);
     await m.resign(id,b.white[0],1);
     expect(state().clash!.stage).toBe('final');
     expect(m.assistState(id,b.black[0])).toEqual([]);
+    expect(m.getActive(id)!.assistUsage).toBe('used');
   });
   it.each(['team','crazyhouse-team','bughouse','double','crazyhouse','three-player','four-player','duo-clash'] as const)('rejects unsolicited sharing in %s', async mode => {
     const { m,id,state } = await match(mode,
@@ -116,6 +143,7 @@ describe('Team drawings', () => {
     expect(state().assist).not.toBe(true);
     m.assist(1,update);
     expect(m.assistState(id,1)).toEqual([]);
+    expect(m.getActive(id)!.assistUsage).toBe(['team','crazyhouse-team','bughouse','double'].includes(mode) ? 'off' : undefined);
   });
 });
 

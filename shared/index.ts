@@ -1175,6 +1175,13 @@ export interface GameDurationStats {
 }
 
 export type AdminActivityPeriod = '7' | '30' | 'all';
+export interface AdminModeActivity {
+  mode: string;
+  finished: number;
+  assistEligible: number;
+  assistEnabled: number;
+  assistUsed: number;
+}
 export interface AdminActivity {
   period: AdminActivityPeriod;
   from: string | null;
@@ -1187,6 +1194,8 @@ export interface AdminActivity {
   abandonedWithoutMoves: number;
   recordedMoves: number;
   distinctHumanMovers: number;
+  byMode: AdminModeActivity[];
+  assistTrackingSince: string | null;
 }
 
 export interface PlatformMetrics {

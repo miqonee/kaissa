@@ -15,6 +15,11 @@ const get = vi.mocked(api.get);
 const metrics = (period: string) => ({
   totalGames: 128, totalMoves: 7102, totalUsers: 80, onlineUsers: 2, avgGameDurationSec: 100,
   activity: { period, started: period === '7' ? 5 : 52, finished: 3, abandoned: 1, active: 1,
+    assistTrackingSince: '2027-01-02T10:00:00Z',
+    byMode: [
+      { mode: 'team', finished: 2, assistEligible: 2, assistEnabled: 2, assistUsed: period === '7' ? 0 : 1 },
+      { mode: 'crazyhouse', finished: 1, assistEligible: 0, assistEnabled: 0, assistUsed: 0 },
+    ],
     distinctHumanMovers: period === '7' ? 4 : 17, abandonedWithoutMoves: 0, abandonedWithMoves: 1, recordedMoves: 81 },
 });
 async function mount() {
@@ -42,6 +47,37 @@ beforeEach(() => {
 afterEach(() => { app?.unmount(); root.remove(); });
 
 describe('Admin operations overview', () => {
+  it('shows match shares and distinguishes missing Assist data from zero use across periods', async () => {
+    await mount();
+    const details = root.querySelector<HTMLDetailsElement>('.mode-stats')!;
+    expect(details.open).toBe(false);
+    details.querySelector('summary')!.click();
+    const label = (selector: string) => details.querySelector(selector)?.textContent?.replace(/\s/g, '');
+    expect(label('summary b')).toBe('50%');
+    expect(details.querySelectorAll('tbody tr')).toHaveLength(8);
+    expect(label('tbody th')).toBe('Однадоска2×2');
+    expect(label('td small')).toBe('66,7%');
+    expect(label('td:nth-child(3)')).toBe('100%2из2');
+    expect(label('td:last-child')).toBe('50%1из2');
+    expect(label('tr:nth-child(2) td:last-child')).toBe('—');
+    expect(details.textContent).toContain('02.01.2027');
+    button('7 дней').click();
+    await vi.waitFor(() => expect(label('summary b')).toBe('0%'));
+    expect(details.open).toBe(true);
+    expect(label('td:last-child')).toBe('0%0из2');
+  });
+
+  it('does not imply zero adoption when there are no finished matches', async () => {
+    const data = metrics('30');
+    data.activity.finished = 0;
+    data.activity.byMode = [];
+    get.mockResolvedValueOnce(data);
+    await mount();
+    expect(root.querySelector('.mode-stats summary b')?.textContent).toBe('—');
+    expect(root.querySelector('.mode-stats p')?.textContent).toContain('нет завершённых партий');
+    expect(root.querySelector('.mode-stats table')).toBeNull();
+  });
+
   it('changes activity period without relabeling platform totals', async () => {
     await mount();
     expect(get).toHaveBeenCalledWith('/api/admin/metrics?scope=overview&period=30');

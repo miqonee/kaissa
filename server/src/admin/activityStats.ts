@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import type { AdminActivity, AdminModeActivity } from 'shared';
 import { prisma } from '../prisma.js';
 
 export type ActivityPeriod = '7' | '30' | 'all';
@@ -17,15 +18,17 @@ type ActivityCounts = {
   abandonedWithoutMoves: bigint;
   recordedMoves: bigint;
   distinctHumanMovers: bigint;
+  byMode: AdminModeActivity[];
+  assistTrackingSince: Date | null;
 };
 
-export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
+export async function readActivity(period: ActivityPeriod, asOf = new Date()): Promise<AdminActivity> {
   // Cohort by match start, not exit date. Moves have no timestamp and belong
   // to the cohort of their match. Current status counts are not event counts.
   const from = period === 'all' ? null : new Date(asOf.getTime() - Number(period) * 86_400_000);
   const [counts] = await prisma.$queryRaw<ActivityCounts[]>(Prisma.sql`
     WITH cohort AS (
-      SELECT id, status FROM "Game"
+      SELECT id, status, mode, "assistUsage" FROM "Game"
       WHERE "startedAt" <= ${asOf}
         ${from ? Prisma.sql`AND "startedAt" >= ${from}` : Prisma.empty}
     ),
@@ -39,6 +42,14 @@ export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
         )) AS "abandonedWithMoves"
       FROM cohort
     ),
+    modes AS (
+      SELECT mode, COUNT(*) AS finished,
+        COUNT("assistUsage") AS "assistEligible",
+        COUNT(*) FILTER (WHERE "assistUsage" IN ('enabled', 'used')) AS "assistEnabled",
+        COUNT(*) FILTER (WHERE "assistUsage" = 'used') AS "assistUsed"
+      FROM cohort WHERE status = 'finished'
+      GROUP BY mode
+    ),
     moves AS (
       SELECT COUNT(*) AS "recordedMoves",
         COUNT(DISTINCT m."userId") FILTER (WHERE NOT u."isBot") AS "distinctHumanMovers"
@@ -46,7 +57,9 @@ export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
       JOIN "GameMove" m ON m."gameId" = c.id
       JOIN "User" u ON u.id = m."userId"
     )
-    SELECT matches.*, (abandoned - "abandonedWithMoves") AS "abandonedWithoutMoves", moves.*
+    SELECT matches.*, (abandoned - "abandonedWithMoves") AS "abandonedWithoutMoves", moves.*,
+      COALESCE((SELECT jsonb_agg(modes ORDER BY finished DESC, mode) FROM modes), '[]'::jsonb) AS "byMode",
+      (SELECT "appliedAt" FROM "DataPatch" WHERE key = 'assist-usage-v1') AS "assistTrackingSince"
     FROM matches CROSS JOIN moves
   `);
   return {
@@ -57,5 +70,7 @@ export async function readActivity(period: ActivityPeriod, asOf = new Date()) {
     abandonedWithoutMoves: Number(counts.abandonedWithoutMoves),
     recordedMoves: Number(counts.recordedMoves),
     distinctHumanMovers: Number(counts.distinctHumanMovers),
+    byMode: counts.byMode,
+    assistTrackingSince: counts.assistTrackingSince?.toISOString() ?? null,
   };
 }

@@ -10,6 +10,7 @@ import {
   type RatingKind,
 } from "shared";
 import { prisma } from "../prisma.js";
+import type { AssistUsage } from "@prisma/client";
 
 export interface RatingPlayer {
   uid: number;
@@ -91,6 +92,7 @@ export async function loadPlayerRatings<
 
 type RatingGame = {
   id: number;
+  assistUsage?: AssistUsage;
   mode: GameMode;
   ratingKind: RatingKind;
   startLayout?: string | null;
@@ -146,6 +148,7 @@ export async function saveGameResult(
             where: { id: game.id, status: "active" },
             data: {
               status: "finished",
+              assistUsage: game.assistUsage,
               ratingKind: settledKind,
               endedByResign: reason === "resign" || trigger === "resign",
               result,

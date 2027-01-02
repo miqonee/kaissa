@@ -41,6 +41,7 @@ beforeEach(() => {
   db.$queryRaw.mockResolvedValue([{
     started: 0n, finished: 0n, active: 0n, abandoned: 0n,
     abandonedWithMoves: 0n, abandonedWithoutMoves: 0n, recordedMoves: 0n, distinctHumanMovers: 0n,
+    byMode: [], assistTrackingSince: null,
   }]);
   db.user.count.mockResolvedValue(0); db.user.findMany.mockResolvedValue([]); db.user.groupBy.mockResolvedValue([]);
   presence.onlineUids.mockReturnValue([2]);
@@ -70,16 +71,20 @@ describe('Read-only admin views', () => {
     // Stored totals can include rows whose recorded start is later than asOf.
     db.game.count.mockResolvedValue(501);
     db.gameMove.count.mockResolvedValue(3001);
+    const byMode = [{ mode: 'team', finished: 400, assistEligible: 80, assistEnabled: 60, assistUsed: 25 }];
+    const since = new Date('2027-01-02T10:00:00Z');
     db.$queryRaw.mockResolvedValue([{
       started: 500n, finished: 400n, active: 10n, abandoned: 90n,
       abandonedWithMoves: 12n, abandonedWithoutMoves: 78n, recordedMoves: 3000n, distinctHumanMovers: 25n,
+      byMode, assistTrackingSince: since,
     }]);
     const response = await get('/metrics?scope=overview');
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ totalUsers: 30, onlineUsers: 1, totalGames: 501, totalMoves: 3001, botMetrics: [],
       accounts: { registered: 23, guests: 7, bots: 5, online: 1 },
       activity: { period: 'all', from: null, started: 500, finished: 400, active: 10, abandoned: 90,
-        abandonedWithMoves: 12, abandonedWithoutMoves: 78, recordedMoves: 3000, distinctHumanMovers: 25 },
+        abandonedWithMoves: 12, abandonedWithoutMoves: 78, recordedMoves: 3000, distinctHumanMovers: 25,
+        byMode, assistTrackingSince: since.toISOString() },
     });
     expect(db.$queryRaw.mock.calls[0][0].values).toHaveLength(1);
     expect(db.game.findMany.mock.calls[0][0].take).toBe(200);

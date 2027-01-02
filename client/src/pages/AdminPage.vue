@@ -11,6 +11,7 @@ import AppIcon from '../components/AppIcon.vue';
 import AdminAccountSummary from '../components/AdminAccountSummary.vue';
 import AdminCollectionStats from '../components/AdminCollectionStats.vue';
 import AdminFeedbackStats from '../components/AdminFeedbackStats.vue';
+import AdminModeStats from '../components/AdminModeStats.vue';
 import AdminSelect from '../components/AdminSelect.vue';
 import { usePageSeo } from '../composables/useSeo';
 
@@ -412,6 +413,7 @@ function inspectActive() {
             <button class="ghost small active" @click="inspectActive"><i aria-hidden="true" />{{ txt('Активны', 'Active') }} <strong class="mono">{{ activity.active }}</strong></button>
           </div>
           <p class="hint interrupted-split">{{ txt('Прерванные партии:', 'Interrupted matches:') }} <strong>{{ activity.abandonedWithoutMoves }}</strong> {{ txt('без ходов', 'without moves') }} · <strong>{{ activity.abandonedWithMoves }}</strong> {{ txt('с записанными ходами', 'with recorded moves') }}</p>
+          <AdminModeStats v-if="activity.byMode" :activity="activity" :english="en" />
         </article>
         <div class="platform-totals hint" :title="updatedAt?.toLocaleTimeString(en ? 'en-US' : 'ru-RU')">
           <span>{{ txt('Партии за всё время:', 'Matches saved all time:') }} <strong class="mono">{{ fmtNumber(metrics.totalGames) }}</strong></span>

@@ -1,6 +1,8 @@
 import type { Server as SocketServer } from 'socket.io';
+import type { AssistUsage } from '@prisma/client';
 import type {
   ChatMessage,
+  ClashState,
   EndReason,
   GameMode,
   GameResult,
@@ -26,6 +28,7 @@ import {
   eloToLevel,
   MultiChess,
   shuffledStartFen,
+  supportsTeamAssist,
   supportsShuffledStart,
   SEAT_COLORS,
   type DropPieceType,
@@ -119,6 +122,7 @@ interface ActiveParticipant {
 
 interface ActiveGame {
   assist?: boolean;
+  assistUsage?: AssistUsage;
   boardPlies?: [number, number];
   drawings?: Map<string, AssistUpdate & { fromId: number }>;
   analyticsPublic?: boolean;
@@ -163,6 +167,12 @@ const TEAM_COLORS_BUGHOUSE: Record<1 | 2, Record<Board, SideColor>> = {
 function isLiveGame(game: ActiveGame): boolean {
   return game.status === 'active' && game.pacing?.pauseUntil === undefined &&
     (game.isDemo === true || (game.analyticsPublic === true && game.participants.some(p => !p.isBot)));
+}
+
+function hasAssistPair(players: ActiveParticipant[], clash?: ClashState): boolean {
+  return players.some(sender => !sender.isBot && players.some(partner =>
+    partner.team === sender.team && partner.uid !== sender.uid && !partner.isBot &&
+    (!clash || clashAssistBoard(clash, sender.uid, partner.uid))));
 }
 
 export class GamesManager {
@@ -486,8 +496,11 @@ export class GamesManager {
         ? initMultiClock(cap, baseMs, incMs, noClock ? MULTI_TURN_LIMIT_MS : undefined)
         : undefined;
 
+      const assist = teamAssistEnabled(opts.mode, opts.assist);
+      const hasPair = supportsTeamAssist(opts.mode) && opts.mode !== 'duo-clash' && hasAssistPair(participants);
       const game: ActiveGame = {
-        assist: teamAssistEnabled(opts.mode, opts.assist),
+        assist,
+        assistUsage: hasPair ? (assist ? 'enabled' : 'off') : undefined,
         boardPlies: opts.mode === 'bughouse' ? [0, 0] : undefined,
         ratingKind: kind,
         startLayout,
@@ -912,6 +925,10 @@ export class GamesManager {
     if (g.engine.result) {
       const { result, reason, board } = g.engine.result;
       await this.finish(g, result, reason, board);
+    } else if (!g.assistUsage && g.engine.hasResultOnBoard()) {
+      // Check the opportunity even when the host turned Assist off. Neither
+      // simultaneous duels nor the 2×2 decider are opportunities by themselves.
+      if (hasAssistPair(g.participants, g.engine.snapshot())) g.assistUsage = g.assist ? 'enabled' : 'off';
     }
     this.advanceDrawings(g);
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
@@ -1271,6 +1288,7 @@ export class GamesManager {
     if (!g) return;
     const partner = this.assistPartner(g, uid, data);
     if (!partner) return;
+    if (!partner.isBot && data.arrows.length) g.assistUsage = 'used';
     g.drawings ??= new Map();
     g.drawings.set(`${uid}:${data.board}`, { ...data, fromId: uid });
     for (const id of [partner.uid, uid]) {

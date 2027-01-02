@@ -83,6 +83,14 @@ describe('lobby layout and controls', () => {
     toggle().click();
     expect(wire.emit).toHaveBeenCalledWith('lobby:control', ticket, { type: 'set-start-layout', value: 'standard' }, expect.any(Function));
   });
+  it('keeps the Assist label and hint available to teammates while only the host can edit', async () => {
+    await setState(lobby({ mode:'team', assist:true, players:lobby().players.map(p => ({...p,host:p.userId===2})) }));
+    const toggle = root.querySelector<HTMLButtonElement>('.assist-switch')!;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(document.getElementById(toggle.getAttribute('aria-labelledby')!)?.textContent).toBe('Assist');
+    expect(document.getElementById(toggle.getAttribute('aria-describedby')!)?.textContent).toContain('Стрелки для напарника');
+  });
   it('does not expose layout edits to a non-host or allow a manual table with bots to opt in', async () => {
     const switchAtTable = () => root.querySelector<HTMLButtonElement>('.lobby-shuffle [role=switch]')!;
     await setState(lobby({ mode: 'three-player', players: lobby().players.slice(0, 3).map(p => ({ ...p, host: p.userId === 2 })) }));

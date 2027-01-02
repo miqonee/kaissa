@@ -45,7 +45,20 @@ export interface AssistArrow {
   from: string;
   to: string;
   color: 'green' | 'red' | 'blue' | 'purple';
+  /** Moves on this board since the arrow was drawn. Fresh arrows omit the field. */
+  age?: 1 | 2;
 }
+
+// The same rule drives local marks and the private snapshot restored on reconnect.
+export function advanceAssistArrows(arrows: AssistArrow[], plies: number): AssistArrow[] {
+  if (plies === 0) return arrows;
+  if (plies < 0 || plies > 2) return [];
+  return arrows.flatMap(arrow => {
+    const age = (arrow.age ?? 0) + plies;
+    return age === 1 || age === 2 ? [{ ...arrow, age }] : [];
+  });
+}
+
 export interface AssistUpdate {
   gameId: number;
   board: number;

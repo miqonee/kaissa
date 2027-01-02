@@ -141,22 +141,27 @@ onMounted(() => {
 });
 onBeforeUnmount(() => { listeners?.abort(); cancel(); });
 
-function markGeometry(a: AssistArrow, personal: boolean) {
+function markGeometry(a: AssistArrow, source: 'personal' | 'team' | 'received' | 'draft') {
   const from = center(a.from), to = center(a.to);
   if (!from || !to) return [];
   const [x,y] = from, [u,v] = to;
   const length = Math.hypot(u-x,v-y) / unit.value;
   const line = Math.max(.25, length - .37);
   const count = Math.max(2, Math.round(line / .52));
-  return [{ transform:'translate(' + x + ' ' + y + ') rotate(' + Math.atan2(v-y,u-x)*180/Math.PI + ') scale(' + unit.value + ')',
+  const personal = source === 'personal' || (source === 'draft' && s.personalOnly);
+  return [{ key:source + ':' + a.from + ':' + a.to, age:a.age ?? 0,
+    transform:'translate(' + x + ' ' + y + ') rotate(' + Math.atan2(v-y,u-x)*180/Math.PI + ') scale(' + unit.value + ')',
     line, dash: personal ? ((line+.21)/count-.21) + ' .21' : undefined,
     tip: 'translate(' + length + ' 0)', color: colors[a.color] }];
 }
 const origin = computed(() => s.start && center(s.start));
 const marks = computed(() => {
-  const result = [...s.received,...s.arrows].flatMap(a => markGeometry(a,false));
-  result.push(...s.personal.flatMap(a => markGeometry(a,true)));
-  if (s.start && s.end && s.start !== s.end) result.push(...markGeometry({from:s.start,to:s.end,color:color.value},s.personalOnly));
+  const result = [
+    ...s.received.flatMap(a => markGeometry(a, 'received')),
+    ...s.arrows.flatMap(a => markGeometry(a, 'team')),
+    ...s.personal.flatMap(a => markGeometry(a, 'personal')),
+  ].sort((a, b) => b.age - a.age);
+  if (s.start && s.end && s.start !== s.end) result.push(...markGeometry({from:s.start,to:s.end,color:color.value},'draft'));
   return result;
 });
 </script>
@@ -168,7 +173,8 @@ const marks = computed(() => {
       ? 'Arrows. Use arrow keys to select squares and Enter to draw. ' : 'Стрелки. Выберите клетки стрелками на клавиатуре и нажмите Enter. ') + cursor">
     <circle v-if="!practice && point" class="cursor" :cx="point[0]" :cy="point[1]" :r=".42*unit"
       fill="none" :stroke-width=".06*unit" stroke="white" />
-    <g v-for="(mark,i) in marks" :key="i" :transform="mark.transform" :color="mark.color" opacity=".93" :class="{ personal:mark.dash }">
+    <g v-for="mark in marks" :key="mark.key" :transform="mark.transform" :color="mark.color" class="mark"
+      :opacity="mark.age === 2 ? .26 : mark.age === 1 ? .54 : .93" :class="{ personal:mark.dash }">
       <path :d="'M0 0 H' + mark.line" stroke="currentColor" stroke-width=".10" stroke-linecap="round" :stroke-dasharray="mark.dash" />
       <path d="M.12 0 L-.45 -.30 L-.4 0 L-.45 .30 Z" fill="currentColor" :transform="mark.tip" />
     </g>
@@ -185,6 +191,9 @@ const marks = computed(() => {
 
 <style scoped>
 .assist-marks:focus { outline:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .mark { transition:opacity 280ms ease-out; }
+}
 .cursor { display:none; filter:drop-shadow(0 0 1px black); }
 .assist-marks:focus-visible .cursor { display:block; }
 .gesture circle { animation:gesture 1.3s ease-in-out 2; }

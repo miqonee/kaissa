@@ -4,17 +4,16 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { accountApi } from '../api/rest';
 import { useMyTableStore } from '../stores/myTable';
 import { tableError, withTableAdmission } from '../composables/tableAdmission';
-import AssistSwitch from '../components/AssistSwitch.vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Ack, ChatMessage, LobbyControl, LobbySummary, LobbyViewTicket, StartLayout, TimeControl } from 'shared';
-import { GAME_MODES, supportsTeamAssist, teamAssistEnabled, supportsShuffledStart, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
+import { GAME_MODES, supportsTeamAssist, teamAssistEnabled, supportsShuffledStart, shuffledStartLabel, isFreeForAll, modeRulesPath, modeGuide, lobbyCapacity, hasPockets, modeLabel as sharedModeLabel, type GameMode, eloToLevel, getBotPersonality, getBotTooltip, timeControlLabel } from 'shared';
 import { getSocket, onSocketResync, nextLobbyView } from '../api/socket';
 import { useAuthStore } from '../stores/auth';
 import { useI18n } from '../stores/i18n';
 import AppIcon from '../components/AppIcon.vue';
 import SelectField from '../components/SelectField.vue';
 import ModeBoardPreview from '../components/ModeBoardPreview.vue';
-import ShuffledStartSwitch from '../components/ShuffledStartSwitch.vue';
+import LobbyOption from '../components/LobbyOption.vue';
 import BotHoverCard from '../components/BotHoverCard.vue';
 import { usePageSeo } from '../composables/useSeo';
 import { playMoveSound } from '../audio/sounds';
@@ -151,6 +150,12 @@ function changeMode(event: Event): void {
 }
 
 const shuffleBusy = ref(false);
+const assistHint = computed(() => {
+  const en = i18n.locale === 'en';
+  return lobby.value?.mode === 'duo-clash'
+    ? (en ? 'Help your partner after a loss or draw' : 'Стрелки для напарника после поражения или ничьей')
+    : (en ? 'Share arrows with your partner' : 'Стрелки для напарника');
+});
 const canShuffle = computed(() => !!lobby.value && supportsShuffledStart(lobby.value.mode));
 const shuffleBlockedByBots = computed(() => !quick.value && !!lobby.value?.players.some(p => p.isBot));
 const shuffleDisabled = computed(() => !isHost.value || !canShuffle.value || shuffleBlockedByBots.value || modeBusy.value || shuffleBusy.value || !!lobby.value?.started);
@@ -487,7 +492,10 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
       <div class="lobby-primary">
         <section class="mode-panel panel">
           <div class="setting-heading">
-            <label for="lobby-mode" class="setting-label">{{ i18n.locale === 'en' ? 'Game mode' : 'Режим игры' }}</label>
+            <label for="lobby-mode" class="setting-label">
+              {{ i18n.locale === 'en' ? 'Game mode' : 'Режим игры' }}
+              <span v-if="lobby.mode === 'duo-clash'"> · {{ i18n.locale === 'en' ? 'Unrated' : 'Без рейтинга' }}</span>
+            </label>
             <router-link class="mode-rules" :to="i18n.localizedPage(modeRulesPath(lobby.mode))" target="_blank">
               <AppIcon name="book-open" :size="13" />
               {{ i18n.locale === 'en' ? 'Rules' : 'Правила' }}
@@ -499,16 +507,16 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
                 :key="mode" :value="mode" :disabled="modeUnavailable(mode)">{{ modeLabel(mode) }}</option>
             </select>
           </SelectField>
-          <AssistSwitch v-if="supportsTeamAssist(lobby.mode)" :model-value="teamAssistEnabled(lobby.mode, lobby.assist)" :disabled="!isHost || modeBusy"
-            @update:model-value="control({ type: 'set-assist', value: $event })" />
-          <small v-if="lobby.mode === 'duo-clash'" class="dim">
-            {{ i18n.locale === 'en' ? 'Unrated' : 'Без рейтинга' }}
-            <template v-if="lobby.assist !== false">{{ i18n.locale === 'en' ? ' · Assist after a loss or draw' : ' · Assist после поражения или ничьей' }}</template>
-          </small>
-          <div class="lobby-shuffle">
-            <ShuffledStartSwitch :model-value="lobby.startLayout === 'shuffled'" :disabled="shuffleDisabled"
-              details-id="lobby-shuffle-details" @update:model-value="changeStartLayout" />
-            <small id="lobby-shuffle-details" class="dim">{{ shuffleHint }}</small>
+          <div class="lobby-options">
+            <LobbyOption v-if="supportsTeamAssist(lobby.mode)" icon="assist" label="Assist" :hint="assistHint"
+              :model-value="teamAssistEnabled(lobby.mode, lobby.assist)" :disabled="!isHost || modeBusy"
+              @update:model-value="control({ type: 'set-assist', value: $event })" />
+            <div class="lobby-shuffle">
+              <LobbyOption icon="shuffle" :label="shuffledStartLabel(i18n.locale)" :hint="shuffleHint"
+                :title="i18n.locale === 'en' ? 'Inspired by Fischer Random Chess' : 'По мотивам шахмат Фишера'"
+                :model-value="lobby.startLayout === 'shuffled'" :disabled="shuffleDisabled"
+                details-id="lobby-shuffle-details" @update:model-value="changeStartLayout" />
+            </div>
           </div>
         </section>
 
@@ -1317,8 +1325,8 @@ function modeLabel(m: GameMode): string { return sharedModeLabel(m, i18n.locale)
 .setting-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .mode-rules { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-3); text-decoration: none; }
 .mode-rules:hover { color: var(--accent); text-decoration: underline; }
-.lobby-shuffle { display: grid; gap: var(--gap-xxs); margin-top: var(--gap-xs); }
-.lobby-shuffle small { font-size: 11.5px; line-height: 1.4; }
+.lobby-options { margin: var(--gap-xs) 0 -7px; }
+.assist-switch + .lobby-shuffle { border-top: 1px solid var(--line); }
 .mode-panel select { min-height: var(--control-size); border-color: var(--line); font-weight: 600; }
 .mode-panel select:hover:enabled { border-color: var(--line-2); background: var(--surface-2); }
 .mode-panel select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

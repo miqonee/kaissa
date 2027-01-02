@@ -72,6 +72,21 @@ describe('match arrow controls', () => {
     expect(rightClick).toHaveBeenCalledOnce();
   });
 
+  it('fades in place and keeps fresh marks on top across both audiences', async () => {
+    const { root, state } = mount();
+    state.personal = [{from:'b1',to:'c3',color:'red'}];
+    await nextTick();
+    const original = root.querySelector('.mark.personal');
+    state.personal[0].age = 1;
+    state.received = [{from:'a1',to:'a2',color:'blue',age:2}];
+    state.arrows = [{from:'e2',to:'e4',color:'green'}];
+    await nextTick();
+    expect(root.querySelector('.mark.personal')).toBe(original);
+    const marks = [...root.querySelectorAll('.mark')];
+    expect(marks.map(mark => Number(mark.getAttribute('opacity')))).toEqual([.26,.54,.93]);
+    expect(marks[1].querySelector('path[stroke-dasharray]')).not.toBeNull();
+  });
+
   it('supports keyboard drawing and undo on the focused board', () => {
     const { root, state } = mount();
     const board = root.querySelector('.assist-marks')!;

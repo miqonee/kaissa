@@ -77,15 +77,38 @@ describe('Team drawings', () => {
     expect(m.assistState(id,3)).toEqual([]);
     expect(m.assistState(id,77)).toEqual([]);
     expect(JSON.stringify(state())).not.toContain('arrows');
-    if (mode === 'double') return;
+    if (mode === 'double') {
+      expect(await m.applyMultiMove(id,1,{from:'m2',to:'m4'})).toEqual({ok:true});
+      expect(m.assistState(id,2)[0].arrows).toEqual([{...update.arrows[0],age:1}]);
+      return;
+    }
     if (mode === 'bughouse') {
       m.assist(1,{...update, board:1});
       expect(m.assistState(id,2)).toHaveLength(2);
     }
     expect(await m.applyMove(id,1,{boardIndex:0,from:'e2',to:'e4'})).toEqual({ok:true});
     m.assist(1,update);
-    expect(m.assistState(id,2).map(d => d.board)).toEqual(mode==='bughouse' ? [1] : []);
+    const aged = (ply: number) => ({ ...update, ply, arrows:[{...update.arrows[0], age:ply}], fromId:1 });
+    const other = mode==='bughouse' ? [{...update, board:1, fromId:1}] : [];
+    expect(m.assistState(id,2)).toEqual([aged(1), ...other]);
     if (mode === 'bughouse') expect(state().boardPlies).toEqual([1,0]);
+    expect(await m.applyMove(id,state().turnUserIds[0],{boardIndex:0,from:'e7',to:'e5'})).toEqual({ok:true});
+    expect(m.assistState(id,1)).toEqual([aged(2), ...other]);
+    expect(m.assistState(id,3)).toEqual([]);
+    expect(JSON.stringify(state())).not.toContain('arrows');
+    expect(await m.applyMove(id,state().turnUserIds[0],{boardIndex:0,from:'g1',to:'f3'})).toEqual({ok:true});
+    expect(m.assistState(id,2)).toEqual(other);
+  });
+  it('keeps faded help on the partner’s board and never carries it into a Clash final', async () => {
+    const {m,id,state} = await match('duo-clash',true);
+    const [a,b] = state().clash!.boards;
+    await m.resign(id,a.white[0],0);
+    m.assist(a.white[0],{...update, board:1});
+    expect(await m.applyMove(id,b.white[0],{boardIndex:1,clashBoard:1,from:'e2',to:'e4'})).toEqual({ok:true});
+    expect(m.assistState(id,b.black[0])[0].arrows).toEqual([{...update.arrows[0],age:1}]);
+    await m.resign(id,b.white[0],1);
+    expect(state().clash!.stage).toBe('final');
+    expect(m.assistState(id,b.black[0])).toEqual([]);
   });
   it.each(['team','crazyhouse-team','bughouse','double','crazyhouse','three-player','four-player','duo-clash'] as const)('rejects unsolicited sharing in %s', async mode => {
     const { m,id,state } = await match(mode,

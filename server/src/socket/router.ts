@@ -40,6 +40,7 @@ const assistSchema = z.object({
     from: z.string().regex(/^[a-p][1-8]$/),
     to: z.string().regex(/^[a-p][1-8]$/),
     color: z.enum(['green', 'red', 'blue', 'purple']),
+    age: z.union([z.literal(1), z.literal(2)]).optional(),
   }).refine(a => a.from !== a.to)).max(32),
 });
 

@@ -80,9 +80,78 @@ describe('Private arrows', () => {
     expect(wire.emit.mock.calls[2][1].arrows).toEqual([arrow]);
     expect(palette.state.personal).toEqual([local]);
     position.value!.ply++;
-    expect(palette.state.personal).toEqual([]);
+    expect(palette.state.personal).toEqual([{ ...local, age:1 }]);
     expect(palette.state.history).toEqual([]);
     expect(palette.state.personalOnly).toBe(true);
+  });
+
+  it('ages each mark by moves on its board, with no background sends or clock expiry', () => {
+    const other: AssistArrow = { from:'e2', to:'e4', color:'red' };
+    receive({ fromId:2, gameId:4, board:1, ply:3, arrows:[other] });
+    palette.commit(arrow);
+    vi.advanceTimersByTime(60);
+    palette.choose(true);
+    palette.commit(other);
+    palette.state.start = 'e4';
+    position.value = { ...position.value! };
+    vi.advanceTimersByTime(90000);
+    expect(palette.state.start).toBe('e4');
+    expect(palette.state.arrows).toEqual([arrow]);
+    position.value!.ply++;
+    expect(palette.state.received).toEqual([{ ...other, age:1 }]);
+    expect(palette.state.personal).toEqual([{ ...other, age:1 }]);
+    expect(palette.state.start).toBe('');
+    expect(palette.state.pen).toBe(true);
+    palette.choose(false);
+    palette.commit(other);
+    vi.advanceTimersByTime(60);
+    expect(wire.emit.mock.calls[1][1]).toEqual({gameId:4, board:1, ply:4, arrows:[{...arrow,age:1},other]});
+    position.value!.ply++;
+    expect(palette.state.arrows).toEqual([{...arrow,age:2},{...other,age:1}]);
+    receive({fromId:2,gameId:4,board:1,ply:3,arrows:[other]});
+    expect(palette.state.received).toEqual([{...other,age:2}]);
+    position.value!.ply++;
+    expect(palette.state.personal).toEqual([]);
+    expect(palette.state.received).toEqual([]);
+    expect(palette.state.arrows).toEqual([{...other,age:2}]);
+    position.value!.ply++;
+    expect(palette.state.arrows).toEqual([]);
+    vi.advanceTimersByTime(60);
+    expect(wire.emit).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes a faint arrow, supports undo and clear, and resets on a role change or rewind', () => {
+    palette.commit(arrow);
+    position.value!.ply += 2;
+    palette.commit(arrow);
+    expect(palette.state.arrows).toEqual([arrow]);
+    palette.undo();
+    expect(palette.state.arrows).toEqual([{...arrow, age:2}]);
+    palette.clear();
+    expect(palette.state.arrows).toEqual([]);
+    palette.undo();
+    expect(palette.state.arrows).toEqual([{...arrow, age:2}]);
+    position.value!.ply--;
+    expect(palette.state.arrows).toEqual([]);
+    palette.commit(arrow);
+    position.value = { ...position.value!, receiveOnly:true, ply:5 };
+    vi.advanceTimersByTime(60);
+    expect(palette.state.arrows).toEqual([]);
+    expect(wire.emit).not.toHaveBeenCalled();
+  });
+
+  it('finishes an edit interrupted by a move without resending the old position', () => {
+    palette.commit(arrow);
+    position.value!.ply++;
+    palette.choose(true);
+    palette.commit({ from:'e2', to:'e4', color:'red' });
+    vi.advanceTimersByTime(60);
+    expect(wire.emit).toHaveBeenCalledTimes(1);
+    expect(wire.emit).toHaveBeenCalledWith('game:assist', { gameId:4, board:1, ply:4, arrows:[{...arrow,age:1}] });
+    palette.clear();
+    position.value!.ply++;
+    vi.advanceTimersByTime(60);
+    expect(wire.emit).toHaveBeenLastCalledWith('game:assist', { gameId:4, board:1, ply:5, arrows:[] });
   });
 
   it('keeps personal drawings local on solo boards and on a finalist’s board', () => {

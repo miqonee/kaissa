@@ -41,7 +41,7 @@ import { CrazyhouseGame } from 'shared/crazyhouse';
 import { chooseCrazyhouseMove } from '../ai/crazyhouse.js';
 import { randomShuffledRank } from './shuffled.js';
 import { DuoClash } from './duoClash.js';
-import { teamAssistEnabled, currentBoards, clashAssistBoard, type AssistUpdate } from 'shared';
+import { advanceAssistArrows, teamAssistEnabled, currentBoards, clashAssistBoard, type AssistUpdate } from 'shared';
 import { TeamGame } from './teamGame.js';
 import { clockOnMove, clockSnapshot, initClock, type ClockState } from './clock.js';
 import {
@@ -634,7 +634,7 @@ export class GamesManager {
 
     captureGeographyStart(g, uid, p.isBot, country, now);
     g.boardsStarted[0] = true;
-    g.drawings?.clear();
+    this.advanceDrawings(g);
     this.syncMultiParticipants(g);
 
     if (outcome.over) {
@@ -808,6 +808,7 @@ export class GamesManager {
 
     captureGeographyStart(g, uid, p.isBot, country, now);
     if (g.boardPlies) g.boardPlies[data.boardIndex]++;
+    this.advanceDrawings(g);
     g.boardsStarted[data.boardIndex] = true;
 
     if (g.pacing) {
@@ -912,9 +913,7 @@ export class GamesManager {
       const { result, reason, board } = g.engine.result;
       await this.finish(g, result, reason, board);
     }
-    if (g.drawings) {
-      for (const [key, data] of g.drawings) if (!this.assistPartner(g, data.fromId, data)) g.drawings.delete(key);
-    }
+    this.advanceDrawings(g);
     this.io?.to(this.gameRoom(g.id)).emit('game:state', this.toGameState(g));
     if (g.status === 'active' && !g.pendingFinish) {
       this.io?.to('live').emit('live:update', this.liveInfo(g));
@@ -1229,6 +1228,25 @@ export class GamesManager {
   }
 
   // ---------------- Чат ----------------
+
+  // Live clients fade on the move event. Advance the private reconnect snapshot
+  // locally too, without emitting a new suggestion or accepting stale packets.
+  private advanceDrawings(g: ActiveGame) {
+    if (!g.drawings?.size) return;
+    const boards = g.engine instanceof DuoClash ? currentBoards(g.engine.snapshot()) : undefined;
+    for (const [key, data] of g.drawings) {
+      const ply = boards
+        ? boards.find(board => board.id === data.board && !board.outcome)?.moves.length
+        : g.boardPlies?.[data.board] ?? g.ply;
+      if (ply === undefined) {
+        g.drawings.delete(key);
+        continue;
+      }
+      const next = { ...data, ply, arrows: advanceAssistArrows(data.arrows, ply - data.ply) };
+      if (next.arrows.length && this.assistPartner(g, data.fromId, next)) g.drawings.set(key, next);
+      else g.drawings.delete(key);
+    }
+  }
 
   private assistPartner(g: ActiveGame, uid: number, data: AssistUpdate) {
     if (!g.assist || g.pendingFinish || g.status !== 'active') return;

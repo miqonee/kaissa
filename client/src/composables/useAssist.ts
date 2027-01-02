@@ -1,5 +1,5 @@
 import { onBeforeUnmount, reactive, watch } from 'vue';
-import type { AssistArrow, AssistUpdate } from 'shared';
+import { advanceAssistArrows, type AssistArrow, type AssistUpdate } from 'shared';
 import { getSocket } from '../api/socket';
 
 export const colors = { green: '#168456', red: '#d5473b', blue: '#2469ca', purple: '#9047ba' };
@@ -42,7 +42,8 @@ export function useAssistDrawing(autoPen = true, publish?: (arrows: AssistArrow[
     const next = [...(local ? state.personal : state.arrows)];
     const index = next.findIndex(a => a.from === arrow.from && a.to === arrow.to);
     if (index < 0) { if (next.length === 32) next.shift(); next.push(arrow); }
-    else if (next[index].color === arrow.color) next.splice(index, 1);
+    else if (!next[index].age && next[index].color === arrow.color) next.splice(index, 1);
+    else if (next[index].age) { next.splice(index, 1); next.push(arrow); }
     else next[index] = arrow;
     apply(local ? { personal: next, arrows: state.arrows } : { personal: state.personal, arrows: next });
   }
@@ -70,7 +71,7 @@ export type Assist = ReturnType<typeof useAssistDrawing>;
 export function useAssist(gameId: number, position: () => Position | undefined, autoPen = false): Assist {
   const socket = getSocket();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const drawing = useAssistDrawing(autoPen, arrows => {
+  function publish(arrows: AssistArrow[]) {
     const pos = position();
     if (!pos?.partner || pos.receiveOnly || !socket.connected) return false;
     clearTimeout(timer);
@@ -79,15 +80,36 @@ export function useAssist(gameId: number, position: () => Position | undefined, 
       if (socket.connected) socket.emit('game:assist', { gameId, board: pos.board, ply: pos.ply, arrows });
     }, 40);
     return true;
-  });
+  }
+  const drawing = useAssistDrawing(autoPen, publish);
   const { state } = drawing;
   // An unrelated board may be moving while this position stays unchanged.
   let personalPreference = false;
-  watch(() => JSON.stringify(position()), () => {
+  watch(() => {
+    const pos = position();
+    return pos && { ...pos };
+  }, (pos, previous) => {
+    const sameBoard = pos && previous && pos.board === previous.board && pos.uid === previous.uid
+      && pos.partner === previous.partner && pos.receiveOnly === previous.receiveOnly;
+    if (sameBoard && pos.ply === previous.ply) return;
+    const pending = timer !== undefined;
     clearTimeout(timer);
     timer = undefined;
+    if (sameBoard && pos.ply > previous.ply) {
+      const plies = pos.ply - previous.ply;
+      // Only committed marks survive. Never finish a gesture or replay an undo
+      // from another position. Keep the mobile pen and recipient as selected.
+      drawing.cancel();
+      state.history = [];
+      state.arrows = advanceAssistArrows(state.arrows, plies);
+      state.received = advanceAssistArrows(state.received, plies);
+      state.personal = advanceAssistArrows(state.personal, plies);
+      // A move may arrive during the 40 ms debounce. Finish that one edit
+      // against the new position, with the same fade as the sender sees.
+      if (pending && plies <= 2) publish(state.arrows);
+      return;
+    }
     drawing.reset();
-    const pos = position();
     const canShare = !!pos?.partner && !pos.receiveOnly;
     if (state.canShare) personalPreference = state.personalOnly;
     state.personalOnly = !canShare || personalPreference;

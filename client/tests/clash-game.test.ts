@@ -91,7 +91,11 @@ describe('Duo Clash match', () => {
     vi.stubGlobal('innerWidth',390);
     window.dispatchEvent(new Event('resize')); await nextTick();
     expect(root.querySelector('.arrow-controls')).toBeNull();
-    button('.table-head .pen').click(); await nextTick();
+    const pen = button('.table-head .pen');
+    expect(pen.getAttribute('aria-label')).toBe('Стрелки');
+    expect(pen.textContent?.trim()).toBe('');
+    pen.click(); await nextTick();
+    expect(pen.textContent).toContain('Готово');
     expect(root.querySelectorAll('.tools .swatch')).toHaveLength(4);
     expect(root.querySelector('.tools .recipient, .tools .private')).toBeNull();
     button('.table-head .pen').click(); await nextTick();

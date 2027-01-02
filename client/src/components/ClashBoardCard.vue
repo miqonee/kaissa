@@ -115,7 +115,7 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
             :aria-label="en ? 'Clear my arrows' : 'Очистить мои стрелки'" :title="en ? 'Clear my arrows' : 'Очистить мои стрелки'"
             @click="assist.clear"><AppIcon name="trash" :size="14" /></button>
         </div>
-        <AssistPen :assist="assist" />
+        <AssistPen :assist="assist" :icon-only="!assist.state.canShare" />
       </template>
     </div>
     <div v-for="(c,i) in rows" :key="c" class="side" :class="{ moving: board.turn === c && !board.outcome, bottom:i === 1 }">
@@ -174,6 +174,9 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
 @container board-heading (max-width:288px) {
   .drawing:has(.recipient-toggle) strong { display:none; }
   .drawing .recipient-toggle { margin-right:auto; }
+  @media (max-width:740px), (pointer:coarse) {
+    .table-head:has(.pen) .badge:not(.your-turn), .drawing .badge { display:none; }
+  }
 }
 @container board-heading (max-width:200px) {
   .compact .table-head .badge { display:none; }
@@ -182,7 +185,7 @@ watch(() => props.busy, busy => { if (!busy && turn.value) boardRef.value?.reset
   .table-head:not(.drawing) .recipient-toggle,.edit-arrows { display:none; }
   .drawing:has(.recipient-toggle) .badge { display:none; }
   .drawing .recipient-toggle { min-height:30px; }
-  .table-head :deep(.pen) { min-height:30px; padding:4px 6px; font-size:12px; }
+  .table-head :deep(.pen) { min-width:32px; min-height:30px; padding:4px 6px; font-size:12px; }
 }
 .side { min-height:30px; background:var(--surface-2); border-radius:var(--r-s); padding:4px 10px; grid-row:2; }
 .side.bottom { grid-row:4; }

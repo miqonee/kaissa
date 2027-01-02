@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { Assist } from '../composables/useAssist';
 import { useI18n } from '../stores/i18n';
 import AppIcon from './AppIcon.vue';
-const props = defineProps<{ assist: Assist }>();
+const props = defineProps<{ assist: Assist; iconOnly?: boolean }>();
 const i18n = useI18n();
+const label = computed(() => props.assist.state.pen
+  ? (i18n.locale === 'en' ? 'Done' : 'Готово')
+  : (i18n.locale === 'en' ? 'Arrows' : 'Стрелки'));
 function toggle() {
   props.assist.cancel();
   props.assist.state.pen = !props.assist.state.pen;
@@ -11,9 +15,10 @@ function toggle() {
 </script>
 
 <template>
-  <button type="button" class="ghost small pen" :aria-pressed="assist.state.pen" @click="toggle">
+  <button type="button" class="ghost small pen" :aria-pressed="assist.state.pen"
+    :aria-label="label" :title="iconOnly ? label : undefined" @click="toggle">
     <AppIcon :name="assist.state.pen ? 'check' : 'assist'" :size="16" />
-    {{ assist.state.pen ? (i18n.locale === 'en' ? 'Done' : 'Готово') : (i18n.locale === 'en' ? 'Arrows' : 'Стрелки') }}
+    <template v-if="!iconOnly || assist.state.pen">{{ label }}</template>
   </button>
 </template>
 
